@@ -1,0 +1,21 @@
+{
+  "name": "@edu-harness/plugin-education-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Teacher-facing browser plugin: cloud todos and weekly schedule panel in the sidebar footer",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "dsh": "0.2.2-rc.1"
+  }
+}

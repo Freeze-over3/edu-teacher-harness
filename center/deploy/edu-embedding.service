@@ -1,0 +1,29 @@
+[Unit]
+Description=教师工作台 embedding 服务（FastAPI / uvicorn）
+Documentation=file://@PREFIX@/docs/operations.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=edu
+Group=edu
+WorkingDirectory=@PREFIX@/services/embedding
+EnvironmentFile=@PREFIX@/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+# 中心通过 EDU_EMBEDDING_URL=http://127.0.0.1:8890/embed 调用。
+# 不需要语义检索时可以：systemctl disable --now edu-embedding
+ExecStart=@PREFIX@/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8890
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGINT
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

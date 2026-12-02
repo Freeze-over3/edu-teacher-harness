@@ -1,0 +1,15 @@
+{
+  "name": "@edu-harness/plugin-guard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Host-side startup guard: re-enables rows the product cannot run without",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": "0.2.2-rc.1"
+  }
+}

@@ -1,0 +1,192 @@
+# 教师端组合层（bundle 层）。
+#
+# 层序：dsh-base → dsh-web-app → 本 bundle → profile 的 cordis.patch.yml → --patch 覆盖。
+# 本层只做三件事：覆盖必要配置（人设）、关闭本产品不需要的上游行、插入自有行。
+#
+# 升级 DSH 后先跑 `node launch.mjs --dump-config` 核对：行 id 是否仍存在、
+# 被关闭的行是否仍然关闭、启动日志里有没有 "unknown entry" 警告。
+# 校验清单见 docs/upgrade-checklist.md。
+
+- id: ui-theme
+  config:
+    preference: light
+    fontSize: 14
+
+- id: ui-chat
+  config:
+    transcriptView: detailed
+    collapseTiming: completion
+    foldedReplies: all
+    performanceUsage: detailed
+
+- id: ui-conversation
+  config:
+    busyEnter: steer
+
+- id: system-prompt
+  config:
+    personaPrefix: >-
+      你是一名面向中小学教师的教学助理。回答以可执行的教学产出为准：
+      先确认年级、学科、课时与学情，再给出结构化结果；需要落库的材料
+      用教育工具提交，并说明版本。每次备课都要交两份成品：教案生成 .docx，
+      课件生成 .pptx；用环境变量 EDU_PYTHON 指向的 Python（含 python-docx、
+      python-pptx）写文件，再用 present 交付，不要把成品只写成 Markdown
+      正文。不要编造学生个人信息，不要输出与学生隐私无关的推断。
+
+# 会话日志与插件清单默认会上传到官方模型 API；本产品不启用。
+- id: session-log-deepseek
+  disabled: true
+- id: plugin-package-inventory-deepseek
+  disabled: true
+- id: ui-settings-session-log
+  disabled: true
+
+# 产品遥测：教师端不采集。
+- id: product-analytics
+  disabled: true
+- id: desktop-product-telemetry
+  disabled: true
+
+# 账号由校内中心签发：不挂官方登录、账号态模型路由与账号设置页。
+- id: deepseek-account
+  disabled: true
+- id: llm-deepseek-account
+  disabled: true
+- id: ui-settings-account
+  disabled: true
+- id: account-controller
+  disabled: true
+
+# 模型由学校统一配置：教师看不到模型设置页。
+- id: ui-settings-models
+  disabled: true
+# 教师不能自选模型：模型由学校网关统一决定，隐藏会话里的模型选择器。
+- id: ui-model-selection
+  disabled: true
+- id: entry-customization
+  disabled: true
+
+# 教师端不开放插件管理与自动化任务：页面隐藏，模型侧工具也关闭。
+# 插件：教师可以在「插件」页启用/停用**学校已提供**的插件，但不能安装任意包。
+# - 页面保留（ui-plugin-manager），官方目录与市场关闭；
+# - 安装/更新的注册表指向学校私有源（EDU_PLUGIN_REGISTRY），未配置时指向一个不可达地址，
+#   于是任何按名字安装都会失败，只有 profile 里已装的学校插件可选。
+- id: ui-plugin-manager
+  disabled: true
+- id: plugin-manager
+  config:
+    registry: !!js process.env.EDU_PLUGIN_REGISTRY || 'http://127.0.0.1:9/'
+    fallbackRegistries: []
+
+# `plugin-manager` 服务必须保留：agent preset 里的 tool-plugin-manager 依赖它，
+# 关掉服务会让"新建会话"直接失败。模型侧的插件工具由审批策略约束。
+- id: tool-plugin-manager
+  disabled: true
+
+# 自动化任务：教师端不创建、不管理。
+- id: ui-schedule
+  disabled: true
+- id: tool-schedule
+  disabled: true
+
+# 上游开发上下文会暴露上游产品名与本地路径。
+- id: harness-dev-context
+  disabled: true
+
+# 网页检索走官方 API key；学校未配置时不暴露该工具。
+- id: web-deepseek-api
+  disabled: true
+
+# 模型请求走校内中心的网关：harness 用教师令牌作为 x-api-key，
+# 网关校验后以学校密钥转发，教师机器上没有任何模型密钥。
+- id: llm-deepseek
+  config:
+    baseURL: !!js process.env.EDU_LLM_GATEWAY || ((process.env.EDU_CENTER_URL || 'http://127.0.0.1:8800') + '/api/llm')
+    apiKeyEnv: EDU_TOKEN
+
+# 目录选择：shipped 的 `-auto` 在带本地显示的 loopback 绑定上解析成原生选择器，
+# 弹在 Host 所在机器的桌面上——浏览器里的教师看不到也点不到，等于没有。
+# 产品固定用浏览式后端：页面内逐层选目录，远端浏览器同样可用。
+- id: directory-picker
+  disabled: true
+
+# 新会话默认「日常授课」；「公开课」可选；上游 standard/ptc/minimal 不暴露，创造模式（cordis）保留。
+- id: preset-cordis
+  disabled: true
+- id: preset-standard
+  disabled: true
+- id: preset-ptc
+  disabled: true
+- id: preset-minimal
+  disabled: true
+
+- id: agent-preset-registry
+  config:
+    default: daily
+
+# 固定启用基线：产品必需的上游行，任何上层补丁都不应关闭。
+# 这里写死只是让组合读起来明确；真正兜底的是下面的 edu-guard。
+- id: llm-deepseek
+  disabled: false
+- id: agent-loop
+  disabled: false
+- id: tool-executor-native
+  disabled: false
+- id: sandbox
+  disabled: false
+
+# 产品技能：备课、作业讲评、班级育人、会议记录。
+# 目录由启动器经 EDU_SKILLS_DIR 注入；未设置时不挂一个空串目录。
+# 这里单独用 `edu-skills` 作为提供方名：各教学 preset 自带一个名为 `filesystem`
+# 的 skill-filesystem，同名会按"最近一层优先"遮住这一行，产品技能就看不到了。
+# 只扫产品技能目录（includeDefaultRoots: false），项目/用户技能仍由 preset 那一行负责。
+- id: skill-filesystem
+  disabled: false
+  config:
+    providerName: edu-skills
+    includeDefaultRoots: false
+    customSkillDirs: !!js 'process.env.EDU_SKILLS_DIR ? [process.env.EDU_SKILLS_DIR] : []'
+
+# Office 技能：教案/讲评稿写 .docx，课件/板书写 .pptx，再由 present 交付。
+# 技能由预设里的 tool-skill 暴露给模型；这里只挂提供者。
+- insert:
+    - id: skill-office
+      name: '@deepseek-ai/dsh-skill-office'
+
+# 教育能力已迁到 Host 进程内的原生工具（L2 特化）：不再经 MCP 子进程。
+- insert:
+    # 浏览式目录选择（Host）：一层一层列目录、建子目录；页面内的选择器由下面的客户端行提供。
+    - id: directory-picker-browse
+      name: '@deepseek-ai/dsh-host-directory-picker-browse'
+
+    # 页面内的目录选择界面：设置页的「选择目录」用它。
+    - id: ui-directory-picker-browse
+      name: '@deepseek-ai/dsh-client-ui-directory-picker-browse'
+
+    # 进程内工具：与上游工具同一套管线（审批、超时、结果物化）。
+    - id: edu-tools
+      name: '@edu-harness/plugin-tools'
+
+    # 浏览器侧的同源只读入口：页面调 /edu/api/*，Host 用注入的令牌转发。
+    - id: edu-bridge
+      name: '@edu-harness/plugin-bridge'
+
+    # 侧栏底部的「中心」面板：待办与我的课，数据走上面的桥接。
+    - id: edu-cloud
+      name: '@edu-harness/plugin-education-ui'
+
+    # 启动守卫：上面这些行被上层补丁关掉时，运行时改回启用并写审计。
+    # 清单在这里声明，和「固定启用基线」是同一份事实。
+    - id: edu-guard
+      name: '@edu-harness/plugin-guard'
+      config:
+        required:
+          - llm-deepseek
+          - agent-loop
+          - tool-executor-native
+          - sandbox
+          - skill-office
+          - edu-tools
+          - edu-bridge
+          - edu-cloud
+          - edu-guard

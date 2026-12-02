@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "桌面壳的默认能力：只允许窗口自身的基础操作，不开放文件与 shell。",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:3080/*", "http://127.0.0.1:8812/*"]
+  },
+  "permissions": [
+    "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging"
+  ]
+}

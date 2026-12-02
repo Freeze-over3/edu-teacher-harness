@@ -1,0 +1,33 @@
+[Unit]
+Description=教师工作台校内中心（FastAPI / uvicorn）
+Documentation=file://@PREFIX@/docs/operations.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=edu
+Group=edu
+WorkingDirectory=@PREFIX@/services/center
+# 两个服务共用同一份环境变量文件；先编辑它再启动/重启。
+EnvironmentFile=@PREFIX@/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+# SQLite 单副本：只能开 1 个 worker，不要加 --workers。
+# 监听地址与端口写死为回环；改端口时同时改这里和 .env 的 EDU_PORT，再 daemon-reload。
+ExecStart=@PREFIX@/.venv/bin/python -m uvicorn app.asgi:app --host 127.0.0.1 --port 8800
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGINT
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+# 数据目录默认在 /var/lib 下，ProtectSystem=full 不会限制它。
+# 若把 --data-dir 指到 /opt 等只读区域，请在这里追加：
+# ReadWritePaths=/your/data/dir
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+{
+  "name": "@edu-harness/plugin-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Education tools registered in-process on the Host tool registry",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": "0.2.2-rc.1"
+  }
+}

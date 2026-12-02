@@ -1,0 +1,2 @@
+ALTER TABLE homework_sets ADD COLUMN layer TEXT NOT NULL DEFAULT '';
+ALTER TABLE homework_sets ADD COLUMN extra_scope TEXT NOT NULL DEFAULT '';

@@ -1,0 +1,14 @@
+{
+  "name": "edu-harness-desktop-shell",
+  "private": true,
+  "version": "0.1.0",
+  "description": "教师工作台桌面壳：Tauri 窗口包裹 DSH Web 工作区",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

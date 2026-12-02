@@ -1,0 +1,40 @@
+# 校内中心的容器化运行（NAS 上通常直接用 systemd/uvicorn，这里用于本地演练）。
+#
+#   cd infra/docker
+#   $env:EDU_ADMIN_PASSWORD = "<至少 12 位>"
+#   docker compose up --build
+#
+# 只监听 127.0.0.1：中心不应有公网入口；教师端在外网时先连学校 VPN。
+# 反向代理终止 TLS 时把 EDU_COOKIE_SECURE 设为 1。SQLite 只允许单副本。
+
+name: edu-harness-center
+
+services:
+  center:
+    build:
+      context: ../../services/center
+      dockerfile: Dockerfile
+    image: edu-harness-center:dev
+    environment:
+      EDU_DATA_DIR: /data
+      EDU_PORT: "8800"
+      EDU_HOST: 0.0.0.0
+      EDU_SCHOOL_NAME: ${EDU_SCHOOL_NAME:-示例学校}
+      EDU_SCHOOL_CODE: ${EDU_SCHOOL_CODE:-demo}
+      EDU_ADMIN_ACCOUNT: ${EDU_ADMIN_ACCOUNT:-admin}
+      EDU_ADMIN_PASSWORD: ${EDU_ADMIN_PASSWORD:?set EDU_ADMIN_PASSWORD before starting}
+      EDU_COOKIE_SECURE: ${EDU_COOKIE_SECURE:-0}
+      EDU_TIMEZONE: ${EDU_TIMEZONE:-Asia/Shanghai}
+      EDU_SEED_ON_START: ${EDU_SEED_ON_START:-0}
+      EDU_LLM_BASE_URL: ${EDU_LLM_BASE_URL:-}
+      EDU_LLM_API_KEY: ${EDU_LLM_API_KEY:-}
+      EDU_LLM_MODEL: ${EDU_LLM_MODEL:-}
+      EDU_EMBEDDING_URL: ${EDU_EMBEDDING_URL:-}
+    ports:
+      - "127.0.0.1:${EDU_HOST_PORT:-8800}:8800"
+    volumes:
+      - edu-center-data:/data
+    restart: unless-stopped
+
+volumes:
+  edu-center-data:

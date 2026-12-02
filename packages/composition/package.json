@@ -1,0 +1,17 @@
+{
+  "name": "@edu-harness/composition",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "教师端 harness 的组合层：DSH 依赖钉版本、补丁、启动脚本",
+  "engines": {
+    "node": ">=24.9"
+  },
+  "scripts": {
+    "dev": "node launch.mjs",
+    "dump": "node launch.mjs --dump-config"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.1"
+  }
+}
