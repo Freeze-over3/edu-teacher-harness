@@ -16,6 +16,787 @@ window.__ModuleLoader__.load({
 			fileSizeText = primitives.fileSizeText || null;
 		} catch (ignored) { /* 插件运行环境未暴露 primitives 时退回内置字形 */ }
 
+const CLASSROOM_CSS = "\n/* =========================================================\n   班主任工作台 · 白色科技感\n   ========================================================= */\n:root {\n  --bg: #f5f5f4;\n  --side: #fbfbfa;\n  --panel: #ffffff;\n  --ink: #171717;\n  --ink2: #5c5c5a;\n  --ink3: #9a9a97;\n  --line: #ececea;\n  --line2: #e2e2df;\n  --fill: #f3f3f2;\n  --fill2: #ebebea;\n  --blue: #2f7ff0;\n  --blue-soft: #e8f1fe;\n  --red: #e5483b;\n  --red-soft: #fdecea;\n  --amber: #e89a0c;\n  --amber-soft: #fdf3df;\n  --green: #1d9a57;\n  --green-soft: #e6f5ec;\n  --tag-bg: #f8eee8;\n  --tag-ink: #ad5136;\n  --r-xl: 20px;\n  --r-lg: 16px;\n  --r-md: 12px;\n  --r-sm: 8px;\n  --sh-card: 0 12px 40px rgba(0, 0, 0, .075), 0 2px 6px rgba(0, 0, 0, .04);\n  --sh-pop: 0 18px 60px rgba(0, 0, 0, .12), 0 3px 10px rgba(0, 0, 0, .05);\n  --font: \"PingFang SC\", \"HarmonyOS Sans SC\", \"MiSans\", \"Microsoft YaHei UI\", \"Microsoft YaHei\", \"Noto Sans CJK SC\", \"Source Han Sans SC\", system-ui, sans-serif;\n  --num: \"SF Pro Display\", \"Segoe UI Variable Display\", \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif;\n  --side-w: 216px;\n  --rail-w: 300px;\n}\n* { box-sizing: border-box; }\nhtml, body { margin: 0; height: 100%; }\nbody { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow: hidden; }\nbutton, input, select, textarea { font: inherit; color: inherit; }\nbutton { cursor: pointer; border: 0; background: none; padding: 0; }\na { color: var(--blue); text-decoration: none; }\n:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }\n::selection { background: #d6e6fd; }\n.num { font-family: var(--num); font-variant-numeric: tabular-nums; }\n.muted { color: var(--ink3); }\n.sub { color: var(--ink2); }\n.hide { display: none !important; }\nsvg { display: block; }\n.ava .t-arm { display: none; }\nsvg.ava { border-radius: 50%; overflow: hidden; }\n.flabel svg, .ai-note svg { display: inline; vertical-align: -3px; }\n\n/* ---------- 框架 ---------- */\n.app { display: grid; grid-template-columns: var(--side-w) 1fr; position: fixed; inset: 0; }\n.app.with-rail { grid-template-columns: var(--side-w) 1fr var(--rail-w); }\n.side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 12px 12px; min-height: 0; }\n.main { position: relative; min-width: 0; min-height: 0; overflow: hidden; }\n.rail { min-height: 0; overflow-y: auto; padding: 22px 22px 22px 8px; }\n.app:not(.with-rail) .rail { display: none; }\n.app { grid-template-rows: minmax(0, 1fr); }\n.rail::-webkit-scrollbar, .scroll::-webkit-scrollbar { width: 8px; height: 8px; }\n.rail::-webkit-scrollbar-thumb, .scroll::-webkit-scrollbar-thumb { background: #dcdcda; border-radius: 8px; border: 2px solid var(--bg); }\n\n/* 侧边栏 */\n.brand { display: flex; align-items: center; gap: 9px; padding: 2px 8px 14px; }\n.brand-mark { width: 30px; height: 30px; flex: none; }\n.brand-name { font-size: 16px; font-weight: 700; letter-spacing: .2px; line-height: 1.15; }\n.brand-sub { font-size: 11px; color: var(--ink3); line-height: 1.3; }\n.search { position: relative; margin: 0 2px 12px; }\n.search input { width: 100%; height: 32px; border: 0; background: var(--fill); border-radius: 9px; padding: 0 10px 0 30px; font-size: 13px; outline: none; }\n.search input:focus { background: #fff; box-shadow: 0 0 0 1.5px var(--ink) inset; }\n.search svg { position: absolute; left: 10px; top: 9px; }\n.search-pop { position: absolute; left: 0; right: 0; top: 36px; background: #fff; border-radius: 12px; box-shadow: var(--sh-pop); padding: 6px; z-index: 40; max-height: 320px; overflow: auto; }\n.search-pop button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; text-align: left; font-size: 13px; }\n.search-pop button:hover, .search-pop button.on { background: var(--fill); }\n.nav-label { font-size: 12px; color: var(--ink3); padding: 14px 10px 6px; }\n.nav a, .nav button { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 9px; color: var(--ink); font-size: 13.5px; width: 100%; text-align: left; }\n.nav a:hover, .nav button:hover { background: #f1f1ef; }\n.nav a.on { background: #ececea; font-weight: 600; }\n.nav .ico { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }\n.nav .cnt { margin-left: auto; font-size: 11.5px; color: var(--ink3); }\n.recent { display: flex; flex-direction: column; gap: 1px; }\n.recent button { font-size: 12.5px; color: var(--ink2); height: 30px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; line-height: 30px; }\n.side-foot { margin-top: auto; padding-top: 10px; }\n.me { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 10px; width: 100%; text-align: left; }\n.me:hover { background: #f1f1ef; }\n.me .ava { border-radius: 50%; }\n.me-name { font-size: 13px; font-weight: 600; line-height: 1.2; }\n.me-sub { font-size: 11.5px; color: var(--ink3); line-height: 1.2; }\n.me .gear { margin-left: auto; color: var(--ink3); }\n.sign { font-size: 10.5px; letter-spacing: .3px; color: #c2c2bf; padding: 8px 10px 0; font-family: var(--num); white-space: nowrap; }\n\n/* ---------- 通用组件 ---------- */\n.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 16px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; transition: background .15s, transform .1s; }\n.btn:active { transform: scale(.98); }\n.btn-dark { background: var(--ink); color: #fff; }\n.btn-dark:hover { background: #333; }\n.btn-light { background: #fff; color: var(--ink); box-shadow: 0 0 0 1px var(--line2) inset; }\n.btn-light:hover { background: var(--fill); }\n.btn-ghost { color: var(--ink2); }\n.btn-ghost:hover { background: var(--fill); color: var(--ink); }\n.btn-red { background: var(--red); color: #fff; }\n.btn-sm { height: 28px; padding: 0 12px; font-size: 12.5px; }\n.btn-xs { height: 24px; padding: 0 9px; font-size: 12px; }\n.btn-icon { width: 34px; padding: 0; }\n.btn[disabled] { opacity: .45; pointer-events: none; }\n.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--tag-bg); color: var(--tag-ink); font-size: 12px; white-space: nowrap; }\n.tag.gray { background: var(--fill); color: var(--ink2); }\n.tag.blue { background: var(--blue-soft); color: #1f63c7; }\n.tag.red { background: var(--red-soft); color: #c23a2e; }\n.tag.amber { background: var(--amber-soft); color: #a86c00; }\n.tag.green { background: var(--green-soft); color: #167a45; }\n.tags { display: flex; flex-wrap: wrap; gap: 6px; }\n.seg { display: inline-flex; background: var(--fill); border-radius: 999px; padding: 3px; gap: 2px; }\n.seg button { height: 28px; padding: 0 14px; border-radius: 999px; font-size: 13px; color: var(--ink2); white-space: nowrap; }\n.seg button:hover { color: var(--ink); }\n.seg button.on { background: var(--ink); color: #fff; font-weight: 500; }\n.seg.light button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }\n.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; min-width: 0; }\n.field > label, .flabel { font-size: 13px; color: var(--ink); font-weight: 500; }\n.field > label .req { color: var(--red); margin-left: 2px; }\n.field .hint { font-size: 12px; color: var(--ink3); }\n.inp, .sel, .ta { width: 100%; border: 0; background: var(--fill); border-radius: 9px; padding: 0 12px; height: 38px; font-size: 13.5px; outline: none; transition: box-shadow .15s, background .15s; }\n.ta { padding: 10px 12px; height: auto; min-height: 84px; resize: vertical; line-height: 1.6; }\n.inp:focus, .sel:focus, .ta:focus { background: #fff; box-shadow: 0 0 0 1.5px var(--ink) inset; }\n.sel { appearance: none; -webkit-appearance: none; background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239a9a97' stroke-width='1.5'/%3E%3C/svg%3E\"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 30px; }\n.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }\n.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 14px; }\n.chk { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; user-select: none; }\n.chk input { width: 16px; height: 16px; accent-color: var(--ink); margin: 0; }\n.chips { display: flex; flex-wrap: wrap; gap: 6px; }\n.chips button { height: 28px; padding: 0 11px; border-radius: 999px; background: var(--fill); font-size: 12.5px; color: var(--ink2); }\n.chips button:hover { color: var(--ink); background: var(--fill2); }\n.chips button.on { background: var(--ink); color: #fff; }\n.hr { height: 1px; background: var(--line); margin: 16px 0; }\n.empty { text-align: center; padding: 34px 12px; color: var(--ink3); font-size: 13px; }\n.empty .ava { margin: 0 auto 8px; opacity: .35; }\n.kbd { font-family: var(--num); font-size: 11px; padding: 1px 5px; border-radius: 4px; background: var(--fill); color: var(--ink2); }\n\n/* ---------- 页面通用 ---------- */\n.page { height: 100%; overflow-y: auto; padding: 26px 34px 40px; }\n.page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; min-height: 36px; flex-wrap: wrap; }\n.page-title { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: .2px; }\n.page-desc { font-size: 13px; color: var(--ink3); }\n.page-head .grow { flex: 1; }\n.panel { background: var(--panel); border-radius: var(--r-lg); padding: 20px; box-shadow: 0 0 0 1px var(--line); }\n.panel-title { font-size: 15px; font-weight: 600; margin: 0 0 2px; }\n.panel-sub { font-size: 12.5px; color: var(--ink3); margin: 0 0 14px; }\n.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }\n.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }\n\n/* ---------- 教室页 ---------- */\n.class-page { position: absolute; inset: 0; }\n.stage { position: absolute; inset: 0; overflow: hidden; cursor: default; }\n.stage.panning { cursor: grabbing; }\n.stage-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }\n.class-title { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font-size: 17px; font-weight: 700; z-index: 5; pointer-events: none; white-space: nowrap; text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg); }\n.class-title small { font-weight: 400; color: var(--ink3); font-size: 12.5px; margin-left: 8px; }\n.top-tools { position: absolute; right: 16px; top: 12px; z-index: 6; display: flex; gap: 8px; align-items: center; }\n.zoom { display: inline-flex; background: #fff; border-radius: 999px; box-shadow: 0 0 0 1px var(--line2); }\n.zoom button { width: 32px; height: 32px; display: grid; place-items: center; color: var(--ink2); border-radius: 999px; }\n.zoom button:hover { color: var(--ink); background: var(--fill); }\n.zoom button.zoom-fit { width: auto; padding: 0 10px; font-size: 12.5px; }\n/* 全屏按钮：固定在窗口最右上角 */\n.fs-global { position: fixed; top: 12px; right: 16px; z-index: 55; box-shadow: 0 0 0 1px var(--line2) inset, 0 2px 8px rgba(0, 0, 0, .04); }\n.page-head { padding-right: 96px; }\n.thread-head { padding-right: 128px !important; }\n.app.with-rail .rail { padding-top: 56px; }.scene-svg .wm { font-size: 9.5px; fill: #c4c4c1; letter-spacing: .4px; font-family: var(--num); pointer-events: none; }\n.scene-svg .zone-lbl { font-size: 11.5px; fill: #b0b0ad; letter-spacing: 2px; font-weight: 500; pointer-events: none; }\n.scene-svg .wall-board[data-sact] { cursor: pointer; }\n.scene-svg .wall-board[data-sact]:hover rect:nth-child(2) { stroke: #c9c9c6; }\n.dock { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 10px; }\n.dock .seg { background: #fff; box-shadow: var(--sh-card), 0 0 0 1px var(--line); padding: 4px; }\n.dock .seg button { height: 32px; padding: 0 16px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }\n.subbar { background: #fff; border-radius: 14px; box-shadow: var(--sh-card), 0 0 0 1px var(--line); padding: 7px 8px 7px 14px; display: flex; align-items: center; gap: 10px; font-size: 13px; white-space: nowrap; animation: pop .18s ease-out; }\n.subbar .sel { height: 30px; width: auto; font-size: 13px; }\n.subbar .inp { height: 30px; width: auto; font-size: 13px; }\n.subbar .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }\n.legend-ramp { display: inline-flex; align-items: center; gap: 6px; color: var(--ink3); font-size: 12px; }\n.legend-ramp i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }\n@keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }\n\n/* 场景 SVG 内样式 */\n.scene-svg { overflow: visible; user-select: none; }\n.scene-svg text { font-family: var(--font); }\n.scene-svg .lbl { font-size: 13px; fill: #3b3b3a; font-weight: 500; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }\n.scene-svg .plate { font-size: 11px; fill: #5c5c5a; font-weight: 500; }\n.scene-svg .seatno { font-size: 9.5px; fill: #a3a3a0; font-family: var(--num); }\n.seat { cursor: pointer; }\n.seat .hit { fill: transparent; }\n.seat:hover .hit { fill: rgba(47, 127, 240, .05); }\n.seat .stu { transition: opacity .3s; }\n.seat .stu-in { transition: opacity .35s, transform .35s; }\n.seat .face { opacity: 0; transition: opacity .18s; }\n.seat .head { transition: transform .25s cubic-bezier(.3, 1.4, .6, 1); }\n.seat .arm { opacity: 0; transform: translateY(16px) scaleY(.3); transform-origin: 14px 16px; transition: opacity .2s, transform .3s cubic-bezier(.3, 1.4, .6, 1); }\n.seat .zz { opacity: 0; }\n.seat:hover .face, .seat.turn .face { opacity: 1; }\n.seat:hover .head, .seat.turn .head { transform: translateY(-3px); }\n.seat.hand .arm { opacity: 1; transform: none; }\n.seat.sleep .head { transform: translateY(4px) rotate(-10deg); }\n.seat.sleep .zz { opacity: 1; animation: zz 2.2s ease-in-out infinite; }\n.seat.ghost .stu-in { opacity: .16; }\n.seat.ghost:hover .stu-in { opacity: .35; }\n.seat.dim .stu-in, .seat.dim .desk-g, .seat.dim .lbl { opacity: .35; }\n.seat.empty .add { opacity: 0; transition: opacity .15s; }\n.seat.empty:hover .add, .seat.empty.show-add .add { opacity: 1; }\n.seat.drop-on .hit { fill: rgba(47, 127, 240, .12); stroke: var(--blue); stroke-width: 1.5; stroke-dasharray: 4 4; }\n.seat.dragging { opacity: .35; }\n.seat.picked .hit { fill: rgba(47, 127, 240, .10); stroke: var(--blue); stroke-width: 2; }\n.seat .tint { mix-blend-mode: multiply; pointer-events: none; opacity: .6; }\n.stage.picking .seat:not(.picked) { opacity: .42; transition: opacity .25s; }\n.stage.picking .seat.picked .hit { fill: rgba(47, 127, 240, .14); stroke: var(--blue); stroke-width: 2; }\n@keyframes zz { 0%, 100% { transform: translateY(0); opacity: .9; } 50% { transform: translateY(-4px); opacity: .5; } }\n.badge .badge-bg { fill: var(--ink); }\n.badge .badge-tx { fill: #fff; font-size: 10.5px; font-weight: 600; font-family: var(--num); }\n.badge.light .badge-bg { fill: #fff; stroke: #dcdcda; }\n.badge.light .badge-tx { fill: var(--ink); }\n.badge.up .badge-bg { fill: var(--green); }\n.badge.down .badge-bg { fill: var(--red); }\n.chip .chip-bg { fill: #fff; stroke: #e1e1df; }\n.chip .chip-tx { font-size: 11px; font-weight: 600; fill: var(--ink2); }\n.chip.amber .chip-bg { fill: #fff6e3; stroke: #f3d28d; } .chip.amber .chip-tx { fill: #a86c00; }\n.chip.red .chip-bg { fill: #fdecea; stroke: #f2b2ab; } .chip.red .chip-tx { fill: #c23a2e; }\n.chip.blue .chip-bg { fill: #e8f1fe; stroke: #a9c9f6; } .chip.blue .chip-tx { fill: #1f63c7; }\n.teacher { cursor: pointer; }\n.teacher .t-arm { opacity: 0; transform: rotate(40deg); transform-origin: 30px 44px; transition: opacity .2s, transform .45s cubic-bezier(.3, 1.4, .6, 1); }\n.teacher.point .t-arm { opacity: 1; transform: none; }\n.teacher .t-head { transition: transform .3s; }\n.teacher:hover .t-head { transform: translateY(-3px); }\n.teacher .t-pupil { transition: transform .4s; }\n.float-pt { font-family: var(--num); font-weight: 700; font-size: 18px; animation: floatUp 1.1s ease-out forwards; pointer-events: none; }\n@keyframes floatUp { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-38px); opacity: 0; } }\n.spot { pointer-events: none; transition: transform .12s linear; }\n.enter .seat .stu-in { animation: enter .5s both; }\n@keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }\n\n/* 悬浮信息卡 */\n.hcard { position: fixed; z-index: 60; width: 300px; background: #fff; border-radius: 16px; box-shadow: var(--sh-pop); padding: 16px 18px 14px; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s; pointer-events: none; }\n.hcard.on { opacity: 1; transform: none; pointer-events: auto; }\n.hcard::after { content: \"\"; position: absolute; left: var(--ax, 50%); width: 14px; height: 14px; background: #fff; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }\n.hcard.below::after { top: -6px; }\n.hcard.above::after { bottom: -6px; }\n.hc-head { display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); }\n.hc-head .ava { flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }\n.hc-name { font-size: 17px; font-weight: 700; line-height: 1.25; }\n.hc-role { font-size: 12.5px; color: var(--ink2); }\n.hc-status { font-size: 12px; color: var(--ink3); display: flex; align-items: center; gap: 4px; margin-top: 1px; }\n.hc-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }\n.hc-sec { margin-top: 10px; }\n.hc-k { font-size: 12px; color: var(--ink3); margin-bottom: 3px; }\n.hc-v { font-size: 13px; color: #333; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }\n.hc-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; background: var(--fill); border-radius: 10px; padding: 8px 0; text-align: center; }\n.hc-stats b { display: block; font-size: 15px; font-family: var(--num); font-weight: 650; }\n.hc-stats span { font-size: 11px; color: var(--ink3); }\n.hc-act { display: flex; gap: 6px; margin-top: 12px; }\n.hc-act .btn { flex: 1; }\n\n/* 点评浮层 */\n.pop { position: fixed; z-index: 62; background: #fff; border-radius: 14px; box-shadow: var(--sh-pop); padding: 12px; width: 286px; animation: pop .15s ease-out; }\n.pop-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }\n.pop .chips button.plus { background: var(--green-soft); color: #167a45; }\n.pop .chips button.minus { background: var(--red-soft); color: #c23a2e; }\n\n.empty-class { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); z-index: 7; background: #fff; border-radius: 18px; box-shadow: var(--sh-pop); padding: 18px 22px 18px 18px; display: flex; gap: 14px; align-items: center; animation: pop .25s ease-out; }\n\n/* 随机点名 */\n.pick-card { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 8; background: #fff; border-radius: 18px; box-shadow: var(--sh-pop); padding: 14px 22px 14px 14px; display: flex; align-items: center; gap: 14px; animation: pop .25s ease-out; }\n.pick-card .nm { font-size: 26px; font-weight: 800; letter-spacing: 2px; line-height: 1.1; }\n.pick-card .ava { border-radius: 50%; }\n\n/* 右侧栏 */\n.rail-sec { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }\n.rail-sec:last-child { border-bottom: 0; }\n.rail-k { font-size: 12px; color: var(--ink3); margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }\n.rail-k a, .rail-k button { font-size: 12px; color: var(--ink2); }\n.rail-k a:hover, .rail-k button:hover { color: var(--ink); }\n.rail-big { font-size: 22px; font-weight: 700; font-family: var(--num); letter-spacing: -.3px; line-height: 1.2; }\n.rail-big small { font-size: 13px; font-weight: 500; color: var(--ink3); margin-left: 2px; }\n.rail-date { font-size: 17px; font-weight: 700; }\n.trio { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); padding: 12px 0; margin-top: 10px; }\n.trio > div { text-align: center; position: relative; }\n.trio > div + div::before { content: \"\"; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: var(--line); }\n.trio b { display: block; font-size: 18px; font-family: var(--num); font-weight: 650; line-height: 1.3; }\n.trio span { font-size: 11.5px; color: var(--ink3); }\n.attbar { display: flex; height: 6px; border-radius: 6px; overflow: hidden; background: var(--fill); margin: 8px 0 6px; gap: 2px; }\n.attbar i { display: block; height: 100%; }\n.mini-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }\n.mini-item { display: flex; align-items: center; gap: 9px; padding: 6px 6px; border-radius: 10px; font-size: 13px; width: 100%; text-align: left; }\n.mini-item:hover { background: #ededeb; }\n.mini-item .ava { border-radius: 50%; flex: none; }\n.mini-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mini-item .r { font-size: 12px; color: var(--ink3); white-space: nowrap; }\n.todo { display: flex; align-items: flex-start; gap: 9px; padding: 6px 4px; font-size: 13px; border-radius: 8px; }\n.todo:hover { background: #ededeb; }\n.todo input { margin-top: 3px; accent-color: var(--ink); width: 15px; height: 15px; flex: none; }\n.todo.done span { color: var(--ink3); text-decoration: line-through; }\n.todo .x { margin-left: auto; color: var(--ink3); opacity: 0; font-size: 15px; line-height: 1; padding: 2px 4px; }\n.todo:hover .x { opacity: 1; }\n.todo-add { display: flex; gap: 6px; margin-top: 6px; }\n.todo-add .inp { height: 32px; font-size: 13px; background: #ebebea; }\n.feed { display: flex; flex-direction: column; gap: 9px; margin-top: 8px; }\n.feed-item { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.45; }\n.feed-item .d { flex: none; width: 34px; font-family: var(--num); color: var(--ink3); font-size: 11.5px; padding-top: 1px; }\n.feed-item .pt { font-family: var(--num); font-weight: 650; }\n.feed-item .pt.up { color: var(--green); } .feed-item .pt.dn { color: var(--red); }\n.privacy { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ink3); background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--line); }\n.privacy button { color: var(--ink); font-weight: 500; margin-left: auto; font-size: 12px; }\n.rail-toggle { display: none; }\n\n/* ---------- 抽屉 / 弹窗 ---------- */\n.mask { position: fixed; inset: 0; background: rgba(20, 20, 20, .22); z-index: 80; animation: fade .18s; }\n@keyframes fade { from { opacity: 0; } to { opacity: 1; } }\n.modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 81; background: #fff; border-radius: 18px; box-shadow: var(--sh-pop); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; animation: mpop .2s ease-out; }\n.modal.wide { width: min(760px, calc(100vw - 32px)); }\n@keyframes mpop { from { opacity: 0; transform: translate(-50%, -48%) scale(.98); } to { opacity: 1; transform: translate(-50%, -50%); } }\n.modal-head { padding: 20px 22px 6px; display: flex; align-items: center; }\n.modal-title { font-size: 16px; font-weight: 700; }\n.modal-x { margin-left: auto; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--ink3); }\n.modal-x:hover { background: var(--fill); color: var(--ink); }\n.modal-body { padding: 12px 22px 8px; overflow-y: auto; }\n.modal-foot { padding: 12px 22px 20px; display: flex; justify-content: flex-end; gap: 8px; }\n.drawer { position: fixed; right: 0; top: 0; bottom: 0; width: min(760px, 100vw); background: var(--bg); z-index: 81; box-shadow: var(--sh-pop); display: flex; flex-direction: column; animation: slide .24s cubic-bezier(.2, .8, .2, 1); }\n@keyframes slide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }\n.drawer-body { flex: 1; overflow-y: auto; padding: 0 28px 32px; }\n.dr-hero { display: flex; gap: 18px; align-items: center; padding: 24px 28px 18px; position: relative; }\n.dr-hero .ava { border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--line); flex: none; }\n.dr-name { font-size: 24px; font-weight: 800; line-height: 1.2; display: flex; align-items: center; gap: 10px; }\n.dr-meta { font-size: 13px; color: var(--ink2); margin-top: 3px; }\n.dr-tools { position: absolute; right: 22px; top: 20px; display: flex; gap: 6px; }\n.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line2); margin: 0 28px; }\n.tabs button { height: 40px; font-size: 14px; color: var(--ink3); position: relative; }\n.tabs button.on { color: var(--ink); font-weight: 600; }\n.tabs button.on::after { content: \"\"; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--ink); border-radius: 2px; }\n.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0 14px; }\n.kpi { background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 0 0 1px var(--line); }\n.kpi .k { font-size: 12px; color: var(--ink3); }\n.kpi .v { font-size: 22px; font-weight: 700; font-family: var(--num); line-height: 1.25; letter-spacing: -.3px; }\n.kpi .v small { font-size: 12.5px; color: var(--ink3); font-weight: 500; margin-left: 2px; }\n.kpi .d { font-size: 12px; margin-top: 1px; }\n.up { color: var(--green); } .dn { color: var(--red); }\n.info-grid { display: grid; grid-template-columns: 96px 1fr; gap: 9px 14px; font-size: 13.5px; }\n.info-grid .k { color: var(--ink3); }\n.timeline { position: relative; padding-left: 18px; }\n.timeline::before { content: \"\"; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 1.5px; background: var(--line2); }\n.tl-item { position: relative; padding: 0 0 14px; }\n.tl-item::before { content: \"\"; position: absolute; left: -17px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--ink); }\n.tl-item.t-表扬::before, .tl-item.t-获奖::before { box-shadow: 0 0 0 2px var(--green); }\n.tl-item.t-提醒::before { box-shadow: 0 0 0 2px var(--red); }\n.tl-item.t-家访::before { box-shadow: 0 0 0 2px var(--blue); }\n.tl-top { font-size: 12px; color: var(--ink3); display: flex; gap: 8px; align-items: center; }\n.tl-txt { font-size: 13.5px; margin-top: 2px; }\n.tl-item .del { opacity: 0; color: var(--ink3); font-size: 12px; }\n.tl-item:hover .del { opacity: 1; }\n.cmt { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 0 0 1px var(--line); font-size: 13.5px; line-height: 1.7; margin-bottom: 10px; }\n.cmt-meta { font-size: 12px; color: var(--ink3); display: flex; gap: 8px; margin-bottom: 4px; align-items: center; }\n.cmt-meta .grow { flex: 1; }\n\n/* ---------- 表格 ---------- */\n.tbl-wrap { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--line); overflow: auto; }\n.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }\n.tbl th { text-align: left; font-weight: 500; color: var(--ink3); font-size: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; background: #fff; position: sticky; top: 0; z-index: 1; }\n.tbl th.sortable { cursor: pointer; }\n.tbl th.sortable:hover { color: var(--ink); }\n.tbl td { padding: 8px 12px; border-bottom: 1px solid #f2f2f0; white-space: nowrap; }\n.tbl tr:last-child td { border-bottom: 0; }\n.tbl tbody tr:hover td { background: #fafaf9; }\n.tbl tr.click { cursor: pointer; }\n.tbl .r { text-align: right; }\n.tbl .c { text-align: center; }\n.tbl .nm { display: flex; align-items: center; gap: 9px; font-weight: 500; }\n.tbl .nm .ava { border-radius: 50%; }\n.tbl .ops { opacity: 0; } .tbl tr:hover .ops { opacity: 1; }\n.filterbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }\n.filterbar .inp { width: 220px; height: 34px; background: #fff; box-shadow: 0 0 0 1px var(--line2) inset; }\n\n/* 成绩录入表 */\n.score-layout { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; }\n.exam-list { display: flex; flex-direction: column; gap: 8px; }\n.exam-item { background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 0 0 1px var(--line); text-align: left; width: 100%; }\n.exam-item:hover { box-shadow: 0 0 0 1px var(--line2), 0 4px 14px rgba(0, 0, 0, .04); }\n.exam-item.on { box-shadow: 0 0 0 1.5px var(--ink); }\n.exam-item .t { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px; }\n.exam-item .m { font-size: 12px; color: var(--ink3); margin-top: 2px; }\n.prog { height: 4px; background: var(--fill); border-radius: 4px; margin-top: 8px; overflow: hidden; }\n.prog i { display: block; height: 100%; background: var(--ink); border-radius: 4px; }\n.grid-tbl td.cell { padding: 0; }\n.grid-tbl input { width: 100%; min-width: 64px; height: 34px; border: 0; background: transparent; text-align: center; font-family: var(--num); font-size: 13.5px; outline: none; border-radius: 0; }\n.grid-tbl input:focus { background: var(--blue-soft); box-shadow: 0 0 0 1.5px var(--blue) inset; }\n.grid-tbl input.bad { color: var(--red); background: var(--red-soft); }\n.grid-tbl input.miss { color: var(--amber); }\n.grid-tbl input.low { color: var(--red); }\n.grid-tbl th small { color: var(--ink3); font-weight: 400; }\n.grid-tbl td.tot { font-family: var(--num); font-weight: 600; text-align: center; }\n.grid-tbl td.rk { font-family: var(--num); color: var(--ink2); text-align: center; }\n.paste-hint { font-size: 12.5px; color: var(--ink2); background: #fff; border-radius: 12px; padding: 10px 14px; box-shadow: 0 0 0 1px var(--line); margin-bottom: 12px; display: flex; gap: 10px; align-items: center; }\n\n/* ---------- 图表 ---------- */\n.chart { position: relative; }\n.chart svg text { font-family: var(--num); }\n.chart .ax { fill: #8b8a85; font-size: 11px; }\n.chart .ax-cn { fill: #8b8a85; font-size: 11.5px; font-family: var(--font); }\n.chart .lab { fill: var(--ink); font-size: 11.5px; font-weight: 600; }\n.chart .grid { stroke: #ecebe6; }\n.chart .base { stroke: #cfcec7; }\n.chart .hot { cursor: default; }\n.chart .hot:hover + .mk, .chart .mk.on { stroke-width: 3; }\n.legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink2); margin-top: 6px; flex-wrap: wrap; }\n.legend span { display: inline-flex; align-items: center; gap: 6px; }\n.legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }\n.legend i.sq { width: 10px; height: 10px; border-radius: 3px; }\n.tip { position: fixed; z-index: 90; pointer-events: none; background: #fff; color: var(--ink); border-radius: 10px; box-shadow: var(--sh-pop); padding: 8px 11px; font-size: 12.5px; line-height: 1.55; opacity: 0; transition: opacity .1s; max-width: 260px; }\n.tip.on { opacity: 1; }\n.tip b { font-weight: 650; }\n.tip .tk { color: var(--ink3); }\n.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }\n.small-mult { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 18px; }\n.sm-cell .t { font-size: 12.5px; font-weight: 600; display: flex; justify-content: space-between; }\n.sm-cell .t span { font-weight: 400; color: var(--ink3); font-family: var(--num); }\n.warn-list { display: flex; flex-direction: column; gap: 6px; }\n\n/* ---------- AI 助手 ---------- */\n.ai-page { height: 100%; display: flex; flex-direction: column; }\n.ai-home { flex: 1; overflow-y: auto; padding: 48px 34px 40px; }\n.ai-wrap { max-width: 860px; margin: 0 auto; }\n.ai-hello { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }\n.ai-hello .ava { border-radius: 50%; }\n.ai-hello h1 { font-size: 26px; margin: 0; font-weight: 800; letter-spacing: .3px; }\n.ai-hello p { margin: 0; color: var(--ink2); font-size: 13.5px; display: flex; align-items: center; gap: 6px; }\n.composer { background: #fff; border-radius: 18px; box-shadow: 0 0 0 1px var(--line), 0 6px 24px rgba(0, 0, 0, .04); padding: 14px 16px 12px; }\n.composer textarea { width: 100%; border: 0; outline: none; resize: none; min-height: 72px; max-height: 220px; font-size: 14.5px; line-height: 1.6; background: transparent; }\n.composer-bar { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }\n.composer-bar .grow { flex: 1; }\n.ctx-chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 999px; background: var(--fill); font-size: 12.5px; color: var(--ink2); }\n.ctx-chip:hover { color: var(--ink); background: var(--fill2); }\n.ctx-chip.on { background: var(--ink); color: #fff; }\n.send { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; flex: none; }\n.send:hover { background: #333; }\n.send[disabled] { background: #cfcfcd; }\n.api-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); background: #fff; border-radius: 999px; padding: 4px 10px; box-shadow: 0 0 0 1px var(--line2); }\n.api-pill i { width: 7px; height: 7px; border-radius: 50%; background: #c9c9c6; }\n.api-pill.ok i { background: var(--green); }\n.tpl-tabs { display: flex; gap: 18px; margin: 26px 0 12px; font-size: 13px; }\n.tpl-tabs button { color: var(--ink3); }\n.tpl-tabs button.on { color: var(--ink); font-weight: 600; }\n.tpl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }\n.tpl { background: #fff; border-radius: 14px; padding: 14px 16px; text-align: left; box-shadow: 0 0 0 1px var(--line); transition: box-shadow .15s, transform .15s; min-height: 92px; display: flex; flex-direction: column; }\n.tpl:hover { box-shadow: 0 0 0 1px var(--line2), 0 8px 24px rgba(0, 0, 0, .06); transform: translateY(-1px); }\n.tpl .t { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }\n.tpl .t i { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-style: normal; flex: none; }\n.tpl .d { font-size: 12.5px; color: var(--ink3); margin-top: 6px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.ai-thread { flex: 1; overflow-y: auto; padding: 20px 34px 10px; }\n.ai-thread .ai-wrap { max-width: 820px; }\n.thread-head { display: flex; align-items: center; gap: 10px; padding: 18px 34px 0; }\n.thread-head .t { font-size: 15px; font-weight: 700; flex: 1; text-align: center; }\n.msg { margin: 16px 0; display: flex; gap: 10px; }\n.msg.user { justify-content: flex-end; }\n.msg.user .bubble { background: #fff; box-shadow: 0 0 0 1px var(--line); border-radius: 14px 14px 4px 14px; padding: 10px 14px; max-width: 76%; font-size: 13.5px; white-space: pre-wrap; }\n.msg.bot .ava { border-radius: 50%; flex: none; margin-top: 2px; }\n.msg.bot .body { flex: 1; min-width: 0; }\n.msg.bot .who { font-size: 12px; color: var(--ink3); margin-bottom: 4px; display: flex; gap: 8px; align-items: center; }\n.md { font-size: 14px; line-height: 1.8; color: #222; background: #fff; border-radius: 4px 14px 14px 14px; padding: 14px 18px; box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere; }\n.md h1, .md h2, .md h3 { font-size: 15.5px; margin: 14px 0 6px; line-height: 1.5; }\n.md h1 { font-size: 17px; }\n.md p { margin: 6px 0; }\n.md ul, .md ol { margin: 6px 0; padding-left: 22px; }\n.md li { margin: 2px 0; }\n.md table { border-collapse: collapse; margin: 8px 0; font-size: 13px; }\n.md td, .md th { border: 1px solid var(--line2); padding: 4px 8px; }\n.md blockquote { margin: 8px 0; padding: 4px 12px; border-left: 3px solid var(--line2); color: var(--ink2); }\n.md code { background: var(--fill); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }\n.md hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }\n.md .cursor { display: inline-block; width: 7px; height: 15px; background: var(--ink); vertical-align: -2px; animation: blink 1s steps(2) infinite; margin-left: 2px; }\n@keyframes blink { 50% { opacity: 0; } }\n.msg-tools { display: flex; gap: 4px; margin-top: 6px; }\n.msg-err { background: var(--red-soft); color: #a8322a; border-radius: 12px; padding: 10px 14px; font-size: 13px; line-height: 1.6; }\n.ai-foot { padding: 10px 34px 18px; }\n.ai-foot .composer textarea { min-height: 44px; }\n.ai-note { text-align: center; font-size: 11.5px; color: var(--ink3); margin-top: 8px; }\n.batch-item { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 0 0 1px var(--line); margin-bottom: 8px; }\n.batch-item .h { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 4px; }\n.batch-item .h .grow { flex: 1; }\n.batch-item .tx { font-size: 13.5px; line-height: 1.75; white-space: pre-wrap; }\n.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 240px; overflow-y: auto; padding: 2px; }\n.pick-grid label { display: flex; align-items: center; gap: 6px; font-size: 13px; background: var(--fill); border-radius: 8px; padding: 6px 8px; cursor: pointer; }\n.pick-grid input { accent-color: var(--ink); margin: 0; }\n.prompt-box { background: var(--fill); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; max-height: 300px; overflow: auto; color: var(--ink2); font-family: var(--font); }\n\n/* ---------- 设置 ---------- */\n.set-layout { display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: start; max-width: 1060px; }\n.set-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }\n.set-nav button { text-align: left; height: 34px; padding: 0 12px; border-radius: 9px; font-size: 13.5px; color: var(--ink2); }\n.set-nav button:hover { background: var(--fill); color: var(--ink); }\n.set-nav button.on { background: #ececea; color: var(--ink); font-weight: 600; }\n.set-sec { margin-bottom: 16px; }\n.gender-pick { display: flex; gap: 14px; }\n.gender-pick button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 16px 10px; border-radius: 16px; font-size: 13px; color: var(--ink2); box-shadow: 0 0 0 1px var(--line); background: #fff; }\n.gender-pick button .ava { border-radius: 50%; }\n.gender-pick button.on { box-shadow: 0 0 0 2px var(--ink); color: var(--ink); font-weight: 600; }\n.sub-list { display: flex; flex-wrap: wrap; gap: 8px; }\n.sub-item { display: inline-flex; align-items: center; gap: 6px; background: var(--fill); border-radius: 10px; padding: 4px 6px 4px 10px; font-size: 13px; }\n.sub-item input { width: 52px; height: 26px; border: 0; border-radius: 6px; background: #fff; text-align: center; font-family: var(--num); font-size: 12.5px; outline: none; }\n.sub-item button { color: var(--ink3); width: 20px; height: 20px; border-radius: 6px; }\n.sub-item button:hover { background: #fff; color: var(--red); }\n.mini-class { display: inline-grid; gap: 3px; padding: 10px; background: var(--fill); border-radius: 12px; }\n.mini-class i { display: block; width: 14px; height: 10px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1px var(--line2); }\n\n/* ---------- 引导 ---------- */\n.welcome { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-items: center; animation: fade .3s; overflow-y: auto; padding: 24px; }\n.welcome-in { text-align: center; max-width: 620px; width: 100%; }\n.welcome h1 { font-size: 22px; margin: 0 0 4px; font-weight: 700; }\n.welcome p.lead { color: var(--ink2); margin: 0 0 30px; font-size: 15px; }\n.w-avatars { display: flex; justify-content: center; gap: 28px; margin-bottom: 26px; }\n.w-avatars button { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 13px; color: var(--ink3); }\n.w-avatars button .circle { width: 108px; height: 108px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .06); transition: transform .2s, box-shadow .2s; }\n.w-avatars button:hover .circle { transform: translateY(-3px); }\n.w-avatars button.on .circle { box-shadow: 0 0 0 2.5px var(--ink), 0 10px 30px rgba(0, 0, 0, .08); }\n.w-avatars button.on { color: var(--ink); font-weight: 600; }\n.w-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; text-align: left; max-width: 440px; margin: 0 auto; }\n.w-mode { display: flex; gap: 10px; justify-content: center; margin: 4px 0 28px; }\n.w-mode button { padding: 10px 16px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 13px; color: var(--ink2); text-align: left; width: 212px; }\n.w-mode button b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 2px; }\n.w-mode button.on { box-shadow: 0 0 0 2px var(--ink); }\n.w-go { height: 44px; padding: 0 44px; font-size: 15px; }\n\n/* toast */\n.toast { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); z-index: 120; background: var(--ink); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px; box-shadow: var(--sh-pop); animation: pop .2s; white-space: nowrap; }\n\n/* 演示数据横幅 */\n.demo-bar { position: absolute; left: 16px; top: 14px; z-index: 6; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink2); background: #fff; border-radius: 999px; padding: 4px 4px 4px 12px; box-shadow: 0 0 0 1px var(--line2); }\n\n/* ---------- 响应式（PC 为主） ---------- */\n@media (max-width: 1440px) {\n  :root { --rail-w: 272px; --side-w: 200px; }\n  .page { padding: 22px 24px 36px; }\n}\n@media (max-width: 1280px) {\n  .app.with-rail { grid-template-columns: var(--side-w) 1fr; }\n  .app.with-rail .rail { position: fixed; right: 0; top: 0; bottom: 0; width: 300px; background: var(--bg); z-index: 50; box-shadow: var(--sh-pop); padding-left: 22px; transform: translateX(100%); transition: transform .25s; }\n  .app.rail-open .rail { transform: none; }\n  .rail-toggle { display: inline-flex; }\n  .top-tools { right: 112px; }\n  .app.with-rail .rail { padding-top: 60px; }\n  .tpl-grid { grid-template-columns: repeat(2, 1fr); }\n}\n@media (max-width: 1080px) {\n  :root { --side-w: 64px; }\n  .brand-name, .brand-sub, .nav a span.t, .nav-label, .recent, .me-name, .me-sub, .me .gear, .sign, .search, .nav .cnt { display: none; }\n  .nav a { justify-content: center; padding: 0; }\n  .brand { justify-content: center; padding-left: 0; padding-right: 0; }\n  .score-layout { grid-template-columns: 1fr; }\n  .grid2 { grid-template-columns: 1fr; }\n  .set-layout { grid-template-columns: 1fr; }\n  .set-nav { position: static; flex-direction: row; flex-wrap: wrap; }\n}\n@media (max-width: 760px) {\n  .dock .seg button { padding: 0 10px; font-size: 12.5px; }\n  .tpl-grid { grid-template-columns: 1fr; }\n  .kpis { grid-template-columns: repeat(2, 1fr); }\n  .small-mult { grid-template-columns: repeat(2, 1fr); }\n  .class-title { display: none; }\n}\n@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }\n}\n@media print {\n  body { overflow: visible; }\n}\n\n\n\n\n/* 嵌入教师工作台：只保留教室舞台与底部模式栏 */\nhtml,body{height:100%;overflow:hidden;background:transparent!important}.app,.main,.class-page,.stage{background:transparent!important}\n.app{grid-template-columns:minmax(0,1fr)!important}\n.side,.rail,.fs-global,.class-title,.top-tools,.demo-bar{display:none!important}\n.main{position:absolute;inset:0;overflow:hidden}\n.class-page{position:absolute;inset:0}\n.stage{inset:0}\n.drawer .dr-miss{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;border-radius:50%;background:#e5483b;color:#fff;font-size:10px;font-weight:700;line-height:1}\nhtml[data-ds-dark-theme]{--bg:#1c1d1f;--side:#1c1d1f;--panel:#242427;--ink:#f5f5f7;--ink2:#c7c7cc;--ink3:#98989e;--line:rgba(255,255,255,.12);--line2:rgba(255,255,255,.18);--fill:#2c2c2e;--fill2:#3a3a3c;--tag-bg:#3a2b29;--tag-ink:#ffaaa5}\nhtml[data-ds-dark-theme] body,html[data-ds-dark-theme] .drawer,html[data-ds-dark-theme] .modal,html[data-ds-dark-theme] .panel,html[data-ds-dark-theme] .kpi,html[data-ds-dark-theme] .subbar,html[data-ds-dark-theme] .seg,html[data-ds-dark-theme] .card{background:var(--panel);color:var(--ink)}\nhtml[data-ds-dark-theme] .drawer{box-shadow:0 18px 60px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.1)}\nhtml[data-ds-dark-theme] .drawer .dr-meta,html[data-ds-dark-theme] .muted,html[data-ds-dark-theme] .panel-sub{color:var(--ink3)}\nhtml[data-ds-dark-theme] .tabs button{color:var(--ink3)}html[data-ds-dark-theme] .tabs button.on{color:var(--ink)}\nhtml[data-ds-dark-theme] .scene-svg .plate,html[data-ds-dark-theme] .scene-svg .seatno{fill:#a8a8ad}html[data-ds-dark-theme] .scene-svg .zone-lbl{fill:#6f6f73}\nhtml[data-ds-dark-theme] .stage{background:transparent!important}\nhtml[data-ds-dark-theme] .dock .seg{background:#242427!important;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 18px 40px -24px rgba(0,0,0,.8)!important}html[data-ds-dark-theme] .dock .seg button{color:#c7c7cc!important}html[data-ds-dark-theme] .dock .seg button.on{background:#f5f5f7!important;color:#171717!important}\n\n\nbody{font-family:\"PingFang SC\",\"Microsoft YaHei\",sans-serif;padding:24px;color:#171717}h1{font-size:20px;text-align:center;margin:0 0 4px}p{text-align:center;color:#777;margin:0 0 18px;font-size:12px}.pod{width:40%;margin:0 auto 18px;text-align:center;border:1.5px solid #171717;border-radius:8px;padding:8px;font-weight:600}table{border-collapse:separate;border-spacing:6px;margin:0 auto}td{width:84px;height:46px;border:1px solid #cfcfcc;border-radius:6px;text-align:center;font-size:14px}td.gap{border:0;width:18px}td small{display:block;color:#999;font-size:10px}td.e{color:#ccc}@media print{body{padding:0}}\n\n' +\n    '*{box-sizing:border-box}body{margin:0;background:#f5f5f4;color:#171717;font:14px/1.5 \"Microsoft YaHei\",\"PingFang SC\",sans-serif}.page{max-width:1500px;margin:0 auto;padding:30px 34px 40px}.hero{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:18px}h1{font-size:25px;margin:0 0 4px;letter-spacing:-.02em}.meta{font-size:12.5px;color:#777}.badge{font-size:12px;color:#5c5c5a;background:#fff;border:1px solid #e4e4e1;border-radius:18px;padding:6px 13px}.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px;margin-bottom:18px}.kpi{background:#fff;border:1px solid #ececea;border-radius:14px;padding:14px 16px}.kpi-k{font-size:12px;color:#8b8a85}.kpi-v{font-size:26px;font-weight:700;line-height:1.15;margin-top:5px}.kpi-v small{font-size:13px;font-weight:500;color:#8b8a85;margin-left:3px}.kpi-d{font-size:11px;color:#8b8a85;margin-top:4px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}.card{background:#fff;border:1px solid #ececea;border-radius:16px;padding:18px 18px 14px;min-width:0}.card-title{font-size:15px;font-weight:650;margin:0 0 2px}.card-title small{font-size:12px;color:#8b8a85;font-weight:400;margin-left:8px}.card-sub{font-size:12px;color:#8b8a85;margin-bottom:8px}.chart svg{width:100%;height:auto;display:block}.trend-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.trend-grid .card-title{font-size:13px}.ax,.ax-cn{font-family:\"Microsoft YaHei\",sans-serif;font-size:10px;fill:#8b8a85}.lab{font-family:\"Microsoft YaHei\",sans-serif;font-size:10px;fill:#5c5c5a}.grid{stroke:#ecebe6}.base{stroke:#cfcec7}@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.trend-grid{grid-template-columns:1fr 1fr}}\n\nbody{font-family:\"宋体\",SimSun,\"Songti SC\",serif;font-size:12pt;line-height:1.8}h1{font-size:18pt;text-align:center}h2{font-size:15pt}h3{font-size:13pt}table{border-collapse:collapse;margin:6pt 0}td,th{border:1px solid #999;padding:4pt 8pt}blockquote{color:#555;border-left:3px solid #ccc;padding-left:8pt}";
+const CLASSROOM_DEMO_STATE = JSON.parse("{\"v\":1,\"demo\":true,\"settings\":{\"school\":\"\u661f\u6cb3\u5b9e\u9a8c\u4e2d\u5b66\",\"className\":\"\u521d\u4e8c\uff083\uff09\u73ed\",\"stage\":\"\u521d\u4e2d\",\"grade\":\"\u521d\u4e8c\",\"term\":\"2026\u20142027 \u5b66\u5e74 \u7b2c\u4e00\u5b66\u671f\",\"termStart\":\"2026-08-31\",\"countdown\":{\"label\":\"\u671f\u672b\u8003\u8bd5\",\"date\":\"2027-01-15\"},\"teacher\":{\"name\":\"\u674e\u8001\u5e08\",\"gender\":\"F\",\"subject\":\"\u6570\u5b66\"},\"rows\":6,\"pairs\":4,\"subjects\":[{\"name\":\"\u8bed\u6587\",\"full\":120},{\"name\":\"\u6570\u5b66\",\"full\":120},{\"name\":\"\u82f1\u8bed\",\"full\":120},{\"name\":\"\u7269\u7406\",\"full\":100},{\"name\":\"\u9053\u6cd5\",\"full\":100},{\"name\":\"\u5386\u53f2\",\"full\":100},{\"name\":\"\u751f\u7269\",\"full\":100}],\"boardLeft\":\"1 \u8bed\u6587  2 \u6570\u5b66\\n3 \u82f1\u8bed  4 \u7269\u7406\\n5 \u4f53\u80b2  6 \u9053\u6cd5\\n7 \u5386\u53f2  8 \u81ea\u4e60\",\"boardRight\":\"\u503c\u65e5\uff1a\u848b\u8bd7\u6db5 \u7f57\u715c\u57ce\\n\u4f5c\u4e1a\uff1a\u6570\u5b66\u7ec3\u4e60\u518c P32\u201333\\n\u82f1\u8bed\uff1a\u80cc\u8bf5 Unit 4 \u8bfe\u6587\",\"reasons\":[{\"t\":\"\u79ef\u6781\u53d1\u8a00\",\"d\":1},{\"t\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"d\":1},{\"t\":\"\u4e50\u4e8e\u52a9\u4eba\",\"d\":1},{\"t\":\"\u503c\u65e5\u8ba4\u771f\",\"d\":1},{\"t\":\"\u8003\u8bd5\u8fdb\u6b65\",\"d\":2},{\"t\":\"\u4e3a\u73ed\u4e89\u5149\",\"d\":3},{\"t\":\"\u4e0a\u8bfe\u8d70\u795e\",\"d\":-1},{\"t\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"d\":-1},{\"t\":\"\u8fdf\u5230\",\"d\":-1},{\"t\":\"\u8fdd\u53cd\u7eaa\u5f8b\",\"d\":-2}],\"anim\":true,\"ai\":{\"provider\":\"deepseek\",\"base\":\"https://api.deepseek.com\",\"key\":\"\",\"model\":\"deepseek-flash\",\"mask\":true,\"temp\":0.7},\"lastBackup\":0,\"onboarded\":true},\"students\":[{\"id\":\"stu100\",\"name\":\"\u848b\u8bd7\u6db5\",\"gender\":\"F\",\"no\":\"250318\",\"seat\":\"1-2\",\"group\":1,\"birthday\":\"2012-09-21\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u848b\u78ca\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800009685\",\"job\":\"\u53f8\u673a\"},{\"name\":\"\u9093\u71d5\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900007123\",\"job\":\"\u516c\u52a1\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u4e8c\u5b69\u5bb6\u5ead\uff0c\u6709\u4e00\u4e2a\u4e0a\u5c0f\u5b66\u7684\u59b9\u59b9\",\"study\":\"\u5b66\u4e60\u6001\u5ea6\u7aef\u6b63\uff0c\u6210\u7ee9\u6709\u4e0a\u5347\u7a7a\u95f4\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\u6709\u54ee\u5598\u53f2\uff0c\u4f53\u80b2\u8bfe\u9700\u6ce8\u610f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu101\",\"name\":\"\u7f57\u715c\u57ce\",\"gender\":\"M\",\"no\":\"250325\",\"seat\":\"3-7\",\"group\":3,\"birthday\":\"2012-09-06\",\"role\":\"\u73ed\u957f\",\"tags\":[\"\u5355\u4eb2\"],\"boarding\":false,\"parents\":[{\"name\":\"\u4f55\u6653\u71d5\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900002989\",\"job\":\"\u6559\u5e08\"}],\"family\":\"\u5355\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u8ddf\u968f\u5988\u5988\u751f\u6d3b\uff0c\u5988\u5988\u5de5\u4f5c\u65f6\u95f4\u957f\uff0c\u5b69\u5b50\u6bd4\u8f83\u72ec\u7acb\",\"study\":\"\u81ea\u4e3b\u5b66\u4e60\u80fd\u529b\u5f3a\uff0c\u53ef\u4ee5\u5e26\u52a8\u5c0f\u7ec4\u540c\u5b66\",\"strengths\":\"\",\"personality\":\"\u5fc3\u601d\u7ec6\u817b\uff0c\u6bd4\u8f83\u654f\u611f\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu102\",\"name\":\"\u4e8e\u9759\u6021\",\"gender\":\"F\",\"no\":\"250337\",\"seat\":\"5-1\",\"group\":0,\"birthday\":\"2013-01-15\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u4e8e\u658c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800002100\",\"job\":\"\u52a1\u519c\"},{\"name\":\"\u8463\u79c0\u82f1\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900007300\",\"job\":\"\u53f8\u673a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u4e8c\u5b69\u5bb6\u5ead\uff0c\u6709\u4e00\u4e2a\u4e0a\u5c0f\u5b66\u7684\u59b9\u59b9\",\"study\":\"\u4e0a\u8bfe\u8ba4\u771f\u4f46\u4e0d\u592a\u6562\u4e3e\u624b\u53d1\u8a00\",\"strengths\":\"\",\"personality\":\"\u5185\u5411\u5b89\u9759\uff0c\u505a\u4e8b\u8ba4\u771f\u7ec6\u81f4\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu103\",\"name\":\"\u8d3e\u4fca\u6770\",\"gender\":\"M\",\"no\":\"250315\",\"seat\":\"4-5\",\"group\":2,\"birthday\":\"2012-12-02\",\"role\":\"\",\"tags\":[\"\u91cd\u70b9\u5173\u6ce8\"],\"boarding\":false,\"parents\":[{\"name\":\"\u8d3e\u658c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800005739\",\"job\":\"\u81ea\u7531\u804c\u4e1a\"},{\"name\":\"\u97e9\u6167\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900003793\",\"job\":\"\u53f8\u673a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u4e8c\u5b69\u5bb6\u5ead\uff0c\u6709\u4e00\u4e2a\u4e0a\u5c0f\u5b66\u7684\u59b9\u59b9\",\"study\":\"\u5b66\u4e60\u4e60\u60ef\u8fd8\u5728\u517b\u6210\uff0c\u4e0a\u8bfe\u5bb9\u6613\u8d70\u795e\uff0c\u9700\u591a\u9f13\u52b1\",\"strengths\":\"\",\"personality\":\"\u5f00\u6717\u5927\u65b9\uff0c\u4e50\u4e8e\u52a9\u4eba\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu104\",\"name\":\"\u5f6d\u96e8\u8431\",\"gender\":\"F\",\"no\":\"250327\",\"seat\":\"1-7\",\"group\":3,\"birthday\":\"2012-12-02\",\"role\":\"\u52b3\u52a8\u59d4\u5458\",\"tags\":[\"\u7559\u5b88\",\"\u6587\u827a\u7279\u957f\"],\"boarding\":false,\"parents\":[{\"name\":\"\u5f6d\u5976\u5976\",\"rel\":\"\u7956\u6bcd\",\"phone\":\"13700009498\",\"job\":\"\u9000\u4f11\"},{\"name\":\"\u5f6d\u52c7\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800008233\",\"job\":\"\u5728\u5916\u52a1\u5de5\"}],\"family\":\"\u7236\u6bcd\u5728\u5916\u52a1\u5de5\",\"familyNote\":\"\u7236\u6bcd\u5728\u5916\u7701\u52a1\u5de5\uff0c\u6625\u8282\u56de\u5bb6\uff0c\u5e73\u65f6\u8ddf\u7237\u7237\u5976\u5976\u751f\u6d3b\",\"study\":\"\u6587\u79d1\u8f83\u597d\uff0c\u7406\u79d1\u8ba1\u7b97\u5bb9\u6613\u5931\u5206\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\u6709\u54ee\u5598\u53f2\uff0c\u4f53\u80b2\u8bfe\u9700\u6ce8\u610f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu105\",\"name\":\"\u8427\u94ed\u8f69\",\"gender\":\"M\",\"no\":\"250331\",\"seat\":\"3-1\",\"group\":0,\"birthday\":\"2013-06-28\",\"role\":\"\u7eaa\u5f8b\u59d4\u5458\",\"tags\":[\"\u5355\u4eb2\",\"\u4f4f\u6821\"],\"boarding\":true,\"parents\":[{\"name\":\"\u848b\u9759\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900007400\",\"job\":\"\u6559\u5e08\"}],\"family\":\"\u5355\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u8ddf\u968f\u5988\u5988\u751f\u6d3b\uff0c\u5988\u5988\u5de5\u4f5c\u65f6\u95f4\u957f\uff0c\u5b69\u5b50\u6bd4\u8f83\u72ec\u7acb\",\"study\":\"\u57fa\u7840\u624e\u5b9e\uff0c\u5076\u6709\u5ba1\u9898\u6216\u8ba1\u7b97\u5931\u8bef\uff0c\u9700\u8981\u52a0\u5f3a\u9519\u9898\u6574\u7406\",\"strengths\":\"\",\"personality\":\"\u597d\u80dc\u5fc3\u5f3a\uff0c\u4e0d\u670d\u8f93\",\"health\":\"\u5bf9\u82b1\u751f\u8fc7\u654f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu106\",\"name\":\"\u9a6c\u715c\u57ce\",\"gender\":\"M\",\"no\":\"250326\",\"seat\":\"4-0\",\"group\":0,\"birthday\":\"2012-10-03\",\"role\":\"\",\"tags\":[\"\u4f4f\u6821\",\"\u4f53\u80b2\u7279\u957f\"],\"boarding\":true,\"parents\":[{\"name\":\"\u9a6c\u4f1f\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800000974\",\"job\":\"\u5de5\u7a0b\u5e08\"},{\"name\":\"\u5434\u5a1f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900005922\",\"job\":\"\u4f01\u4e1a\u804c\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u7236\u6bcd\u90fd\u5f88\u91cd\u89c6\u5b66\u4e60\uff0c\u6bcf\u5468\u4f1a\u4e3b\u52a8\u6c9f\u901a\u4e00\u6b21\",\"study\":\"\u57fa\u7840\u624e\u5b9e\uff0c\u5076\u6709\u5ba1\u9898\u6216\u8ba1\u7b97\u5931\u8bef\uff0c\u9700\u8981\u52a0\u5f3a\u9519\u9898\u6574\u7406\",\"strengths\":\"\",\"personality\":\"\u5f00\u6717\u5927\u65b9\uff0c\u4e50\u4e8e\u52a9\u4eba\",\"health\":\"\u8f7b\u5ea6\u8fd1\u89c6\uff0c\u5df2\u914d\u773c\u955c\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu107\",\"name\":\"\u5f90\u8bd7\u6db5\",\"gender\":\"F\",\"no\":\"250336\",\"seat\":\"0-0\",\"group\":0,\"birthday\":\"2012-10-20\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u5f90\u78ca\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800008539\",\"job\":\"\u4f01\u4e1a\u804c\u5458\"},{\"name\":\"\u90ed\u5a1f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900000019\",\"job\":\"\u52a1\u519c\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u7236\u6bcd\u5de5\u4f5c\u8f83\u5fd9\uff0c\u5e73\u65f6\u4e3b\u8981\u662f\u5988\u5988\u8f85\u5bfc\u4f5c\u4e1a\",\"study\":\"\u5b66\u4e60\u6001\u5ea6\u7aef\u6b63\uff0c\u6210\u7ee9\u6709\u4e0a\u5347\u7a7a\u95f4\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu108\",\"name\":\"\u674e\u5609\u8c6a\",\"gender\":\"M\",\"no\":\"250319\",\"seat\":\"2-5\",\"group\":2,\"birthday\":\"2012-12-13\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u674e\u5976\u5976\",\"rel\":\"\u7956\u6bcd\",\"phone\":\"13700008287\",\"job\":\"\u9000\u4f11\"}],\"family\":\"\u9694\u4ee3\u629a\u517b\",\"familyNote\":\"\u7236\u6bcd\u5728\u5916\u5730\u5de5\u4f5c\uff0c\u7531\u5976\u5976\u7167\u987e\uff0c\u4f5c\u4e1a\u4e3b\u8981\u9760\u81ea\u89c9\",\"study\":\"\u4f5c\u4e1a\u5076\u5c14\u62d6\u6b20\uff0c\u9700\u8981\u5bb6\u6821\u914d\u5408\u7763\u4fc3\",\"strengths\":\"\",\"personality\":\"\u5185\u5411\u5b89\u9759\uff0c\u505a\u4e8b\u8ba4\u771f\u7ec6\u81f4\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu109\",\"name\":\"\u9b4f\u5b87\u8f69\",\"gender\":\"M\",\"no\":\"250329\",\"seat\":\"3-0\",\"group\":0,\"birthday\":\"2012-10-06\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u9b4f\u6d69\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800002547\",\"job\":\"\u81ea\u7531\u804c\u4e1a\"},{\"name\":\"\u5f6d\u82b3\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900007992\",\"job\":\"\u5de5\u4eba\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u4e0a\u8bfe\u8ba4\u771f\u4f46\u4e0d\u592a\u6562\u4e3e\u624b\u53d1\u8a00\",\"strengths\":\"\",\"personality\":\"\u5f00\u6717\u5927\u65b9\uff0c\u4e50\u4e8e\u52a9\u4eba\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu110\",\"name\":\"\u90d1\u53ef\u6b23\",\"gender\":\"F\",\"no\":\"250342\",\"seat\":\"2-0\",\"group\":0,\"birthday\":\"2012-11-15\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u90d1\u4f1f\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800002092\",\"job\":\"\u4e2a\u4f53\u7ecf\u8425\"},{\"name\":\"\u8427\u971e\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900005438\",\"job\":\"\u5de5\u4eba\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u7236\u6bcd\u5de5\u4f5c\u8f83\u5fd9\uff0c\u5e73\u65f6\u4e3b\u8981\u662f\u5988\u5988\u8f85\u5bfc\u4f5c\u4e1a\",\"study\":\"\u57fa\u7840\u624e\u5b9e\uff0c\u5076\u6709\u5ba1\u9898\u6216\u8ba1\u7b97\u5931\u8bef\uff0c\u9700\u8981\u52a0\u5f3a\u9519\u9898\u6574\u7406\",\"strengths\":\"\",\"personality\":\"\u5e7d\u9ed8\u98ce\u8da3\uff0c\u4eba\u7f18\u597d\",\"health\":\"\u8f7b\u5ea6\u8fd1\u89c6\uff0c\u5df2\u914d\u773c\u955c\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu111\",\"name\":\"\u8d3e\u96e8\u8431\",\"gender\":\"F\",\"no\":\"250316\",\"seat\":\"1-3\",\"group\":1,\"birthday\":\"2013-12-05\",\"role\":\"\",\"tags\":[\"\u91cd\u70b9\u5173\u6ce8\"],\"boarding\":false,\"parents\":[{\"name\":\"\u8d3e\u52c7\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800004192\",\"job\":\"\u533b\u751f\"},{\"name\":\"\u5f90\u82b3\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900006992\",\"job\":\"\u516c\u52a1\u5458\"}],\"family\":\"\u91cd\u7ec4\u5bb6\u5ead\",\"familyNote\":\"\u91cd\u7ec4\u5bb6\u5ead\uff0c\u4e0e\u7ee7\u7236\u5173\u7cfb\u8fd8\u5728\u78e8\u5408\uff0c\u9700\u8981\u591a\u5173\u5fc3\u60c5\u7eea\",\"study\":\"\u4f5c\u4e1a\u5076\u5c14\u62d6\u6b20\uff0c\u9700\u8981\u5bb6\u6821\u914d\u5408\u7763\u4fc3\",\"strengths\":\"\",\"personality\":\"\u6709\u4e3b\u89c1\uff0c\u7ec4\u7ec7\u80fd\u529b\u5f3a\",\"health\":\"\u5bf9\u82b1\u751f\u8fc7\u654f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu112\",\"name\":\"\u8c22\u96e8\u6850\",\"gender\":\"F\",\"no\":\"250334\",\"seat\":\"2-1\",\"group\":0,\"birthday\":\"2013-05-03\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u8c22\u6653\u4e1c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800006275\",\"job\":\"\u5de5\u4eba\"},{\"name\":\"\u848b\u971e\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900008072\",\"job\":\"\u516c\u52a1\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u4f5c\u4e1a\u5076\u5c14\u62d6\u6b20\uff0c\u9700\u8981\u5bb6\u6821\u914d\u5408\u7763\u4fc3\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\u5bf9\u82b1\u751f\u8fc7\u654f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu113\",\"name\":\"\u8427\u96e8\u5f64\",\"gender\":\"F\",\"no\":\"250332\",\"seat\":\"4-1\",\"group\":0,\"birthday\":\"2013-07-20\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u8427\u6d69\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800003909\",\"job\":\"\u9500\u552e\"},{\"name\":\"\u8bb8\u71d5\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900004677\",\"job\":\"\u53f8\u673a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u5b66\u4e60\u6001\u5ea6\u7aef\u6b63\uff0c\u6210\u7ee9\u6709\u4e0a\u5347\u7a7a\u95f4\",\"strengths\":\"\",\"personality\":\"\u5fc3\u601d\u7ec6\u817b\uff0c\u6bd4\u8f83\u654f\u611f\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu114\",\"name\":\"\u8463\u94ed\u8f69\",\"gender\":\"M\",\"no\":\"250306\",\"seat\":\"5-2\",\"group\":1,\"birthday\":\"2012-09-18\",\"role\":\"\u526f\u73ed\u957f\",\"tags\":[\"\u4f4f\u6821\"],\"boarding\":true,\"parents\":[{\"name\":\"\u8463\u78ca\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800000415\",\"job\":\"\u4e2a\u4f53\u7ecf\u8425\"},{\"name\":\"\u51af\u654f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900009115\",\"job\":\"\u53f8\u673a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u5ead\u6c1b\u56f4\u597d\uff0c\u5468\u672b\u5e38\u5e26\u5b69\u5b50\u53c2\u52a0\u6237\u5916\u6d3b\u52a8\",\"study\":\"\u5b66\u4e60\u4e3b\u52a8\uff0c\u601d\u7ef4\u6d3b\u8dc3\uff0c\u4f5c\u4e1a\u8d28\u91cf\u9ad8\",\"strengths\":\"\",\"personality\":\"\u597d\u80dc\u5fc3\u5f3a\uff0c\u4e0d\u670d\u8f93\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu115\",\"name\":\"\u80e1\u6c90\u6674\",\"gender\":\"F\",\"no\":\"250314\",\"seat\":\"1-5\",\"group\":2,\"birthday\":\"2012-10-17\",\"role\":\"\u7269\u7406\u8bfe\u4ee3\u8868\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u80e1\u52c7\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800000363\",\"job\":\"\u9500\u552e\"},{\"name\":\"\u8d3e\u7ea2\u6885\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900009771\",\"job\":\"\u81ea\u7531\u804c\u4e1a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u5b66\u4e60\u6001\u5ea6\u7aef\u6b63\uff0c\u6210\u7ee9\u6709\u4e0a\u5347\u7a7a\u95f4\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu116\",\"name\":\"\u9648\u96c5\u742a\",\"gender\":\"F\",\"no\":\"250303\",\"seat\":\"5-3\",\"group\":1,\"birthday\":\"2012-10-09\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u9648\u52c7\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800004415\",\"job\":\"\u4f1a\u8ba1\"},{\"name\":\"\u80e1\u5a1f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900008888\",\"job\":\"\u6559\u5e08\"}],\"family\":\"\u91cd\u7ec4\u5bb6\u5ead\",\"familyNote\":\"\u91cd\u7ec4\u5bb6\u5ead\uff0c\u4e0e\u7ee7\u7236\u5173\u7cfb\u8fd8\u5728\u78e8\u5408\uff0c\u9700\u8981\u591a\u5173\u5fc3\u60c5\u7eea\",\"study\":\"\u5b66\u4e60\u6001\u5ea6\u7aef\u6b63\uff0c\u6210\u7ee9\u6709\u4e0a\u5347\u7a7a\u95f4\",\"strengths\":\"\",\"personality\":\"\u5185\u5411\u5b89\u9759\uff0c\u505a\u4e8b\u8ba4\u771f\u7ec6\u81f4\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu117\",\"name\":\"\u6797\u601d\u742a\",\"gender\":\"F\",\"no\":\"250320\",\"seat\":\"3-4\",\"group\":2,\"birthday\":\"2012-11-05\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u6797\u658c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800003352\",\"job\":\"\u4e2a\u4f53\u7ecf\u8425\"},{\"name\":\"\u6768\u79c0\u82f1\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900006351\",\"job\":\"\u9500\u552e\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u5ead\u6c1b\u56f4\u597d\uff0c\u5468\u672b\u5e38\u5e26\u5b69\u5b50\u53c2\u52a0\u6237\u5916\u6d3b\u52a8\",\"study\":\"\u57fa\u7840\u6bd4\u8f83\u8584\u5f31\uff0c\u82f1\u8bed\u5355\u8bcd\u79ef\u7d2f\u4e0d\u591f\",\"strengths\":\"\",\"personality\":\"\u597d\u80dc\u5fc3\u5f3a\uff0c\u4e0d\u670d\u8f93\",\"health\":\"\u8f7b\u5ea6\u8fd1\u89c6\uff0c\u5df2\u914d\u773c\u955c\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu118\",\"name\":\"\u5f90\u82e5\u66e6\",\"gender\":\"F\",\"no\":\"250335\",\"seat\":\"0-5\",\"group\":2,\"birthday\":\"2012-11-02\",\"role\":\"\u8bed\u6587\u8bfe\u4ee3\u8868\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u5f90\u658c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800004602\",\"job\":\"\u4f01\u4e1a\u804c\u5458\"},{\"name\":\"\u7a0b\u71d5\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900005910\",\"job\":\"\u4f01\u4e1a\u804c\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u6210\u7ee9\u7a33\u5b9a\u5728\u524d\u5217\uff0c\u6570\u5b66\u548c\u7269\u7406\u662f\u5f3a\u9879\",\"strengths\":\"\",\"personality\":\"\u8e0f\u5b9e\u7a33\u91cd\uff0c\u8d23\u4efb\u5fc3\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu119\",\"name\":\"\u8d75\u4fca\u7199\",\"gender\":\"M\",\"no\":\"250340\",\"seat\":\"3-3\",\"group\":1,\"birthday\":\"2012-09-27\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u8d75\u5fd7\u5f3a\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800000765\",\"job\":\"\u9500\u552e\"},{\"name\":\"\u9ec4\u971e\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900005023\",\"job\":\"\u4e2a\u4f53\u7ecf\u8425\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u5b66\u4e60\u4e60\u60ef\u8fd8\u5728\u517b\u6210\uff0c\u4e0a\u8bfe\u5bb9\u6613\u8d70\u795e\uff0c\u9700\u591a\u9f13\u52b1\",\"strengths\":\"\",\"personality\":\"\u5fc3\u601d\u7ec6\u817b\uff0c\u6bd4\u8f83\u654f\u611f\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu120\",\"name\":\"\u90d1\u4fca\u7199\",\"gender\":\"M\",\"no\":\"250341\",\"seat\":\"0-1\",\"group\":0,\"birthday\":\"2012-11-28\",\"role\":\"\",\"tags\":[\"\u4f4f\u6821\",\"\u4f53\u80b2\u7279\u957f\"],\"boarding\":true,\"parents\":[{\"name\":\"\u90d1\u7acb\u65b0\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800005752\",\"job\":\"\u52a1\u519c\"},{\"name\":\"\u4e8e\u6167\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900002973\",\"job\":\"\u6559\u5e08\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u7236\u6bcd\u90fd\u5f88\u91cd\u89c6\u5b66\u4e60\uff0c\u6bcf\u5468\u4f1a\u4e3b\u52a8\u6c9f\u901a\u4e00\u6b21\",\"study\":\"\u4e0a\u8bfe\u8ba4\u771f\u4f46\u4e0d\u592a\u6562\u4e3e\u624b\u53d1\u8a00\",\"strengths\":\"\",\"personality\":\"\u5f00\u6717\u5927\u65b9\uff0c\u4e50\u4e8e\u52a9\u4eba\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu121\",\"name\":\"\u5362\u6b23\u6021\",\"gender\":\"F\",\"no\":\"250323\",\"seat\":\"5-4\",\"group\":2,\"birthday\":\"2012-12-15\",\"role\":\"\",\"tags\":[\"\u4f4f\u6821\"],\"boarding\":true,\"parents\":[{\"name\":\"\u8c22\u5916\u5a46\",\"rel\":\"\u5916\u7956\u6bcd\",\"phone\":\"13700008388\",\"job\":\"\u9000\u4f11\"}],\"family\":\"\u9694\u4ee3\u629a\u517b\",\"familyNote\":\"\u7236\u6bcd\u5728\u5916\u5730\u5de5\u4f5c\uff0c\u7531\u5976\u5976\u7167\u987e\uff0c\u4f5c\u4e1a\u4e3b\u8981\u9760\u81ea\u89c9\",\"study\":\"\u6210\u7ee9\u7a33\u5b9a\u5728\u524d\u5217\uff0c\u6570\u5b66\u548c\u7269\u7406\u662f\u5f3a\u9879\",\"strengths\":\"\",\"personality\":\"\u5185\u5411\u5b89\u9759\uff0c\u505a\u4e8b\u8ba4\u771f\u7ec6\u81f4\",\"health\":\"\u5bf9\u82b1\u751f\u8fc7\u654f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu122\",\"name\":\"\u8881\u8bed\u5ae3\",\"gender\":\"F\",\"no\":\"250338\",\"seat\":\"1-1\",\"group\":0,\"birthday\":\"2012-12-09\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u8881\u519b\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800008063\",\"job\":\"\u53f8\u673a\"},{\"name\":\"\u97e9\u79c0\u82f1\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900005215\",\"job\":\"\u5de5\u4eba\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u5ead\u6c1b\u56f4\u597d\uff0c\u5468\u672b\u5e38\u5e26\u5b69\u5b50\u53c2\u52a0\u6237\u5916\u6d3b\u52a8\",\"study\":\"\u6210\u7ee9\u7a33\u5b9a\u5728\u524d\u5217\uff0c\u6570\u5b66\u548c\u7269\u7406\u662f\u5f3a\u9879\",\"strengths\":\"\",\"personality\":\"\u5e7d\u9ed8\u98ce\u8da3\uff0c\u4eba\u7f18\u597d\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu123\",\"name\":\"\u9ad8\u5b50\u6db5\",\"gender\":\"F\",\"no\":\"250310\",\"seat\":\"5-0\",\"group\":0,\"birthday\":\"2013-01-22\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u9ad8\u658c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800008534\",\"job\":\"\u516c\u52a1\u5458\"},{\"name\":\"\u4e8e\u5a1f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900008985\",\"job\":\"\u533b\u751f\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u4e8c\u5b69\u5bb6\u5ead\uff0c\u6709\u4e00\u4e2a\u4e0a\u5c0f\u5b66\u7684\u59b9\u59b9\",\"study\":\"\u4e0a\u8bfe\u8ba4\u771f\u4f46\u4e0d\u592a\u6562\u4e3e\u624b\u53d1\u8a00\",\"strengths\":\"\",\"personality\":\"\u597d\u80dc\u5fc3\u5f3a\uff0c\u4e0d\u670d\u8f93\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu124\",\"name\":\"\u66fe\u715c\u57ce\",\"gender\":\"M\",\"no\":\"250301\",\"seat\":\"0-6\",\"group\":3,\"birthday\":\"2012-09-03\",\"role\":\"\u5b66\u4e60\u59d4\u5458\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u66fe\u658c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800008941\",\"job\":\"\u4e2a\u4f53\u7ecf\u8425\"},{\"name\":\"\u6768\u5a1f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900009198\",\"job\":\"\u4f01\u4e1a\u804c\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u4e8c\u5b69\u5bb6\u5ead\uff0c\u6709\u4e00\u4e2a\u4e0a\u5c0f\u5b66\u7684\u59b9\u59b9\",\"study\":\"\u5b66\u4e60\u4e3b\u52a8\uff0c\u601d\u7ef4\u6d3b\u8dc3\uff0c\u4f5c\u4e1a\u8d28\u91cf\u9ad8\",\"strengths\":\"\",\"personality\":\"\u5185\u5411\u5b89\u9759\uff0c\u505a\u4e8b\u8ba4\u771f\u7ec6\u81f4\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu125\",\"name\":\"\u5085\u4f73\u6021\",\"gender\":\"F\",\"no\":\"250308\",\"seat\":\"4-3\",\"group\":1,\"birthday\":\"2013-03-02\",\"role\":\"\",\"tags\":[\"\u4f53\u80b2\u7279\u957f\"],\"boarding\":false,\"parents\":[{\"name\":\"\u5085\u9e4f\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800004784\",\"job\":\"\u52a1\u519c\"},{\"name\":\"\u9648\u5a77\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900004688\",\"job\":\"\u516c\u52a1\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u57fa\u7840\u624e\u5b9e\uff0c\u5076\u6709\u5ba1\u9898\u6216\u8ba1\u7b97\u5931\u8bef\uff0c\u9700\u8981\u52a0\u5f3a\u9519\u9898\u6574\u7406\",\"strengths\":\"\",\"personality\":\"\u5e7d\u9ed8\u98ce\u8da3\uff0c\u4eba\u7f18\u597d\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu126\",\"name\":\"\u97e9\u6cfd\u5b87\",\"gender\":\"M\",\"no\":\"250313\",\"seat\":\"0-2\",\"group\":1,\"birthday\":\"2012-09-19\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u97e9\u6d77\u6d9b\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800008044\",\"job\":\"\u52a1\u519c\"},{\"name\":\"\u9b4f\u654f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900009123\",\"job\":\"\u533b\u751f\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u7236\u6bcd\u5de5\u4f5c\u8f83\u5fd9\uff0c\u5e73\u65f6\u4e3b\u8981\u662f\u5988\u5988\u8f85\u5bfc\u4f5c\u4e1a\",\"study\":\"\u4f5c\u4e1a\u5076\u5c14\u62d6\u6b20\uff0c\u9700\u8981\u5bb6\u6821\u914d\u5408\u7763\u4fc3\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu127\",\"name\":\"\u90d1\u6c90\u6674\",\"gender\":\"F\",\"no\":\"250343\",\"seat\":\"0-3\",\"group\":1,\"birthday\":\"2012-09-01\",\"role\":\"\",\"tags\":[\"\u5355\u4eb2\",\"\u4f4f\u6821\"],\"boarding\":true,\"parents\":[{\"name\":\"\u848b\u7ea2\u6885\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900006681\",\"job\":\"\u53f8\u673a\"}],\"family\":\"\u5355\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u8ddf\u968f\u5988\u5988\u751f\u6d3b\uff0c\u5988\u5988\u5de5\u4f5c\u65f6\u95f4\u957f\uff0c\u5b69\u5b50\u6bd4\u8f83\u72ec\u7acb\",\"study\":\"\u6587\u79d1\u8f83\u597d\uff0c\u7406\u79d1\u8ba1\u7b97\u5bb9\u6613\u5931\u5206\",\"strengths\":\"\",\"personality\":\"\u597d\u80dc\u5fc3\u5f3a\uff0c\u4e0d\u670d\u8f93\",\"health\":\"\u5bf9\u82b1\u751f\u8fc7\u654f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu128\",\"name\":\"\u97e9\u96e8\u5f64\",\"gender\":\"F\",\"no\":\"250312\",\"seat\":\"2-6\",\"group\":3,\"birthday\":\"2012-10-24\",\"role\":\"\u82f1\u8bed\u8bfe\u4ee3\u8868\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u97e9\u4f1f\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800002116\",\"job\":\"\u6559\u5e08\"},{\"name\":\"\u5f90\u4e3d\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900004914\",\"job\":\"\u4f1a\u8ba1\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u6587\u79d1\u8f83\u597d\uff0c\u7406\u79d1\u8ba1\u7b97\u5bb9\u6613\u5931\u5206\",\"strengths\":\"\",\"personality\":\"\u8e0f\u5b9e\u7a33\u91cd\uff0c\u8d23\u4efb\u5fc3\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu129\",\"name\":\"\u90ed\u5609\u8c6a\",\"gender\":\"M\",\"no\":\"250311\",\"seat\":\"1-0\",\"group\":0,\"birthday\":\"2012-12-14\",\"role\":\"\",\"tags\":[\"\u4f4f\u6821\",\"\u6587\u827a\u7279\u957f\"],\"boarding\":true,\"parents\":[{\"name\":\"\u90ed\u5fd7\u5f3a\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800003937\",\"job\":\"\u6559\u5e08\"},{\"name\":\"\u4e8e\u6167\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900006981\",\"job\":\"\u516c\u52a1\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u5ead\u6c1b\u56f4\u597d\uff0c\u5468\u672b\u5e38\u5e26\u5b69\u5b50\u53c2\u52a0\u6237\u5916\u6d3b\u52a8\",\"study\":\"\u4f5c\u4e1a\u5076\u5c14\u62d6\u6b20\uff0c\u9700\u8981\u5bb6\u6821\u914d\u5408\u7763\u4fc3\",\"strengths\":\"\",\"personality\":\"\u5f00\u6717\u5927\u65b9\uff0c\u4e50\u4e8e\u52a9\u4eba\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu130\",\"name\":\"\u8427\u5609\u8c6a\",\"gender\":\"M\",\"no\":\"250330\",\"seat\":\"2-2\",\"group\":1,\"birthday\":\"2013-07-13\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u8427\u658c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800008858\",\"job\":\"\u533b\u751f\"},{\"name\":\"\u82cf\u82b3\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900007223\",\"job\":\"\u81ea\u7531\u804c\u4e1a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u4e8c\u5b69\u5bb6\u5ead\uff0c\u6709\u4e00\u4e2a\u4e0a\u5c0f\u5b66\u7684\u59b9\u59b9\",\"study\":\"\u6587\u79d1\u8f83\u597d\uff0c\u7406\u79d1\u8ba1\u7b97\u5bb9\u6613\u5931\u5206\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu131\",\"name\":\"\u6c88\u7693\u8f69\",\"gender\":\"M\",\"no\":\"250328\",\"seat\":\"5-5\",\"group\":2,\"birthday\":\"2013-01-19\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u6c88\u519b\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800000151\",\"job\":\"\u4e2a\u4f53\u7ecf\u8425\"},{\"name\":\"\u51af\u71d5\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900008538\",\"job\":\"\u516c\u52a1\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u5b66\u4e60\u4e60\u60ef\u8fd8\u5728\u517b\u6210\uff0c\u4e0a\u8bfe\u5bb9\u6613\u8d70\u795e\uff0c\u9700\u591a\u9f13\u52b1\",\"strengths\":\"\",\"personality\":\"\u5e7d\u9ed8\u98ce\u8da3\uff0c\u4eba\u7f18\u597d\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu132\",\"name\":\"\u90d1\u601d\u6210\",\"gender\":\"M\",\"no\":\"250344\",\"seat\":\"2-7\",\"group\":3,\"birthday\":\"2012-11-04\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u90d1\u6653\u4e1c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800009879\",\"job\":\"\u533b\u751f\"},{\"name\":\"\u8463\u82b3\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900000379\",\"job\":\"\u5de5\u4eba\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u5ead\u6c1b\u56f4\u597d\uff0c\u5468\u672b\u5e38\u5e26\u5b69\u5b50\u53c2\u52a0\u6237\u5916\u6d3b\u52a8\",\"study\":\"\u4f5c\u4e1a\u5076\u5c14\u62d6\u6b20\uff0c\u9700\u8981\u5bb6\u6821\u914d\u5408\u7763\u4fc3\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu133\",\"name\":\"\u4e01\u4f73\u6021\",\"gender\":\"F\",\"no\":\"250304\",\"seat\":\"3-2\",\"group\":1,\"birthday\":\"2012-12-23\",\"role\":\"\",\"tags\":[\"\u6587\u827a\u7279\u957f\"],\"boarding\":false,\"parents\":[{\"name\":\"\u4e01\u519b\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800006802\",\"job\":\"\u533b\u751f\"},{\"name\":\"\u8d75\u7ea2\u6885\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900006377\",\"job\":\"\u5de5\u7a0b\u5e08\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u4e8c\u5b69\u5bb6\u5ead\uff0c\u6709\u4e00\u4e2a\u4e0a\u5c0f\u5b66\u7684\u59b9\u59b9\",\"study\":\"\u5b66\u4e60\u4e60\u60ef\u8fd8\u5728\u517b\u6210\uff0c\u4e0a\u8bfe\u5bb9\u6613\u8d70\u795e\uff0c\u9700\u591a\u9f13\u52b1\",\"strengths\":\"\",\"personality\":\"\u597d\u80dc\u5fc3\u5f3a\uff0c\u4e0d\u670d\u8f93\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu134\",\"name\":\"\u848b\u5609\u8c6a\",\"gender\":\"M\",\"no\":\"250317\",\"seat\":\"3-6\",\"group\":3,\"birthday\":\"2012-10-15\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u848b\u4f1f\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800009339\",\"job\":\"\u516c\u52a1\u5458\"},{\"name\":\"\u6731\u654f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900008999\",\"job\":\"\u81ea\u7531\u804c\u4e1a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u7236\u6bcd\u5de5\u4f5c\u8f83\u5fd9\uff0c\u5e73\u65f6\u4e3b\u8981\u662f\u5988\u5988\u8f85\u5bfc\u4f5c\u4e1a\",\"study\":\"\u5b66\u4e60\u4e3b\u52a8\uff0c\u601d\u7ef4\u6d3b\u8dc3\uff0c\u4f5c\u4e1a\u8d28\u91cf\u9ad8\",\"strengths\":\"\",\"personality\":\"\u8e0f\u5b9e\u7a33\u91cd\uff0c\u8d23\u4efb\u5fc3\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu135\",\"name\":\"\u5362\u4e00\u5e06\",\"gender\":\"M\",\"no\":\"250324\",\"seat\":\"2-4\",\"group\":2,\"birthday\":\"2013-02-03\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u5362\u6d77\u6d9b\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800004435\",\"job\":\"\u4f01\u4e1a\u804c\u5458\"},{\"name\":\"\u5434\u6167\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900003942\",\"job\":\"\u6559\u5e08\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u5ead\u6c1b\u56f4\u597d\uff0c\u5468\u672b\u5e38\u5e26\u5b69\u5b50\u53c2\u52a0\u6237\u5916\u6d3b\u52a8\",\"study\":\"\u57fa\u7840\u624e\u5b9e\uff0c\u5076\u6709\u5ba1\u9898\u6216\u8ba1\u7b97\u5931\u8bef\uff0c\u9700\u8981\u52a0\u5f3a\u9519\u9898\u6574\u7406\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\u6709\u54ee\u5598\u53f2\uff0c\u4f53\u80b2\u8bfe\u9700\u6ce8\u610f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu136\",\"name\":\"\u5218\u6b23\u598d\",\"gender\":\"F\",\"no\":\"250321\",\"seat\":\"0-4\",\"group\":2,\"birthday\":\"2012-09-21\",\"role\":\"\",\"tags\":[\"\u4f4f\u6821\",\"\u4f53\u80b2\u7279\u957f\"],\"boarding\":true,\"parents\":[{\"name\":\"\u5218\u6653\u4e1c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800006554\",\"job\":\"\u4e2a\u4f53\u7ecf\u8425\"},{\"name\":\"\u4e8e\u5a1f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900007534\",\"job\":\"\u4f1a\u8ba1\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u5b66\u4e60\u6001\u5ea6\u7aef\u6b63\uff0c\u6210\u7ee9\u6709\u4e0a\u5347\u7a7a\u95f4\",\"strengths\":\"\",\"personality\":\"\u6709\u4e3b\u89c1\uff0c\u7ec4\u7ec7\u80fd\u529b\u5f3a\",\"health\":\"\u8f7b\u5ea6\u8fd1\u89c6\uff0c\u5df2\u914d\u773c\u955c\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu137\",\"name\":\"\u5468\u5b50\u8f69\",\"gender\":\"M\",\"no\":\"250345\",\"seat\":\"3-5\",\"group\":2,\"birthday\":\"2013-02-07\",\"role\":\"\",\"tags\":[\"\u5355\u4eb2\",\"\u6587\u827a\u7279\u957f\"],\"boarding\":false,\"parents\":[{\"name\":\"\u5468\u6653\u4e1c\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800004132\",\"job\":\"\u516c\u52a1\u5458\"},{\"name\":\"\u8d3e\u5a1f\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900009130\",\"job\":\"\u6559\u5e08\"}],\"family\":\"\u5355\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u8ddf\u968f\u5988\u5988\u751f\u6d3b\uff0c\u5988\u5988\u5de5\u4f5c\u65f6\u95f4\u957f\uff0c\u5b69\u5b50\u6bd4\u8f83\u72ec\u7acb\",\"study\":\"\u4e0a\u8bfe\u8ba4\u771f\u4f46\u4e0d\u592a\u6562\u4e3e\u624b\u53d1\u8a00\",\"strengths\":\"\",\"personality\":\"\u6d3b\u6cfc\u597d\u52a8\uff0c\u96c6\u4f53\u8363\u8a89\u611f\u5f3a\",\"health\":\"\u8f7b\u5ea6\u8fd1\u89c6\uff0c\u5df2\u914d\u773c\u955c\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu138\",\"name\":\"\u6731\u601d\u742a\",\"gender\":\"F\",\"no\":\"250346\",\"seat\":\"0-7\",\"group\":3,\"birthday\":\"2013-08-20\",\"role\":\"\",\"tags\":[\"\u91cd\u70b9\u5173\u6ce8\"],\"boarding\":false,\"parents\":[{\"name\":\"\u6731\u4f1f\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800009231\",\"job\":\"\u533b\u751f\"},{\"name\":\"\u6c88\u6653\u71d5\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900005535\",\"job\":\"\u4f1a\u8ba1\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u4e8c\u5b69\u5bb6\u5ead\uff0c\u6709\u4e00\u4e2a\u4e0a\u5c0f\u5b66\u7684\u59b9\u59b9\",\"study\":\"\u4f5c\u4e1a\u5076\u5c14\u62d6\u6b20\uff0c\u9700\u8981\u5bb6\u6821\u914d\u5408\u7763\u4fc3\",\"strengths\":\"\",\"personality\":\"\u8e0f\u5b9e\u7a33\u91cd\uff0c\u8d23\u4efb\u5fc3\u5f3a\",\"health\":\"\u8f7b\u5ea6\u8fd1\u89c6\uff0c\u5df2\u914d\u773c\u955c\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu139\",\"name\":\"\u9648\u4fca\u7199\",\"gender\":\"M\",\"no\":\"250302\",\"seat\":\"4-4\",\"group\":2,\"birthday\":\"2012-11-02\",\"role\":\"\",\"tags\":[\"\u4f4f\u6821\"],\"boarding\":true,\"parents\":[{\"name\":\"\u9648\u6d77\u6d9b\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800009170\",\"job\":\"\u533b\u751f\"},{\"name\":\"\u90d1\u9759\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900008426\",\"job\":\"\u533b\u751f\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u57fa\u7840\u6bd4\u8f83\u8584\u5f31\uff0c\u82f1\u8bed\u5355\u8bcd\u79ef\u7d2f\u4e0d\u591f\",\"strengths\":\"\",\"personality\":\"\u8e0f\u5b9e\u7a33\u91cd\uff0c\u8d23\u4efb\u5fc3\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu140\",\"name\":\"\u9ad8\u660e\u8fdc\",\"gender\":\"M\",\"no\":\"250309\",\"seat\":\"4-7\",\"group\":3,\"birthday\":\"2012-09-06\",\"role\":\"\u4f53\u80b2\u59d4\u5458\",\"tags\":[\"\u4f4f\u6821\",\"\u4f53\u80b2\u7279\u957f\"],\"boarding\":true,\"parents\":[{\"name\":\"\u9ad8\u52c7\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800001748\",\"job\":\"\u9500\u552e\"},{\"name\":\"\u66f9\u5a77\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900002814\",\"job\":\"\u4f01\u4e1a\u804c\u5458\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u5ead\u6c1b\u56f4\u597d\uff0c\u5468\u672b\u5e38\u5e26\u5b69\u5b50\u53c2\u52a0\u6237\u5916\u6d3b\u52a8\",\"study\":\"\u5b66\u4e60\u6001\u5ea6\u7aef\u6b63\uff0c\u6210\u7ee9\u6709\u4e0a\u5347\u7a7a\u95f4\",\"strengths\":\"\",\"personality\":\"\u5e7d\u9ed8\u98ce\u8da3\uff0c\u4eba\u7f18\u597d\",\"health\":\"\u8f7b\u5ea6\u8fd1\u89c6\uff0c\u5df2\u914d\u773c\u955c\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu141\",\"name\":\"\u8427\u715c\u57ce\",\"gender\":\"M\",\"no\":\"250333\",\"seat\":\"2-3\",\"group\":1,\"birthday\":\"2013-03-01\",\"role\":\"\",\"tags\":[\"\u91cd\u70b9\u5173\u6ce8\"],\"boarding\":false,\"parents\":[{\"name\":\"\u8427\u52c7\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800002992\",\"job\":\"\u9500\u552e\"},{\"name\":\"\u8427\u4e3d\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900008703\",\"job\":\"\u52a1\u519c\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u57fa\u7840\u6bd4\u8f83\u8584\u5f31\uff0c\u82f1\u8bed\u5355\u8bcd\u79ef\u7d2f\u4e0d\u591f\",\"strengths\":\"\",\"personality\":\"\u6709\u4e3b\u89c1\uff0c\u7ec4\u7ec7\u80fd\u529b\u5f3a\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu142\",\"name\":\"\u4e01\u601d\u742a\",\"gender\":\"F\",\"no\":\"250305\",\"seat\":\"1-6\",\"group\":3,\"birthday\":\"2012-10-12\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u4e01\u519b\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800008006\",\"job\":\"\u52a1\u519c\"},{\"name\":\"\u9a6c\u71d5\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900001514\",\"job\":\"\u81ea\u7531\u804c\u4e1a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u57fa\u7840\u6bd4\u8f83\u8584\u5f31\uff0c\u82f1\u8bed\u5355\u8bcd\u79ef\u7d2f\u4e0d\u591f\",\"strengths\":\"\",\"personality\":\"\u5185\u5411\u5b89\u9759\uff0c\u505a\u4e8b\u8ba4\u771f\u7ec6\u81f4\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu143\",\"name\":\"\u5f20\u715c\u57ce\",\"gender\":\"M\",\"no\":\"250339\",\"seat\":\"4-6\",\"group\":3,\"birthday\":\"2012-12-06\",\"role\":\"\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u5f20\u6d69\",\"rel\":\"\u7236\u4eb2\",\"phone\":\"13800006789\",\"job\":\"\u5de5\u4eba\"},{\"name\":\"\u8d3e\u71d5\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900000045\",\"job\":\"\u81ea\u7531\u804c\u4e1a\"}],\"family\":\"\u53cc\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u5bb6\u957f\u914d\u5408\u5ea6\u9ad8\uff0c\u5bb6\u957f\u7fa4\u91cc\u56de\u590d\u53ca\u65f6\",\"study\":\"\u81ea\u4e3b\u5b66\u4e60\u80fd\u529b\u5f3a\uff0c\u53ef\u4ee5\u5e26\u52a8\u5c0f\u7ec4\u540c\u5b66\",\"strengths\":\"\",\"personality\":\"\u5185\u5411\u5b89\u9759\uff0c\u505a\u4e8b\u8ba4\u771f\u7ec6\u81f4\",\"health\":\"\u5bf9\u82b1\u751f\u8fc7\u654f\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu144\",\"name\":\"\u8463\u777f\u6cfd\",\"gender\":\"M\",\"no\":\"250307\",\"seat\":\"1-4\",\"group\":2,\"birthday\":\"2012-10-18\",\"role\":\"\u6587\u827a\u59d4\u5458\",\"tags\":[],\"boarding\":false,\"parents\":[{\"name\":\"\u8463\u7237\u7237\",\"rel\":\"\u7956\u7236\",\"phone\":\"13700007870\",\"job\":\"\u9000\u4f11\"}],\"family\":\"\u9694\u4ee3\u629a\u517b\",\"familyNote\":\"\u7236\u6bcd\u5728\u5916\u5730\u5de5\u4f5c\uff0c\u7531\u5976\u5976\u7167\u987e\uff0c\u4f5c\u4e1a\u4e3b\u8981\u9760\u81ea\u89c9\",\"study\":\"\u6587\u79d1\u8f83\u597d\uff0c\u7406\u79d1\u8ba1\u7b97\u5bb9\u6613\u5931\u5206\",\"strengths\":\"\",\"personality\":\"\u597d\u80dc\u5fc3\u5f3a\uff0c\u4e0d\u670d\u8f93\",\"health\":\"\",\"note\":\"\",\"comments\":[]},{\"id\":\"stu145\",\"name\":\"\u5362\u660e\u8fdc\",\"gender\":\"M\",\"no\":\"250322\",\"seat\":\"4-2\",\"group\":1,\"birthday\":\"2012-12-25\",\"role\":\"\u6570\u5b66\u8bfe\u4ee3\u8868\",\"tags\":[\"\u5355\u4eb2\"],\"boarding\":false,\"parents\":[{\"name\":\"\u5510\u9759\",\"rel\":\"\u6bcd\u4eb2\",\"phone\":\"13900006095\",\"job\":\"\u533b\u751f\"}],\"family\":\"\u5355\u4eb2\u5bb6\u5ead\",\"familyNote\":\"\u8ddf\u968f\u5988\u5988\u751f\u6d3b\uff0c\u5988\u5988\u5de5\u4f5c\u65f6\u95f4\u957f\uff0c\u5b69\u5b50\u6bd4\u8f83\u72ec\u7acb\",\"study\":\"\u6210\u7ee9\u7a33\u5b9a\u5728\u524d\u5217\uff0c\u6570\u5b66\u548c\u7269\u7406\u662f\u5f3a\u9879\",\"strengths\":\"\",\"personality\":\"\u5185\u5411\u5b89\u9759\uff0c\u505a\u4e8b\u8ba4\u771f\u7ec6\u81f4\",\"health\":\"\",\"note\":\"\",\"comments\":[]}],\"exams\":[{\"id\":\"ex1\",\"name\":\"\u521d\u4e00\u671f\u4e2d\",\"date\":\"2026-04-24\",\"type\":\"\u671f\u4e2d\",\"subjects\":[{\"name\":\"\u8bed\u6587\",\"full\":120},{\"name\":\"\u6570\u5b66\",\"full\":120},{\"name\":\"\u82f1\u8bed\",\"full\":120},{\"name\":\"\u751f\u7269\",\"full\":100},{\"name\":\"\u9053\u6cd5\",\"full\":100},{\"name\":\"\u5386\u53f2\",\"full\":100}],\"scores\":{\"stu100\":{\"\u8bed\u6587\":91,\"\u6570\u5b66\":92,\"\u82f1\u8bed\":84.5,\"\u751f\u7269\":73.5,\"\u9053\u6cd5\":76,\"\u5386\u53f2\":78},\"stu101\":{\"\u8bed\u6587\":115,\"\u6570\u5b66\":107.5,\"\u82f1\u8bed\":114,\"\u751f\u7269\":92,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":97.5},\"stu102\":{\"\u8bed\u6587\":114,\"\u6570\u5b66\":100,\"\u82f1\u8bed\":98.5,\"\u751f\u7269\":88.5,\"\u9053\u6cd5\":83.5,\"\u5386\u53f2\":86},\"stu103\":{\"\u8bed\u6587\":83.5,\"\u6570\u5b66\":76,\"\u82f1\u8bed\":77.5,\"\u751f\u7269\":64.5,\"\u9053\u6cd5\":78.5,\"\u5386\u53f2\":75.5},\"stu104\":{\"\u8bed\u6587\":97.5,\"\u6570\u5b66\":106.5,\"\u82f1\u8bed\":103.5,\"\u751f\u7269\":84,\"\u9053\u6cd5\":92.5,\"\u5386\u53f2\":70.5},\"stu105\":{\"\u8bed\u6587\":95.5,\"\u6570\u5b66\":93.5,\"\u82f1\u8bed\":98.5,\"\u751f\u7269\":82,\"\u9053\u6cd5\":83,\"\u5386\u53f2\":68.5},\"stu106\":{\"\u8bed\u6587\":86,\"\u6570\u5b66\":71.5,\"\u82f1\u8bed\":74.5,\"\u751f\u7269\":79,\"\u9053\u6cd5\":89,\"\u5386\u53f2\":78.5},\"stu107\":{\"\u8bed\u6587\":96,\"\u6570\u5b66\":90,\"\u82f1\u8bed\":90.5,\"\u751f\u7269\":80.5,\"\u9053\u6cd5\":78.5,\"\u5386\u53f2\":87.5},\"stu108\":{\"\u8bed\u6587\":86,\"\u6570\u5b66\":67,\"\u82f1\u8bed\":81,\"\u751f\u7269\":79,\"\u9053\u6cd5\":80.5,\"\u5386\u53f2\":77.5},\"stu109\":{\"\u8bed\u6587\":93.5,\"\u6570\u5b66\":102.5,\"\u82f1\u8bed\":101,\"\u751f\u7269\":84,\"\u9053\u6cd5\":92,\"\u5386\u53f2\":90.5},\"stu110\":{\"\u8bed\u6587\":85.5,\"\u6570\u5b66\":74,\"\u82f1\u8bed\":81,\"\u751f\u7269\":73.5,\"\u9053\u6cd5\":81,\"\u5386\u53f2\":74.5},\"stu111\":{\"\u8bed\u6587\":80,\"\u6570\u5b66\":85.5,\"\u82f1\u8bed\":70,\"\u751f\u7269\":70.5,\"\u9053\u6cd5\":66,\"\u5386\u53f2\":67.5},\"stu112\":{\"\u8bed\u6587\":94,\"\u6570\u5b66\":87.5,\"\u82f1\u8bed\":69.5,\"\u751f\u7269\":74.5,\"\u9053\u6cd5\":75,\"\u5386\u53f2\":64.5},\"stu113\":{\"\u8bed\u6587\":90,\"\u6570\u5b66\":75.5,\"\u82f1\u8bed\":81,\"\u751f\u7269\":77.5,\"\u9053\u6cd5\":71.5,\"\u5386\u53f2\":72},\"stu114\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":115.5,\"\u82f1\u8bed\":105.5,\"\u751f\u7269\":96.5,\"\u9053\u6cd5\":90.5,\"\u5386\u53f2\":94},\"stu115\":{\"\u8bed\u6587\":96.5,\"\u6570\u5b66\":98.5,\"\u82f1\u8bed\":94,\"\u751f\u7269\":86,\"\u9053\u6cd5\":89.5,\"\u5386\u53f2\":94.5},\"stu116\":{\"\u8bed\u6587\":96,\"\u6570\u5b66\":83,\"\u82f1\u8bed\":108.5,\"\u751f\u7269\":81,\"\u9053\u6cd5\":92.5,\"\u5386\u53f2\":78.5},\"stu117\":{\"\u8bed\u6587\":87,\"\u6570\u5b66\":98.5,\"\u82f1\u8bed\":88.5,\"\u751f\u7269\":80.5,\"\u9053\u6cd5\":87.5,\"\u5386\u53f2\":76.5},\"stu118\":{\"\u8bed\u6587\":109,\"\u6570\u5b66\":103,\"\u82f1\u8bed\":107.5,\"\u751f\u7269\":98.5,\"\u9053\u6cd5\":95,\"\u5386\u53f2\":96},\"stu119\":{\"\u8bed\u6587\":87,\"\u6570\u5b66\":79,\"\u82f1\u8bed\":90.5,\"\u751f\u7269\":72.5,\"\u9053\u6cd5\":76,\"\u5386\u53f2\":72.5},\"stu120\":{\"\u8bed\u6587\":96,\"\u6570\u5b66\":90.5,\"\u82f1\u8bed\":104.5,\"\u751f\u7269\":85,\"\u9053\u6cd5\":80.5,\"\u5386\u53f2\":91},\"stu121\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":118,\"\u82f1\u8bed\":109,\"\u751f\u7269\":98.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":95.5},\"stu122\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":105,\"\u82f1\u8bed\":103,\"\u751f\u7269\":98.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":96.5},\"stu123\":{\"\u8bed\u6587\":103,\"\u6570\u5b66\":97.5,\"\u82f1\u8bed\":83.5,\"\u751f\u7269\":91,\"\u9053\u6cd5\":80.5,\"\u5386\u53f2\":76.5},\"stu124\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":117,\"\u82f1\u8bed\":118,\"\u751f\u7269\":98.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":98.5},\"stu125\":{\"\u8bed\u6587\":95,\"\u6570\u5b66\":82.5,\"\u82f1\u8bed\":83.5,\"\u751f\u7269\":85.5,\"\u9053\u6cd5\":79,\"\u5386\u53f2\":69.5},\"stu126\":{\"\u8bed\u6587\":90,\"\u6570\u5b66\":86.5,\"\u82f1\u8bed\":86.5,\"\u751f\u7269\":76.5,\"\u9053\u6cd5\":76.5,\"\u5386\u53f2\":77},\"stu127\":{\"\u8bed\u6587\":116.5,\"\u6570\u5b66\":98,\"\u82f1\u8bed\":104.5,\"\u751f\u7269\":79,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":94.5},\"stu128\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":105,\"\u82f1\u8bed\":92.5,\"\u751f\u7269\":91,\"\u9053\u6cd5\":85.5,\"\u5386\u53f2\":81},\"stu129\":{\"\u8bed\u6587\":90,\"\u6570\u5b66\":87.5,\"\u82f1\u8bed\":84,\"\u751f\u7269\":75.5,\"\u9053\u6cd5\":73,\"\u5386\u53f2\":77.5},\"stu130\":{\"\u8bed\u6587\":77.5,\"\u6570\u5b66\":80.5,\"\u82f1\u8bed\":82.5,\"\u751f\u7269\":75,\"\u9053\u6cd5\":79.5,\"\u5386\u53f2\":85.5},\"stu131\":{\"\u8bed\u6587\":94,\"\u6570\u5b66\":81,\"\u82f1\u8bed\":84,\"\u751f\u7269\":78,\"\u9053\u6cd5\":74.5,\"\u5386\u53f2\":76.5},\"stu132\":{\"\u8bed\u6587\":79.5,\"\u6570\u5b66\":77,\"\u82f1\u8bed\":66.5,\"\u751f\u7269\":74.5,\"\u9053\u6cd5\":64.5,\"\u5386\u53f2\":77},\"stu133\":{\"\u8bed\u6587\":89.5,\"\u6570\u5b66\":83,\"\u82f1\u8bed\":81.5,\"\u751f\u7269\":72.5,\"\u9053\u6cd5\":63.5,\"\u5386\u53f2\":67.5},\"stu134\":{\"\u8bed\u6587\":115.5,\"\u6570\u5b66\":118,\"\u82f1\u8bed\":103,\"\u751f\u7269\":97.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":98.5},\"stu135\":{\"\u8bed\u6587\":86.5,\"\u6570\u5b66\":90.5,\"\u82f1\u8bed\":81,\"\u751f\u7269\":84,\"\u9053\u6cd5\":68.5,\"\u5386\u53f2\":84.5},\"stu136\":{\"\u8bed\u6587\":92.5,\"\u6570\u5b66\":79,\"\u82f1\u8bed\":90,\"\u751f\u7269\":72,\"\u9053\u6cd5\":79.5,\"\u5386\u53f2\":75},\"stu137\":{\"\u8bed\u6587\":94,\"\u6570\u5b66\":81,\"\u82f1\u8bed\":86.5,\"\u751f\u7269\":78.5,\"\u9053\u6cd5\":74,\"\u5386\u53f2\":76},\"stu138\":{\"\u8bed\u6587\":74.5,\"\u6570\u5b66\":66,\"\u82f1\u8bed\":71.5,\"\u751f\u7269\":61,\"\u9053\u6cd5\":66,\"\u5386\u53f2\":52.5},\"stu139\":{\"\u8bed\u6587\":80.5,\"\u6570\u5b66\":71.5,\"\u82f1\u8bed\":61.5,\"\u751f\u7269\":79.5,\"\u9053\u6cd5\":78.5,\"\u5386\u53f2\":82.5},\"stu140\":{\"\u8bed\u6587\":101,\"\u6570\u5b66\":98,\"\u82f1\u8bed\":96.5,\"\u751f\u7269\":90.5,\"\u9053\u6cd5\":86.5,\"\u5386\u53f2\":90.5},\"stu141\":{\"\u8bed\u6587\":72,\"\u6570\u5b66\":74,\"\u82f1\u8bed\":83,\"\u751f\u7269\":66.5,\"\u9053\u6cd5\":55.5,\"\u5386\u53f2\":77.5},\"stu142\":{\"\u8bed\u6587\":101.5,\"\u6570\u5b66\":87,\"\u82f1\u8bed\":87,\"\u751f\u7269\":77.5,\"\u9053\u6cd5\":79,\"\u5386\u53f2\":86},\"stu143\":{\"\u8bed\u6587\":113,\"\u6570\u5b66\":99.5,\"\u82f1\u8bed\":101.5,\"\u751f\u7269\":89.5,\"\u9053\u6cd5\":82,\"\u5386\u53f2\":87.5},\"stu144\":{\"\u8bed\u6587\":90,\"\u6570\u5b66\":83.5,\"\u82f1\u8bed\":81,\"\u751f\u7269\":82,\"\u9053\u6cd5\":84.5,\"\u5386\u53f2\":91.5},\"stu145\":{\"\u8bed\u6587\":110.5,\"\u6570\u5b66\":108,\"\u82f1\u8bed\":118,\"\u751f\u7269\":97,\"\u9053\u6cd5\":92,\"\u5386\u53f2\":97}}},{\"id\":\"ex2\",\"name\":\"\u521d\u4e00\u671f\u672b\",\"date\":\"2026-06-30\",\"type\":\"\u671f\u672b\",\"subjects\":[{\"name\":\"\u8bed\u6587\",\"full\":120},{\"name\":\"\u6570\u5b66\",\"full\":120},{\"name\":\"\u82f1\u8bed\",\"full\":120},{\"name\":\"\u751f\u7269\",\"full\":100},{\"name\":\"\u9053\u6cd5\",\"full\":100},{\"name\":\"\u5386\u53f2\",\"full\":100}],\"scores\":{\"stu100\":{\"\u8bed\u6587\":93.5,\"\u6570\u5b66\":95,\"\u82f1\u8bed\":95,\"\u751f\u7269\":67,\"\u9053\u6cd5\":94,\"\u5386\u53f2\":79.5},\"stu101\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":113.5,\"\u82f1\u8bed\":114,\"\u751f\u7269\":98.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":96.5},\"stu102\":{\"\u8bed\u6587\":116.5,\"\u6570\u5b66\":110,\"\u82f1\u8bed\":99,\"\u751f\u7269\":90.5,\"\u9053\u6cd5\":90.5,\"\u5386\u53f2\":89},\"stu103\":{\"\u8bed\u6587\":76.5,\"\u6570\u5b66\":68.5,\"\u82f1\u8bed\":69.5,\"\u751f\u7269\":54,\"\u9053\u6cd5\":70.5,\"\u5386\u53f2\":70},\"stu104\":{\"\u8bed\u6587\":95.5,\"\u6570\u5b66\":98,\"\u82f1\u8bed\":94.5,\"\u751f\u7269\":81.5,\"\u9053\u6cd5\":89,\"\u5386\u53f2\":77.5},\"stu105\":{\"\u8bed\u6587\":108.5,\"\u6570\u5b66\":99,\"\u82f1\u8bed\":90.5,\"\u751f\u7269\":84,\"\u9053\u6cd5\":79,\"\u5386\u53f2\":66},\"stu106\":{\"\u8bed\u6587\":98.5,\"\u6570\u5b66\":79.5,\"\u82f1\u8bed\":90,\"\u751f\u7269\":77,\"\u9053\u6cd5\":84.5,\"\u5386\u53f2\":77},\"stu107\":{\"\u8bed\u6587\":92.5,\"\u6570\u5b66\":86.5,\"\u82f1\u8bed\":91,\"\u751f\u7269\":87,\"\u9053\u6cd5\":73.5,\"\u5386\u53f2\":82},\"stu108\":{\"\u8bed\u6587\":90,\"\u6570\u5b66\":73.5,\"\u82f1\u8bed\":79.5,\"\u751f\u7269\":72,\"\u9053\u6cd5\":84.5,\"\u5386\u53f2\":73},\"stu109\":{\"\u8bed\u6587\":93.5,\"\u6570\u5b66\":95.5,\"\u82f1\u8bed\":80.5,\"\u751f\u7269\":85,\"\u9053\u6cd5\":86.5,\"\u5386\u53f2\":89.5},\"stu110\":{\"\u8bed\u6587\":76.5,\"\u6570\u5b66\":90,\"\u82f1\u8bed\":86.5,\"\u751f\u7269\":74.5,\"\u9053\u6cd5\":81,\"\u5386\u53f2\":82.5},\"stu111\":{\"\u8bed\u6587\":70.5,\"\u6570\u5b66\":76,\"\u82f1\u8bed\":73.5,\"\u751f\u7269\":63.5,\"\u9053\u6cd5\":71.5,\"\u5386\u53f2\":74},\"stu112\":{\"\u8bed\u6587\":97.5,\"\u6570\u5b66\":87.5,\"\u82f1\u8bed\":79.5,\"\u751f\u7269\":74.5,\"\u9053\u6cd5\":71.5,\"\u5386\u53f2\":74.5},\"stu113\":{\"\u8bed\u6587\":89.5,\"\u6570\u5b66\":78.5,\"\u82f1\u8bed\":86,\"\u751f\u7269\":83.5,\"\u9053\u6cd5\":78,\"\u5386\u53f2\":71},\"stu114\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":108,\"\u82f1\u8bed\":112.5,\"\u751f\u7269\":96.5,\"\u9053\u6cd5\":95,\"\u5386\u53f2\":94.5},\"stu115\":{\"\u8bed\u6587\":99,\"\u6570\u5b66\":99,\"\u82f1\u8bed\":95.5,\"\u751f\u7269\":87.5,\"\u9053\u6cd5\":95.5,\"\u5386\u53f2\":92},\"stu116\":{\"\u8bed\u6587\":87,\"\u6570\u5b66\":87,\"\u82f1\u8bed\":100,\"\u751f\u7269\":81.5,\"\u9053\u6cd5\":80,\"\u5386\u53f2\":77},\"stu117\":{\"\u8bed\u6587\":84,\"\u6570\u5b66\":93.5,\"\u82f1\u8bed\":86.5,\"\u751f\u7269\":77,\"\u9053\u6cd5\":82.5,\"\u5386\u53f2\":73.5},\"stu118\":{\"\u8bed\u6587\":105.5,\"\u6570\u5b66\":103,\"\u82f1\u8bed\":101.5,\"\u751f\u7269\":90,\"\u9053\u6cd5\":94,\"\u5386\u53f2\":89.5},\"stu119\":{\"\u8bed\u6587\":80.5,\"\u6570\u5b66\":61.5,\"\u82f1\u8bed\":79,\"\u751f\u7269\":66.5,\"\u9053\u6cd5\":71,\"\u5386\u53f2\":69},\"stu120\":{\"\u8bed\u6587\":96,\"\u6570\u5b66\":88,\"\u82f1\u8bed\":106,\"\u751f\u7269\":92,\"\u9053\u6cd5\":86.5,\"\u5386\u53f2\":88.5},\"stu121\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":114.5,\"\u82f1\u8bed\":107,\"\u751f\u7269\":98.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":95.5},\"stu122\":{\"\u8bed\u6587\":112,\"\u6570\u5b66\":110,\"\u82f1\u8bed\":106,\"\u751f\u7269\":97.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":89},\"stu123\":{\"\u8bed\u6587\":98.5,\"\u6570\u5b66\":96,\"\u82f1\u8bed\":94.5,\"\u751f\u7269\":84.5,\"\u9053\u6cd5\":75,\"\u5386\u53f2\":77},\"stu124\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":116.5,\"\u82f1\u8bed\":113.5,\"\u751f\u7269\":98.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":95.5},\"stu125\":{\"\u8bed\u6587\":86.5,\"\u6570\u5b66\":85.5,\"\u82f1\u8bed\":85.5,\"\u751f\u7269\":76,\"\u9053\u6cd5\":79.5,\"\u5386\u53f2\":86},\"stu126\":{\"\u8bed\u6587\":101,\"\u6570\u5b66\":85.5,\"\u82f1\u8bed\":89.5,\"\u751f\u7269\":71,\"\u9053\u6cd5\":79,\"\u5386\u53f2\":71},\"stu127\":{\"\u8bed\u6587\":109.5,\"\u6570\u5b66\":95,\"\u82f1\u8bed\":100,\"\u751f\u7269\":79.5,\"\u9053\u6cd5\":91,\"\u5386\u53f2\":91.5},\"stu128\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":101.5,\"\u82f1\u8bed\":91,\"\u751f\u7269\":86.5,\"\u9053\u6cd5\":82.5,\"\u5386\u53f2\":87.5},\"stu129\":{\"\u8bed\u6587\":90.5,\"\u6570\u5b66\":90.5,\"\u82f1\u8bed\":77.5,\"\u751f\u7269\":69.5,\"\u9053\u6cd5\":78,\"\u5386\u53f2\":57.5},\"stu130\":{\"\u8bed\u6587\":82.5,\"\u6570\u5b66\":83.5,\"\u82f1\u8bed\":90.5,\"\u751f\u7269\":71.5,\"\u9053\u6cd5\":78,\"\u5386\u53f2\":77},\"stu131\":{\"\u8bed\u6587\":90,\"\u6570\u5b66\":84.5,\"\u82f1\u8bed\":76,\"\u751f\u7269\":78,\"\u9053\u6cd5\":68.5,\"\u5386\u53f2\":74.5},\"stu132\":{\"\u8bed\u6587\":77.5,\"\u6570\u5b66\":67.5,\"\u82f1\u8bed\":63,\"\u751f\u7269\":75,\"\u9053\u6cd5\":69.5,\"\u5386\u53f2\":80},\"stu133\":{\"\u8bed\u6587\":84.5,\"\u6570\u5b66\":85,\"\u82f1\u8bed\":85,\"\u751f\u7269\":68,\"\u9053\u6cd5\":67,\"\u5386\u53f2\":67.5},\"stu134\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":118,\"\u82f1\u8bed\":109.5,\"\u751f\u7269\":97.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":98.5},\"stu135\":{\"\u8bed\u6587\":89.5,\"\u6570\u5b66\":99.5,\"\u82f1\u8bed\":81,\"\u751f\u7269\":81,\"\u9053\u6cd5\":74.5,\"\u5386\u53f2\":85},\"stu136\":{\"\u8bed\u6587\":87,\"\u6570\u5b66\":76.5,\"\u82f1\u8bed\":92,\"\u751f\u7269\":77.5,\"\u9053\u6cd5\":83.5,\"\u5386\u53f2\":74.5},\"stu137\":{\"\u8bed\u6587\":84,\"\u6570\u5b66\":84,\"\u82f1\u8bed\":92.5,\"\u751f\u7269\":72.5,\"\u9053\u6cd5\":71,\"\u5386\u53f2\":73},\"stu138\":{\"\u8bed\u6587\":73.5,\"\u6570\u5b66\":67.5,\"\u82f1\u8bed\":92.5,\"\u751f\u7269\":62,\"\u9053\u6cd5\":72.5,\"\u5386\u53f2\":58},\"stu139\":{\"\u8bed\u6587\":79.5,\"\u6570\u5b66\":67,\"\u82f1\u8bed\":73,\"\u751f\u7269\":76.5,\"\u9053\u6cd5\":71,\"\u5386\u53f2\":68},\"stu140\":{\"\u8bed\u6587\":103.5,\"\u6570\u5b66\":92,\"\u82f1\u8bed\":97,\"\u751f\u7269\":89.5,\"\u9053\u6cd5\":80,\"\u5386\u53f2\":88},\"stu141\":{\"\u8bed\u6587\":75,\"\u6570\u5b66\":75.5,\"\u82f1\u8bed\":87,\"\u751f\u7269\":61,\"\u9053\u6cd5\":50.5,\"\u5386\u53f2\":70.5},\"stu142\":{\"\u8bed\u6587\":93,\"\u6570\u5b66\":79.5,\"\u82f1\u8bed\":73,\"\u751f\u7269\":86.5,\"\u9053\u6cd5\":77,\"\u5386\u53f2\":75.5},\"stu143\":{\"\u8bed\u6587\":116,\"\u6570\u5b66\":98.5,\"\u82f1\u8bed\":112,\"\u751f\u7269\":97,\"\u9053\u6cd5\":85,\"\u5386\u53f2\":84.5},\"stu144\":{\"\u8bed\u6587\":96.5,\"\u6570\u5b66\":90.5,\"\u82f1\u8bed\":79,\"\u751f\u7269\":78.5,\"\u9053\u6cd5\":85,\"\u5386\u53f2\":92.5},\"stu145\":{\"\u8bed\u6587\":105,\"\u6570\u5b66\":102.5,\"\u82f1\u8bed\":118,\"\u751f\u7269\":96,\"\u9053\u6cd5\":95.5,\"\u5386\u53f2\":97.5}}},{\"id\":\"ex3\",\"name\":\"\u4e5d\u6708\u6708\u8003\",\"date\":\"2026-09-26\",\"type\":\"\u6708\u8003\",\"subjects\":[{\"name\":\"\u8bed\u6587\",\"full\":120},{\"name\":\"\u6570\u5b66\",\"full\":120},{\"name\":\"\u82f1\u8bed\",\"full\":120},{\"name\":\"\u7269\u7406\",\"full\":100},{\"name\":\"\u9053\u6cd5\",\"full\":100},{\"name\":\"\u5386\u53f2\",\"full\":100}],\"scores\":{\"stu100\":{\"\u8bed\u6587\":98,\"\u6570\u5b66\":103.5,\"\u82f1\u8bed\":96.5,\"\u7269\u7406\":70.5,\"\u9053\u6cd5\":88.5,\"\u5386\u53f2\":87.5},\"stu101\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":115,\"\u82f1\u8bed\":116,\"\u7269\u7406\":98.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":98.5},\"stu102\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":114,\"\u82f1\u8bed\":109,\"\u7269\u7406\":77,\"\u9053\u6cd5\":90,\"\u5386\u53f2\":94},\"stu103\":{\"\u8bed\u6587\":71.5,\"\u6570\u5b66\":62.5,\"\u82f1\u8bed\":64.5,\"\u7269\u7406\":50.5,\"\u9053\u6cd5\":64.5,\"\u5386\u53f2\":60},\"stu104\":{\"\u8bed\u6587\":94,\"\u6570\u5b66\":90,\"\u82f1\u8bed\":96.5,\"\u7269\u7406\":70,\"\u9053\u6cd5\":85,\"\u5386\u53f2\":73.5},\"stu105\":{\"\u8bed\u6587\":98,\"\u6570\u5b66\":102,\"\u82f1\u8bed\":96.5,\"\u7269\u7406\":80,\"\u9053\u6cd5\":87.5,\"\u5386\u53f2\":78},\"stu106\":{\"\u8bed\u6587\":97.5,\"\u6570\u5b66\":82,\"\u82f1\u8bed\":81.5,\"\u7269\u7406\":66,\"\u9053\u6cd5\":87,\"\u5386\u53f2\":83.5},\"stu107\":{\"\u8bed\u6587\":91,\"\u6570\u5b66\":80,\"\u82f1\u8bed\":83.5,\"\u7269\u7406\":69,\"\u9053\u6cd5\":68,\"\u5386\u53f2\":78},\"stu108\":{\"\u8bed\u6587\":93.5,\"\u6570\u5b66\":68,\"\u82f1\u8bed\":87,\"\u7269\u7406\":80,\"\u9053\u6cd5\":74.5,\"\u5386\u53f2\":75},\"stu109\":{\"\u8bed\u6587\":94.5,\"\u6570\u5b66\":88.5,\"\u82f1\u8bed\":90,\"\u7269\u7406\":75.5,\"\u9053\u6cd5\":78.5,\"\u5386\u53f2\":83},\"stu110\":{\"\u8bed\u6587\":96.5,\"\u6570\u5b66\":85.5,\"\u82f1\u8bed\":93,\"\u7269\u7406\":59.5,\"\u9053\u6cd5\":85,\"\u5386\u53f2\":88},\"stu111\":{\"\u8bed\u6587\":80.5,\"\u6570\u5b66\":79.5,\"\u82f1\u8bed\":64,\"\u7269\u7406\":58.5,\"\u9053\u6cd5\":68.5,\"\u5386\u53f2\":62},\"stu112\":{\"\u8bed\u6587\":89.5,\"\u6570\u5b66\":87.5,\"\u82f1\u8bed\":67.5,\"\u7269\u7406\":60,\"\u9053\u6cd5\":74,\"\u5386\u53f2\":76.5},\"stu113\":{\"\u8bed\u6587\":106,\"\u6570\u5b66\":85,\"\u82f1\u8bed\":93,\"\u7269\u7406\":84.5,\"\u9053\u6cd5\":83.5,\"\u5386\u53f2\":83},\"stu114\":{\"\u8bed\u6587\":111.5,\"\u6570\u5b66\":118,\"\u82f1\u8bed\":100.5,\"\u7269\u7406\":92,\"\u9053\u6cd5\":93,\"\u5386\u53f2\":95.5},\"stu115\":{\"\u8bed\u6587\":106,\"\u6570\u5b66\":98,\"\u82f1\u8bed\":93.5,\"\u7269\u7406\":78.5,\"\u9053\u6cd5\":93.5,\"\u5386\u53f2\":92.5},\"stu116\":{\"\u8bed\u6587\":86.5,\"\u6570\u5b66\":69.5,\"\u82f1\u8bed\":86,\"\u7269\u7406\":61,\"\u9053\u6cd5\":80.5,\"\u5386\u53f2\":74},\"stu117\":{\"\u8bed\u6587\":77,\"\u6570\u5b66\":85,\"\u82f1\u8bed\":78.5,\"\u7269\u7406\":69.5,\"\u9053\u6cd5\":81.5,\"\u5386\u53f2\":68.5},\"stu118\":{\"\u8bed\u6587\":99.5,\"\u6570\u5b66\":106,\"\u82f1\u8bed\":98,\"\u7269\u7406\":73,\"\u9053\u6cd5\":90,\"\u5386\u53f2\":82.5},\"stu119\":{\"\u8bed\u6587\":72.5,\"\u6570\u5b66\":59.5,\"\u82f1\u8bed\":75.5,\"\u7269\u7406\":45.5,\"\u9053\u6cd5\":72.5,\"\u5386\u53f2\":57},\"stu120\":{\"\u8bed\u6587\":99,\"\u6570\u5b66\":91.5,\"\u82f1\u8bed\":114,\"\u7269\u7406\":70.5,\"\u9053\u6cd5\":88.5,\"\u5386\u53f2\":91},\"stu121\":{\"\u8bed\u6587\":106.5,\"\u6570\u5b66\":108,\"\u82f1\u8bed\":94,\"\u7269\u7406\":76,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":91.5},\"stu122\":{\"\u8bed\u6587\":117,\"\u6570\u5b66\":106,\"\u82f1\u8bed\":108,\"\u7269\u7406\":84,\"\u9053\u6cd5\":94.5,\"\u5386\u53f2\":91.5},\"stu123\":{\"\u8bed\u6587\":100,\"\u6570\u5b66\":88.5,\"\u82f1\u8bed\":76,\"\u7269\u7406\":71,\"\u9053\u6cd5\":67.5,\"\u5386\u53f2\":75.5},\"stu124\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":118,\"\u82f1\u8bed\":114,\"\u7269\u7406\":93.5,\"\u9053\u6cd5\":98,\"\u5386\u53f2\":98.5},\"stu125\":{\"\u8bed\u6587\":94,\"\u6570\u5b66\":89.5,\"\u82f1\u8bed\":88.5,\"\u7269\u7406\":73,\"\u9053\u6cd5\":81,\"\u5386\u53f2\":79},\"stu126\":{\"\u8bed\u6587\":77,\"\u6570\u5b66\":78,\"\u82f1\u8bed\":80.5,\"\u7269\u7406\":62,\"\u9053\u6cd5\":79,\"\u5386\u53f2\":73},\"stu127\":{\"\u8bed\u6587\":107.5,\"\u6570\u5b66\":90.5,\"\u82f1\u8bed\":96.5,\"\u7269\u7406\":75.5,\"\u9053\u6cd5\":96,\"\u5386\u53f2\":89.5},\"stu128\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":107.5,\"\u82f1\u8bed\":87,\"\u7269\u7406\":70,\"\u9053\u6cd5\":80,\"\u5386\u53f2\":80},\"stu129\":{\"\u8bed\u6587\":78,\"\u6570\u5b66\":79.5,\"\u82f1\u8bed\":75,\"\u7269\u7406\":55.5,\"\u9053\u6cd5\":65,\"\u5386\u53f2\":63},\"stu130\":{\"\u8bed\u6587\":77,\"\u6570\u5b66\":84,\"\u82f1\u8bed\":90.5,\"\u7269\u7406\":76.5,\"\u9053\u6cd5\":80,\"\u5386\u53f2\":74.5},\"stu131\":{\"\u8bed\u6587\":80.5,\"\u6570\u5b66\":78,\"\u82f1\u8bed\":73.5,\"\u7269\u7406\":55.5,\"\u9053\u6cd5\":68.5,\"\u5386\u53f2\":67},\"stu132\":{\"\u8bed\u6587\":78,\"\u6570\u5b66\":83.5,\"\u82f1\u8bed\":67.5,\"\u7269\u7406\":57.5,\"\u9053\u6cd5\":73,\"\u5386\u53f2\":79},\"stu133\":{\"\u8bed\u6587\":86,\"\u6570\u5b66\":72.5,\"\u82f1\u8bed\":86,\"\u7269\u7406\":57,\"\u9053\u6cd5\":65,\"\u5386\u53f2\":66.5},\"stu134\":{\"\u8bed\u6587\":113,\"\u6570\u5b66\":118,\"\u82f1\u8bed\":116.5,\"\u7269\u7406\":89,\"\u9053\u6cd5\":98,\"\u5386\u53f2\":98.5},\"stu135\":{\"\u8bed\u6587\":88,\"\u6570\u5b66\":93,\"\u82f1\u8bed\":81.5,\"\u7269\u7406\":66,\"\u9053\u6cd5\":72.5,\"\u5386\u53f2\":76.5},\"stu136\":{\"\u8bed\u6587\":96,\"\u6570\u5b66\":73.5,\"\u82f1\u8bed\":84,\"\u7269\u7406\":71.5,\"\u9053\u6cd5\":83.5,\"\u5386\u53f2\":71.5},\"stu137\":{\"\u8bed\u6587\":94.5,\"\u6570\u5b66\":85,\"\u82f1\u8bed\":89,\"\u7269\u7406\":78,\"\u9053\u6cd5\":75.5,\"\u5386\u53f2\":77},\"stu138\":{\"\u8bed\u6587\":79,\"\u6570\u5b66\":67,\"\u82f1\u8bed\":88.5,\"\u7269\u7406\":49.5,\"\u9053\u6cd5\":79,\"\u5386\u53f2\":63.5},\"stu139\":{\"\u8bed\u6587\":72,\"\u6570\u5b66\":67.5,\"\u82f1\u8bed\":63,\"\u7269\u7406\":49.5,\"\u9053\u6cd5\":73.5,\"\u5386\u53f2\":72},\"stu140\":{\"\u8bed\u6587\":97.5,\"\u6570\u5b66\":88.5,\"\u82f1\u8bed\":96,\"\u7269\u7406\":71,\"\u9053\u6cd5\":88.5,\"\u5386\u53f2\":83},\"stu141\":{\"\u8bed\u6587\":62,\"\u6570\u5b66\":60.5,\"\u82f1\u8bed\":78.5,\"\u7269\u7406\":51,\"\u9053\u6cd5\":54,\"\u5386\u53f2\":68},\"stu142\":{\"\u8bed\u6587\":89,\"\u6570\u5b66\":70,\"\u82f1\u8bed\":67.5,\"\u7269\u7406\":59.5,\"\u9053\u6cd5\":63,\"\u5386\u53f2\":67},\"stu143\":{\"\u8bed\u6587\":106,\"\u6570\u5b66\":109.5,\"\u82f1\u8bed\":110,\"\u7269\u7406\":72,\"\u9053\u6cd5\":90.5,\"\u5386\u53f2\":91},\"stu144\":{\"\u8bed\u6587\":88,\"\u6570\u5b66\":92.5,\"\u82f1\u8bed\":78.5,\"\u7269\u7406\":74.5,\"\u9053\u6cd5\":90.5,\"\u5386\u53f2\":88},\"stu145\":{\"\u8bed\u6587\":101.5,\"\u6570\u5b66\":106.5,\"\u82f1\u8bed\":118,\"\u7269\u7406\":85.5,\"\u9053\u6cd5\":94.5,\"\u5386\u53f2\":92.5}}},{\"id\":\"ex4\",\"name\":\"\u671f\u4e2d\u8003\u8bd5\",\"date\":\"2026-10-23\",\"type\":\"\u671f\u4e2d\",\"subjects\":[{\"name\":\"\u8bed\u6587\",\"full\":120},{\"name\":\"\u6570\u5b66\",\"full\":120},{\"name\":\"\u82f1\u8bed\",\"full\":120},{\"name\":\"\u7269\u7406\",\"full\":100},{\"name\":\"\u9053\u6cd5\",\"full\":100},{\"name\":\"\u5386\u53f2\",\"full\":100}],\"scores\":{\"stu100\":{\"\u8bed\u6587\":103.5,\"\u6570\u5b66\":99,\"\u82f1\u8bed\":98.5,\"\u7269\u7406\":78,\"\u9053\u6cd5\":92,\"\u5386\u53f2\":87},\"stu101\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":113.5,\"\u82f1\u8bed\":118,\"\u7269\u7406\":94.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":98.5},\"stu102\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":116.5,\"\u82f1\u8bed\":114.5,\"\u7269\u7406\":84,\"\u9053\u6cd5\":89.5,\"\u5386\u53f2\":98.5},\"stu103\":{\"\u8bed\u6587\":65,\"\u6570\u5b66\":65.5,\"\u82f1\u8bed\":58,\"\u7269\u7406\":43.5,\"\u9053\u6cd5\":59,\"\u5386\u53f2\":60.5},\"stu104\":{\"\u8bed\u6587\":90,\"\u6570\u5b66\":83,\"\u82f1\u8bed\":91,\"\u7269\u7406\":67.5,\"\u9053\u6cd5\":82.5,\"\u5386\u53f2\":64},\"stu105\":{\"\u8bed\u6587\":106.5,\"\u6570\u5b66\":97,\"\u82f1\u8bed\":106,\"\u7269\u7406\":82.5,\"\u9053\u6cd5\":83,\"\u5386\u53f2\":78},\"stu106\":{\"\u8bed\u6587\":93.5,\"\u6570\u5b66\":79,\"\u82f1\u8bed\":80.5,\"\u7269\u7406\":72.5,\"\u9053\u6cd5\":87,\"\u5386\u53f2\":82.5},\"stu107\":{\"\u8bed\u6587\":92,\"\u6570\u5b66\":78,\"\u82f1\u8bed\":83.5,\"\u7269\u7406\":66.5,\"\u9053\u6cd5\":71,\"\u5386\u53f2\":76},\"stu108\":{\"\u8bed\u6587\":96,\"\u6570\u5b66\":77.5,\"\u82f1\u8bed\":77,\"\u7269\u7406\":74.5,\"\u9053\u6cd5\":88,\"\u5386\u53f2\":73},\"stu109\":{\"\u8bed\u6587\":88,\"\u6570\u5b66\":90,\"\u82f1\u8bed\":78.5,\"\u7269\u7406\":76.5,\"\u9053\u6cd5\":82,\"\u5386\u53f2\":82},\"stu110\":{\"\u8bed\u6587\":94.5,\"\u6570\u5b66\":91,\"\u82f1\u8bed\":89,\"\u7269\u7406\":64.5,\"\u9053\u6cd5\":86.5,\"\u5386\u53f2\":95},\"stu111\":{\"\u8bed\u6587\":77,\"\u6570\u5b66\":73.5,\"\u82f1\u8bed\":66,\"\u7269\u7406\":54,\"\u9053\u6cd5\":57,\"\u5386\u53f2\":61},\"stu112\":{\"\u8bed\u6587\":91.5,\"\u6570\u5b66\":87,\"\u82f1\u8bed\":66,\"\u7269\u7406\":62.5,\"\u9053\u6cd5\":76,\"\u5386\u53f2\":73.5},\"stu113\":{\"\u8bed\u6587\":104,\"\u6570\u5b66\":86,\"\u82f1\u8bed\":110,\"\u7269\u7406\":83.5,\"\u9053\u6cd5\":94,\"\u5386\u53f2\":86.5},\"stu114\":{\"\u8bed\u6587\":112.5,\"\u6570\u5b66\":109,\"\u82f1\u8bed\":103.5,\"\u7269\u7406\":96.5,\"\u9053\u6cd5\":91,\"\u5386\u53f2\":92},\"stu115\":{\"\u8bed\u6587\":99,\"\u6570\u5b66\":107.5,\"\u82f1\u8bed\":96,\"\u7269\u7406\":76,\"\u9053\u6cd5\":97,\"\u5386\u53f2\":94},\"stu116\":{\"\u8bed\u6587\":76.5,\"\u6570\u5b66\":67,\"\u82f1\u8bed\":89.5,\"\u7269\u7406\":57,\"\u9053\u6cd5\":72.5,\"\u5386\u53f2\":76},\"stu117\":{\"\u8bed\u6587\":80,\"\u6570\u5b66\":75.5,\"\u82f1\u8bed\":77,\"\u7269\u7406\":65,\"\u9053\u6cd5\":80,\"\u5386\u53f2\":63.5},\"stu118\":{\"\u8bed\u6587\":97.5,\"\u6570\u5b66\":104,\"\u82f1\u8bed\":102.5,\"\u7269\u7406\":65.5,\"\u9053\u6cd5\":94.5,\"\u5386\u53f2\":87},\"stu119\":{\"\u8bed\u6587\":66,\"\u6570\u5b66\":57,\"\u82f1\u8bed\":75.5,\"\u7269\u7406\":46.5,\"\u9053\u6cd5\":69.5,\"\u5386\u53f2\":56},\"stu120\":{\"\u8bed\u6587\":106.5,\"\u6570\u5b66\":98.5,\"\u82f1\u8bed\":null,\"\u7269\u7406\":69.5,\"\u9053\u6cd5\":90,\"\u5386\u53f2\":88.5},\"stu121\":{\"\u8bed\u6587\":103.5,\"\u6570\u5b66\":107.5,\"\u82f1\u8bed\":92,\"\u7269\u7406\":70.5,\"\u9053\u6cd5\":98,\"\u5386\u53f2\":90},\"stu122\":{\"\u8bed\u6587\":113.5,\"\u6570\u5b66\":112,\"\u82f1\u8bed\":104.5,\"\u7269\u7406\":80.5,\"\u9053\u6cd5\":94,\"\u5386\u53f2\":87.5},\"stu123\":{\"\u8bed\u6587\":89,\"\u6570\u5b66\":82,\"\u82f1\u8bed\":83,\"\u7269\u7406\":63,\"\u9053\u6cd5\":61,\"\u5386\u53f2\":78.5},\"stu124\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":117,\"\u82f1\u8bed\":111.5,\"\u7269\u7406\":84.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":95.5},\"stu125\":{\"\u8bed\u6587\":89,\"\u6570\u5b66\":85.5,\"\u82f1\u8bed\":94.5,\"\u7269\u7406\":73.5,\"\u9053\u6cd5\":85.5,\"\u5386\u53f2\":79},\"stu126\":{\"\u8bed\u6587\":82,\"\u6570\u5b66\":75.5,\"\u82f1\u8bed\":89.5,\"\u7269\u7406\":63.5,\"\u9053\u6cd5\":77.5,\"\u5386\u53f2\":71},\"stu127\":{\"\u8bed\u6587\":117,\"\u6570\u5b66\":83.5,\"\u82f1\u8bed\":101,\"\u7269\u7406\":75.5,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":80},\"stu128\":{\"\u8bed\u6587\":118,\"\u6570\u5b66\":107,\"\u82f1\u8bed\":89.5,\"\u7269\u7406\":71,\"\u9053\u6cd5\":82.5,\"\u5386\u53f2\":82},\"stu129\":{\"\u8bed\u6587\":79.5,\"\u6570\u5b66\":75,\"\u82f1\u8bed\":64,\"\u7269\u7406\":57.5,\"\u9053\u6cd5\":76.5,\"\u5386\u53f2\":60.5},\"stu130\":{\"\u8bed\u6587\":83,\"\u6570\u5b66\":82,\"\u82f1\u8bed\":92.5,\"\u7269\u7406\":84.5,\"\u9053\u6cd5\":75.5,\"\u5386\u53f2\":76},\"stu131\":{\"\u8bed\u6587\":74,\"\u6570\u5b66\":66.5,\"\u82f1\u8bed\":71.5,\"\u7269\u7406\":54.5,\"\u9053\u6cd5\":65.5,\"\u5386\u53f2\":60},\"stu132\":{\"\u8bed\u6587\":78,\"\u6570\u5b66\":71.5,\"\u82f1\u8bed\":65,\"\u7269\u7406\":60,\"\u9053\u6cd5\":68,\"\u5386\u53f2\":73.5},\"stu133\":{\"\u8bed\u6587\":85.5,\"\u6570\u5b66\":79.5,\"\u82f1\u8bed\":82.5,\"\u7269\u7406\":62,\"\u9053\u6cd5\":69,\"\u5386\u53f2\":68},\"stu134\":{\"\u8bed\u6587\":115.5,\"\u6570\u5b66\":118,\"\u82f1\u8bed\":115.5,\"\u7269\u7406\":92,\"\u9053\u6cd5\":98.5,\"\u5386\u53f2\":98.5},\"stu135\":{\"\u8bed\u6587\":87.5,\"\u6570\u5b66\":90.5,\"\u82f1\u8bed\":80,\"\u7269\u7406\":67.5,\"\u9053\u6cd5\":64.5,\"\u5386\u53f2\":81.5},\"stu136\":{\"\u8bed\u6587\":99.5,\"\u6570\u5b66\":70,\"\u82f1\u8bed\":85,\"\u7269\u7406\":66,\"\u9053\u6cd5\":75.5,\"\u5386\u53f2\":70.5},\"stu137\":{\"\u8bed\u6587\":90.5,\"\u6570\u5b66\":93,\"\u82f1\u8bed\":91,\"\u7269\u7406\":84,\"\u9053\u6cd5\":73.5,\"\u5386\u53f2\":83},\"stu138\":{\"\u8bed\u6587\":87.5,\"\u6570\u5b66\":69,\"\u82f1\u8bed\":95,\"\u7269\u7406\":56.5,\"\u9053\u6cd5\":77.5,\"\u5386\u53f2\":66},\"stu139\":{\"\u8bed\u6587\":84,\"\u6570\u5b66\":60,\"\u82f1\u8bed\":59.5,\"\u7269\u7406\":55.5,\"\u9053\u6cd5\":69.5,\"\u5386\u53f2\":68.5},\"stu140\":{\"\u8bed\u6587\":85,\"\u6570\u5b66\":88.5,\"\u82f1\u8bed\":98.5,\"\u7269\u7406\":70.5,\"\u9053\u6cd5\":84,\"\u5386\u53f2\":81.5},\"stu141\":{\"\u8bed\u6587\":65,\"\u6570\u5b66\":61.5,\"\u82f1\u8bed\":71.5,\"\u7269\u7406\":43.5,\"\u9053\u6cd5\":51,\"\u5386\u53f2\":61.5},\"stu142\":{\"\u8bed\u6587\":95,\"\u6570\u5b66\":61,\"\u82f1\u8bed\":58,\"\u7269\u7406\":49.5,\"\u9053\u6cd5\":72.5,\"\u5386\u53f2\":65.5},\"stu143\":{\"\u8bed\u6587\":113.5,\"\u6570\u5b66\":102.5,\"\u82f1\u8bed\":109.5,\"\u7269\u7406\":78,\"\u9053\u6cd5\":88,\"\u5386\u53f2\":82.5},\"stu144\":{\"\u8bed\u6587\":89.5,\"\u6570\u5b66\":93.5,\"\u82f1\u8bed\":92.5,\"\u7269\u7406\":73.5,\"\u9053\u6cd5\":91.5,\"\u5386\u53f2\":95.5},\"stu145\":{\"\u8bed\u6587\":102.5,\"\u6570\u5b66\":104.5,\"\u82f1\u8bed\":118,\"\u7269\u7406\":83,\"\u9053\u6cd5\":92,\"\u5386\u53f2\":98.5}}}],\"attendance\":{\"2026-12-02\":{\"stu107\":\"leave\",\"stu130\":\"late\"},\"2026-12-01\":{\"stu112\":\"leave\",\"stu118\":\"late\"},\"2026-11-30\":{},\"2026-11-27\":{\"stu109\":\"absent\"},\"2026-11-26\":{},\"2026-11-25\":{\"stu106\":\"leave\"},\"2026-11-24\":{\"stu122\":\"leave\"},\"2026-11-23\":{\"stu108\":\"leave\"},\"2026-11-20\":{\"stu119\":\"late\"},\"2026-11-19\":{\"stu127\":\"late\"},\"2026-11-18\":{\"stu112\":\"leave\"},\"2026-11-17\":{},\"2026-11-16\":{\"stu134\":\"late\",\"stu133\":\"late\"},\"2026-11-13\":{\"stu131\":\"late\",\"stu102\":\"late\"}},\"points\":[{\"id\":\"p12\",\"sid\":\"stu117\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1796213320364},{\"id\":\"p88\",\"sid\":\"stu144\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1796206120364},{\"id\":\"p8\",\"sid\":\"stu112\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1796202520364},{\"id\":\"p32\",\"sid\":\"stu106\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1796198920364},{\"id\":\"p42\",\"sid\":\"stu106\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1796137720364},{\"id\":\"p60\",\"sid\":\"stu115\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1796134120364},{\"id\":\"p6\",\"sid\":\"stu103\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1796130520364},{\"id\":\"p16\",\"sid\":\"stu129\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1796130520364},{\"id\":\"p38\",\"sid\":\"stu122\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1796119720364},{\"id\":\"p71\",\"sid\":\"stu143\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1796119720364},{\"id\":\"p21\",\"sid\":\"stu139\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1796116120364},{\"id\":\"p95\",\"sid\":\"stu125\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1796051320364},{\"id\":\"p36\",\"sid\":\"stu108\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1796047720364},{\"id\":\"p86\",\"sid\":\"stu119\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1796044120364},{\"id\":\"p18\",\"sid\":\"stu108\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1796040520364},{\"id\":\"p92\",\"sid\":\"stu140\",\"d\":-2,\"r\":\"\u8fdd\u53cd\u7eaa\u5f8b\",\"t\":1796036920364},{\"id\":\"p22\",\"sid\":\"stu119\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1796033320364},{\"id\":\"p68\",\"sid\":\"stu131\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1796033320364},{\"id\":\"p15\",\"sid\":\"stu124\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1796026120364},{\"id\":\"p34\",\"sid\":\"stu145\",\"d\":-2,\"r\":\"\u8fdd\u53cd\u7eaa\u5f8b\",\"t\":1796026120364},{\"id\":\"p3\",\"sid\":\"stu127\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1795961320364},{\"id\":\"p56\",\"sid\":\"stu110\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795957720364},{\"id\":\"p45\",\"sid\":\"stu137\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1795939720364},{\"id\":\"p62\",\"sid\":\"stu108\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1795874920364},{\"id\":\"p48\",\"sid\":\"stu123\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1795860520364},{\"id\":\"p17\",\"sid\":\"stu102\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1795856920364},{\"id\":\"p28\",\"sid\":\"stu133\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795856920364},{\"id\":\"p117\",\"sid\":\"stu111\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795853320364},{\"id\":\"p4\",\"sid\":\"stu120\",\"d\":-1,\"r\":\"\u4e0a\u8bfe\u8d70\u795e\",\"t\":1795792120364},{\"id\":\"p10\",\"sid\":\"stu103\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795792120364},{\"id\":\"p74\",\"sid\":\"stu108\",\"d\":-2,\"r\":\"\u8fdd\u53cd\u7eaa\u5f8b\",\"t\":1795792120364},{\"id\":\"p113\",\"sid\":\"stu142\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1795792120364},{\"id\":\"p58\",\"sid\":\"stu129\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1795781320364},{\"id\":\"p55\",\"sid\":\"stu136\",\"d\":-1,\"r\":\"\u4e0a\u8bfe\u8d70\u795e\",\"t\":1795705720364},{\"id\":\"p67\",\"sid\":\"stu101\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1795705720364},{\"id\":\"p75\",\"sid\":\"stu127\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1795691320364},{\"id\":\"p27\",\"sid\":\"stu135\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1795687720364},{\"id\":\"p103\",\"sid\":\"stu119\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1795687720364},{\"id\":\"p29\",\"sid\":\"stu134\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1795684120364},{\"id\":\"p39\",\"sid\":\"stu135\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1795684120364},{\"id\":\"p106\",\"sid\":\"stu141\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1795680520364},{\"id\":\"p93\",\"sid\":\"stu127\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795619320364},{\"id\":\"p112\",\"sid\":\"stu114\",\"d\":-1,\"r\":\"\u8fdf\u5230\",\"t\":1795619320364},{\"id\":\"p64\",\"sid\":\"stu124\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1795608520364},{\"id\":\"p20\",\"sid\":\"stu143\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1795597720364},{\"id\":\"p24\",\"sid\":\"stu101\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1795597720364},{\"id\":\"p98\",\"sid\":\"stu129\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795594120364},{\"id\":\"p23\",\"sid\":\"stu118\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1795532920364},{\"id\":\"p54\",\"sid\":\"stu124\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795532920364},{\"id\":\"p72\",\"sid\":\"stu139\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1795529320364},{\"id\":\"p118\",\"sid\":\"stu137\",\"d\":-2,\"r\":\"\u8fdd\u53cd\u7eaa\u5f8b\",\"t\":1795529320364},{\"id\":\"p50\",\"sid\":\"stu104\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795518520364},{\"id\":\"p7\",\"sid\":\"stu116\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795439320364},{\"id\":\"p85\",\"sid\":\"stu128\",\"d\":-1,\"r\":\"\u4e0a\u8bfe\u8d70\u795e\",\"t\":1795439320364},{\"id\":\"p96\",\"sid\":\"stu116\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1795439320364},{\"id\":\"p83\",\"sid\":\"stu126\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1795435720364},{\"id\":\"p19\",\"sid\":\"stu125\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1795432120364},{\"id\":\"p63\",\"sid\":\"stu136\",\"d\":-1,\"r\":\"\u8fdf\u5230\",\"t\":1795432120364},{\"id\":\"p69\",\"sid\":\"stu124\",\"d\":-2,\"r\":\"\u8fdd\u53cd\u7eaa\u5f8b\",\"t\":1795432120364},{\"id\":\"p79\",\"sid\":\"stu130\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795428520364},{\"id\":\"p5\",\"sid\":\"stu119\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1795421320364},{\"id\":\"p61\",\"sid\":\"stu130\",\"d\":-1,\"r\":\"\u4e0a\u8bfe\u8d70\u795e\",\"t\":1795421320364},{\"id\":\"p82\",\"sid\":\"stu102\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1795349320364},{\"id\":\"p30\",\"sid\":\"stu117\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1795273720364},{\"id\":\"p70\",\"sid\":\"stu117\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795270120364},{\"id\":\"p77\",\"sid\":\"stu138\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1795262920364},{\"id\":\"p78\",\"sid\":\"stu143\",\"d\":-1,\"r\":\"\u4e0a\u8bfe\u8d70\u795e\",\"t\":1795259320364},{\"id\":\"p59\",\"sid\":\"stu120\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1795255720364},{\"id\":\"p115\",\"sid\":\"stu128\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1795255720364},{\"id\":\"p40\",\"sid\":\"stu145\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1795252120364},{\"id\":\"p57\",\"sid\":\"stu145\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795180120364},{\"id\":\"p84\",\"sid\":\"stu107\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1795169320364},{\"id\":\"p31\",\"sid\":\"stu119\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1795097320364},{\"id\":\"p33\",\"sid\":\"stu120\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1795090120364},{\"id\":\"p110\",\"sid\":\"stu140\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1795086520364},{\"id\":\"p25\",\"sid\":\"stu107\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1795010920364},{\"id\":\"p81\",\"sid\":\"stu121\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1795010920364},{\"id\":\"p76\",\"sid\":\"stu124\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1795000120364},{\"id\":\"p107\",\"sid\":\"stu109\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1795000120364},{\"id\":\"p1\",\"sid\":\"stu137\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1794989320364},{\"id\":\"p11\",\"sid\":\"stu127\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794913720364},{\"id\":\"p111\",\"sid\":\"stu108\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1794910120364},{\"id\":\"p52\",\"sid\":\"stu115\",\"d\":-1,\"r\":\"\u4f5c\u4e1a\u672a\u4ea4\",\"t\":1794906520364},{\"id\":\"p90\",\"sid\":\"stu142\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794906520364},{\"id\":\"p87\",\"sid\":\"stu102\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1794902920364},{\"id\":\"p108\",\"sid\":\"stu129\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1794841720364},{\"id\":\"p94\",\"sid\":\"stu137\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1794838120364},{\"id\":\"p119\",\"sid\":\"stu125\",\"d\":-1,\"r\":\"\u8fdf\u5230\",\"t\":1794838120364},{\"id\":\"p2\",\"sid\":\"stu112\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1794830920364},{\"id\":\"p114\",\"sid\":\"stu127\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1794830920364},{\"id\":\"p99\",\"sid\":\"stu103\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1794827320364},{\"id\":\"p46\",\"sid\":\"stu109\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1794816520364},{\"id\":\"p35\",\"sid\":\"stu142\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794751720364},{\"id\":\"p73\",\"sid\":\"stu143\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794740920364},{\"id\":\"p43\",\"sid\":\"stu127\",\"d\":-1,\"r\":\"\u8fdf\u5230\",\"t\":1794665320364},{\"id\":\"p65\",\"sid\":\"stu108\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1794647320364},{\"id\":\"p37\",\"sid\":\"stu110\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1794578920364},{\"id\":\"p80\",\"sid\":\"stu102\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1794568120364},{\"id\":\"p0\",\"sid\":\"stu114\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1794564520364},{\"id\":\"p89\",\"sid\":\"stu119\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1794557320364},{\"id\":\"p26\",\"sid\":\"stu131\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1794496120364},{\"id\":\"p102\",\"sid\":\"stu126\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794474520364},{\"id\":\"p9\",\"sid\":\"stu112\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1794406120364},{\"id\":\"p105\",\"sid\":\"stu132\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1794402520364},{\"id\":\"p13\",\"sid\":\"stu144\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1794323320364},{\"id\":\"p41\",\"sid\":\"stu116\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794319720364},{\"id\":\"p51\",\"sid\":\"stu120\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794319720364},{\"id\":\"p14\",\"sid\":\"stu130\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1794312520364},{\"id\":\"p44\",\"sid\":\"stu143\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1794308920364},{\"id\":\"p100\",\"sid\":\"stu110\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794305320364},{\"id\":\"p49\",\"sid\":\"stu125\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1794301720364},{\"id\":\"p116\",\"sid\":\"stu129\",\"d\":1,\"r\":\"\u79ef\u6781\u53d1\u8a00\",\"t\":1794298120364},{\"id\":\"p47\",\"sid\":\"stu138\",\"d\":1,\"r\":\"\u503c\u65e5\u8ba4\u771f\",\"t\":1794236920364},{\"id\":\"p109\",\"sid\":\"stu131\",\"d\":1,\"r\":\"\u4f5c\u4e1a\u4f18\u79c0\",\"t\":1794233320364},{\"id\":\"p91\",\"sid\":\"stu139\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1794226120364},{\"id\":\"p104\",\"sid\":\"stu142\",\"d\":2,\"r\":\"\u8003\u8bd5\u8fdb\u6b65\",\"t\":1794226120364},{\"id\":\"p53\",\"sid\":\"stu143\",\"d\":-1,\"r\":\"\u8fdf\u5230\",\"t\":1794222520364},{\"id\":\"p101\",\"sid\":\"stu126\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794222520364},{\"id\":\"p97\",\"sid\":\"stu103\",\"d\":1,\"r\":\"\u4e50\u4e8e\u52a9\u4eba\",\"t\":1794215320364},{\"id\":\"p66\",\"sid\":\"stu103\",\"d\":3,\"r\":\"\u4e3a\u73ed\u4e89\u5149\",\"t\":1794211720364}],\"records\":[{\"id\":\"r0\",\"sid\":\"stu103\",\"type\":\"\u8c08\u8bdd\",\"text\":\"\u671f\u4e2d\u82f1\u8bed\u7f3a\u8003\uff0c\u4e86\u89e3\u60c5\u51b5\u4e3a\u53d1\u70e7\u8bf7\u5047\uff0c\u5df2\u5b89\u6392\u8865\u8003\",\"date\":\"2026-11-27\"},{\"id\":\"r1\",\"sid\":\"stu110\",\"type\":\"\u8868\u626c\",\"text\":\"\u4e3b\u52a8\u5e2e\u52a9\u540c\u5b66\u8bb2\u89e3\u6570\u5b66\u9519\u9898\uff0c\u5728\u73ed\u4f1a\u4e0a\u63d0\u51fa\u8868\u626c\",\"date\":\"2026-12-02\"},{\"id\":\"r2\",\"sid\":\"stu117\",\"type\":\"\u5bb6\u8bbf\",\"text\":\"\u5bb6\u8bbf\uff1a\u5976\u5976\u53cd\u6620\u665a\u4e0a\u73a9\u624b\u673a\u65f6\u95f4\u504f\u957f\uff0c\u7ea6\u5b9a\u6bcf\u5929 9 \u70b9\u4ea4\u624b\u673a\",\"date\":\"2026-11-23\"},{\"id\":\"r3\",\"sid\":\"stu124\",\"type\":\"\u83b7\u5956\",\"text\":\"\u6821\u8fd0\u4f1a 400 \u7c73\u7b2c\u4e8c\u540d\",\"date\":\"2026-11-30\"},{\"id\":\"r4\",\"sid\":\"stu131\",\"type\":\"\u8c08\u8bdd\",\"text\":\"\u6700\u8fd1\u4e0a\u8bfe\u6ce8\u610f\u529b\u4e0d\u96c6\u4e2d\uff0c\u8c08\u8bdd\u540e\u8868\u793a\u613f\u610f\u8c03\u6574\u4f5c\u606f\",\"date\":\"2026-11-18\"},{\"id\":\"r5\",\"sid\":\"stu138\",\"type\":\"\u63d0\u9192\",\"text\":\"\u8fde\u7eed\u4e24\u6b21\u4f5c\u4e1a\u672a\u6309\u65f6\u63d0\u4ea4\uff0c\u5df2\u4e0e\u5bb6\u957f\u7535\u8bdd\u6c9f\u901a\",\"date\":\"2026-11-11\"},{\"id\":\"r6\",\"sid\":\"stu145\",\"type\":\"\u83b7\u5956\",\"text\":\"\u533a\u4f5c\u6587\u6bd4\u8d5b\u4e8c\u7b49\u5956\",\"date\":\"2026-11-26\"},{\"id\":\"r7\",\"sid\":\"stu106\",\"type\":\"\u8868\u626c\",\"text\":\"\u4e3b\u52a8\u627f\u62c5\u9ed1\u677f\u62a5\u8bbe\u8ba1\uff0c\u6392\u7248\u548c\u914d\u8272\u5f88\u7528\u5fc3\",\"date\":\"2026-11-15\"},{\"id\":\"r8\",\"sid\":\"stu113\",\"type\":\"\u8c08\u8bdd\",\"text\":\"\u60c5\u7eea\u4f4e\u843d\uff0c\u81ea\u8ff0\u548c\u540c\u684c\u95f9\u77db\u76fe\uff0c\u5df2\u8c03\u89e3\",\"date\":\"2026-11-20\"},{\"id\":\"r9\",\"sid\":\"stu120\",\"type\":\"\u5bb6\u8bbf\",\"text\":\"\u7535\u8bdd\u5bb6\u8bbf\uff1a\u5988\u5988\u5e0c\u671b\u591a\u5173\u6ce8\u5b69\u5b50\u7684\u6570\u5b66\",\"date\":\"2026-11-07\"}],\"todos\":[{\"id\":\"t1\",\"text\":\"\u5468\u4e94\u524d\u6536\u9f50\u79cb\u6e38\u5b89\u5168\u56de\u6267\",\"done\":false},{\"id\":\"t2\",\"text\":\"\u51c6\u5907\u5468\u4e00\u73ed\u4f1a\u8bfe\uff1a\u671f\u4e2d\u8003\u8bd5\u603b\u7ed3\",\"done\":false},{\"id\":\"t3\",\"text\":\"\u8054\u7cfb 3 \u4f4d\u6210\u7ee9\u4e0b\u6ed1\u5b66\u751f\u7684\u5bb6\u957f\",\"done\":false},{\"id\":\"t4\",\"text\":\"\u63d0\u4ea4\u5341\u6708\u73ed\u7ea7\u5b89\u5168\u6559\u80b2\u8bb0\u5f55\",\"done\":true}],\"chats\":[]}");
+const CLASSROOM_ART = (function () {
+  var INK = '#171717';
+  var GROUPS = [
+    { name: '第一组', color: '#e5483b' },
+    { name: '第二组', color: '#2f7ff0' },
+    { name: '第三组', color: '#f2b01e' },
+    { name: '第四组', color: '#14b0a6' },
+    { name: '第五组', color: '#7a5af5' },
+    { name: '第六组', color: '#3ea35c' }
+  ];
+
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function at(o) {
+    var s = '';
+    for (var k in o) {
+      if (o[k] === undefined || o[k] === null || o[k] === false) continue;
+      s += ' ' + k + '="' + o[k] + '"';
+    }
+    return s;
+  }
+  function T(name, o, inner) {
+    return '<' + name + at(o) + (inner === undefined ? '/>' : '>' + inner + '</' + name + '>');
+  }
+  function rect(x, y, w, h, rx, fill, extra) {
+    var o = { x: r1(x), y: r1(y), width: r1(w), height: r1(h) };
+    if (rx) o.rx = rx;
+    if (fill) o.fill = fill;
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return T('rect', o);
+  }
+  function circ(cx, cy, r, fill, extra) {
+    var o = { cx: r1(cx), cy: r1(cy), r: r }; if (fill) o.fill = fill;
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return T('circle', o);
+  }
+  function ell(cx, cy, rx, ry, fill, extra) {
+    var o = { cx: r1(cx), cy: r1(cy), rx: rx, ry: ry }; if (fill) o.fill = fill;
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return T('ellipse', o);
+  }
+  function path(d, fill, extra) {
+    var o = { d: d }; if (fill) o.fill = fill;
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return T('path', o);
+  }
+  function poly(pts, fill, extra) {
+    var o = { points: pts.map(function (p) { return r1(p[0]) + ',' + r1(p[1]); }).join(' ') };
+    if (fill) o.fill = fill;
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return T('polygon', o);
+  }
+  function txt(x, y, s, extra) {
+    var o = { x: r1(x), y: r1(y) };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return T('text', o, s);
+  }
+  function escx(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function hash(str) {
+    var h = 2166136261;
+    str = String(str);
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function groupColor(i) { return GROUPS[((i % GROUPS.length) + GROUPS.length) % GROUPS.length].color; }
+
+  /* ---------- 布局 ---------- */
+  /* extra：根据屏幕宽高比加宽教室两侧（放图书角、生物角等），避免左右大片留白 */
+  function layout(rows, pairs, extra) {
+    var L = { rows: rows, pairs: pairs };
+    extra = Math.max(0, Math.round(extra || 0));
+    L.DW = 92; L.DD = 44; L.DF = 10; L.LEG = 18;
+    L.PAIR = L.DW * 2; L.AISLE = 58; L.SIDE = 96; L.WT = 16;
+    var ae = pairs > 1 ? Math.min(56, Math.floor(extra * 0.07)) : 0;
+    L.AISLE += ae; extra -= ae * (pairs - 1);
+    var half = Math.min(320, Math.floor(extra / 2));   // 两侧各最多加宽 320，再宽就留一点边距
+    L.SIDEL = L.SIDE + half; L.SIDER = L.SIDE + half;
+    L.FRONT = 0;              // 嵌入态不画前墙
+    L.PLAT = 0;               // 嵌入态不画讲台
+    L.ROW = 112;              // 行距
+    L.gridW = pairs * L.PAIR + (pairs - 1) * L.AISLE;
+    L.W = L.gridW + L.SIDEL + L.SIDER + 2 * L.WT;
+    L.gx0 = L.WT + L.SIDEL; L.gx1 = L.gx0 + L.gridW;
+    L.row0 = 24;
+    L.BACK = 24;
+    L.H = L.row0 + rows * L.ROW + L.BACK + L.WT;
+    L.seatX = function (c) {
+      var p = Math.floor(c / 2), s = c % 2;
+      return L.gx0 + p * (L.PAIR + L.AISLE) + s * L.DW;
+    };
+    L.seatY = function (r) { return L.row0 + r * L.ROW; };
+    L.headX = function (c) { return L.seatX(c) + L.DW / 2; };
+    L.headY = function (r) { return L.seatY(r) + L.DD + 2; };
+    return L;
+  }
+
+  /* ---------- 公共 defs ---------- */
+  function defs() {
+    return '<defs>' +
+      '<filter id="fxShadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>' +
+      '<filter id="fxShadowS" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>' +
+      '<filter id="fxLight" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>' +
+      '<linearGradient id="gFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efefed"/><stop offset="1" stop-color="#f3f3f1"/></linearGradient>' +
+      '<linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9f9f8"/><stop offset=".8" stop-color="#f1f1ef"/><stop offset="1" stop-color="#e9e9e7"/></linearGradient>' +
+      '<linearGradient id="gDeskTop" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f5f5f4"/></linearGradient>' +
+      '<linearGradient id="gDeskFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e9e8"/><stop offset="1" stop-color="#dededc"/></linearGradient>' +
+      '<linearGradient id="gChair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eeeeed"/></linearGradient>' +
+      '<linearGradient id="gChalk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d3833"/><stop offset="1" stop-color="#222b27"/></linearGradient>' +
+      '<linearGradient id="gScreen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b9bff"/><stop offset="1" stop-color="#2a6fe0"/></linearGradient>' +
+      '<linearGradient id="gPlat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f7f6"/><stop offset="1" stop-color="#fbfbfa"/></linearGradient>' +
+      '<linearGradient id="gLectFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f3"/><stop offset="1" stop-color="#e7e7e5"/></linearGradient>' +
+      '<linearGradient id="gWallAO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="gWallAOx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="gWallAOxr" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="gGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9e9fb"/><stop offset="1" stop-color="#eef5fd"/></linearGradient>' +
+      '<pattern id="pTiles" width="88" height="88" patternUnits="userSpaceOnUse"><path d="M88 0H0V88" fill="none" stroke="#000" stroke-opacity=".03"/></pattern>' +
+      '</defs>';
+  }
+
+  /* ---------- 角色：学生（背面坐姿，原点=头部中心） ---------- */
+  function studentFigure(st, color) {
+    var g = st.gender === 'F';
+    var v = hash(st.id || st.name) % 3;
+    var s = '';
+    // 举手的手臂（默认隐藏）
+    s += '<g class="arm">' + path('M14 16 C 20 4 23 -10 22 -30', 'none', { stroke: INK, 'stroke-width': 8, 'stroke-linecap': 'round' }) + circ(22, -33, 5.6, INK) + '</g>';
+    // 身体
+    s += path('M-22 44 C-23 24 -14 12 0 12 C14 12 23 24 22 44 Z', INK, { 'class': 'body' });
+    // 围巾
+    s += '<g class="scarf">' +
+      path('M-13 10.5 Q0 17 13 10.5 L14 16.5 Q0 23.5 -14 16.5 Z', color) +
+      path('M7 18 L13 30 L7.5 31.5 L4 19.5 Z', color) + '</g>';
+    // 头部
+    var head = '';
+    if (g) {
+      if (v === 0) { // 双马尾
+        head += ell(-17, 9, 6.2, 10, INK, { transform: 'rotate(28 -17 9)' }) + ell(17, 9, 6.2, 10, INK, { transform: 'rotate(-28 17 9)' });
+        head += circ(-14.5, 1.5, 2.6, color) + circ(14.5, 1.5, 2.6, color);
+      } else if (v === 1) { // 波波头
+        head += path('M-19 -2 C-21 10 -19 18 -13 20 L13 20 C19 18 21 10 19 -2 Z', INK);
+        head += rect(8, -13, 7, 3.2, 1.6, color, { transform: 'rotate(-30 11 -11)' });
+      } else { // 丸子头
+        head += circ(0, -18, 8.5, INK);
+        head += rect(-6, -12.5, 12, 3.2, 1.6, color);
+      }
+    } else {
+      head += circ(-16.5, 2, 4.4, INK) + circ(16.5, 2, 4.4, INK); // 耳朵
+    }
+    head += circ(0, 0, 17, INK);
+    if (g) {
+      if (v === 0) head += path('M-2 -21 C 2 -26 9 -25 10 -19 C 6 -21 3 -20 -2 -21 Z', INK);
+      if (v === 1) head += path('M-17 -4 C -15 -18 15 -18 17 -4 C 9 -12 -9 -12 -17 -4 Z', INK);
+    } else {
+      if (v === 0) head += path('M-7 -14 L-5 -23 L-1 -16 L3 -25 L5 -15 L10 -21 L9 -12 Z', INK);
+      else if (v === 1) head += path('M-12 -12 C -10 -24 6 -27 14 -18 C 8 -19 2 -18 -2 -14 Z', INK);
+      else head += path('M-3 -16 C -2 -24 5 -26 8 -22 C 4 -21 2 -19 2 -15 Z', INK);
+    }
+    // 正脸（回头时显示）
+    head += '<g class="face">' +
+      ell(-6.6, -0.5, 4.3, 5.1, '#fff') + ell(6.6, -0.5, 4.3, 5.1, '#fff') +
+      circ(-5.6, 0.4, 2.3, INK) + circ(7.6, 0.4, 2.3, INK) +
+      ell(-11, 7, 3, 1.7, '#ff8f86', { opacity: '.55' }) + ell(11, 7, 3, 1.7, '#ff8f86', { opacity: '.55' }) +
+      '</g>';
+    s += '<g class="head">' + head + '</g>';
+    s += '<g class="zz">' + txt(16, -18, 'z', { 'font-size': 11, 'font-weight': 700, fill: '#9a9a9a' }) + txt(24, -28, 'z', { 'font-size': 8, 'font-weight': 700, fill: '#b5b5b5' }) + '</g>';
+    return s;
+  }
+
+  /* ---------- 角色：头像（正面，用于卡片） ---------- */
+  function avatar(st, size, opts) {
+    opts = opts || {};
+    var color = opts.color || groupColor(st.group || 0);
+    var g = st.gender === 'F';
+    var v = hash(st.id || st.name) % 3;
+    var s = '';
+    s += path('M-26 58 C-27 32 -16 18 0 18 C16 18 27 32 26 58 Z', INK);
+    s += path('M-14 16 Q0 24 14 16 L15 23 Q0 31 -15 23 Z', color);
+    s += path('M-5 25 L-10 39 L-3 40 L1 27 Z', color);
+    var head = '';
+    if (g) {
+      if (v === 0) { head += ell(-17, 9, 6.2, 10, INK, { transform: 'rotate(28 -17 9)' }) + ell(17, 9, 6.2, 10, INK, { transform: 'rotate(-28 17 9)' }) + circ(-14.5, 1.5, 2.6, color) + circ(14.5, 1.5, 2.6, color); }
+      else if (v === 1) { head += path('M-19 -2 C-21 10 -19 18 -13 20 L13 20 C19 18 21 10 19 -2 Z', INK); }
+      else { head += circ(0, -18, 8.5, INK) + rect(-6, -12.5, 12, 3.2, 1.6, color); }
+    } else {
+      head += circ(-16.5, 2, 4.4, INK) + circ(16.5, 2, 4.4, INK);
+    }
+    head += circ(0, 0, 17, INK);
+    if (g) {
+      if (v === 1) head += rect(8, -13, 7, 3.2, 1.6, color, { transform: 'rotate(-30 11 -11)' });
+    } else {
+      if (v === 0) head += path('M-7 -14 L-5 -23 L-1 -16 L3 -25 L5 -15 L10 -21 L9 -12 Z', INK);
+      else if (v === 1) head += path('M-12 -12 C -10 -24 6 -27 14 -18 C 8 -19 2 -18 -2 -14 Z', INK);
+      else head += path('M-3 -16 C -2 -24 5 -26 8 -22 C 4 -21 2 -19 2 -15 Z', INK);
+    }
+    head += ell(-6.6, -0.5, 4.3, 5.1, '#fff') + ell(6.6, -0.5, 4.3, 5.1, '#fff') + circ(-5.6, 0.4, 2.3, INK) + circ(7.6, 0.4, 2.3, INK);
+    head += ell(-11, 7, 3, 1.7, '#ff8f86', { opacity: '.55' }) + ell(11, 7, 3, 1.7, '#ff8f86', { opacity: '.55' });
+    s += head;
+    var bg = opts.bg === false ? '' : circ(0, 8, 46, opts.bg || '#f3f3f2');
+    return '<svg class="ava" viewBox="-46 -38 92 92" width="' + size + '" height="' + size + '" aria-hidden="true">' + bg + '<g transform="translate(0,6)">' + s + '</g></svg>';
+  }
+
+  /* ---------- 角色：老师（正面站立，原点=头部中心） ---------- */
+  function teacherFigure(t) {
+    var f = t.gender === 'F';
+    var s = '';
+    // 指示棒手臂（默认隐藏，点名/讲课时抬起）
+    s += '<g class="t-arm">' + path('M30 44 C 44 30 52 14 58 -4', 'none', { stroke: INK, 'stroke-width': 11, 'stroke-linecap': 'round' }) +
+      circ(59, -7, 6.5, INK) + path('M60 -8 L 92 -56', 'none', { stroke: '#c9a46c', 'stroke-width': 3, 'stroke-linecap': 'round' }) + '</g>';
+    s += path('M-44 92 C-46 52 -30 26 0 26 C30 26 46 52 44 92 Z', INK);
+    if (f) {
+      s += path('M-14 24 Q0 33 14 24 L16 32 Q0 42 -16 32 Z', '#ef5b4c');
+      s += path('M5 33 L13 50 L5 52 L1 35 Z', '#ef5b4c');
+      s += rect(-26, 58, 13, 17, 2, '#fff') + rect(-26, 58, 13, 4, 2, '#2f7ff0');
+    } else {
+      s += path('M-10 26 L0 42 L10 26 Z', '#fff');
+      s += path('M-3.6 33 L3.6 33 L5.4 62 L0 69 L-5.4 62 Z', '#2f7ff0');
+      s += rect(-28, 58, 13, 17, 2, '#fff') + rect(-28, 58, 13, 4, 2, '#2f7ff0');
+    }
+    var head = '';
+    if (f) {
+      // 丸子头：头顶发髻 + 发圈，两侧头发收在耳上
+      head += circ(3, -29, 12, INK);
+      head += path('M-4 -33 C 0 -40 10 -38 11 -30', 'none', { stroke: '#3b3b3a', 'stroke-width': 1.6, 'stroke-linecap': 'round' });
+    } else {
+      head += circ(-22.5, 3, 5.5, INK) + circ(22.5, 3, 5.5, INK);
+    }
+    head += circ(0, 0, 23, INK);
+    if (f) {
+      head += path('M-20 -10 C -14 -22 6 -26 18 -14', 'none', { stroke: '#3b3b3a', 'stroke-width': 1.4, 'stroke-linecap': 'round' });
+      head += rect(-5, -24.5, 16, 4.4, 2.2, '#ef5b4c', { transform: 'rotate(-5 3 -22)' });
+      head += circ(-15.5, -14.5, 2.4, '#ffffff', { opacity: '.9' }) + circ(-12, -17.5, 2.4, '#ffffff', { opacity: '.9' });
+    } else head += path('M-18 -12 C -16 -30 12 -36 24 -16 C 22 -22 12 -22 6 -20 C 2 -27 -10 -24 -18 -12 Z', INK);
+    head += ell(-8.5, 1, 4.6, 5.4, '#fff') + ell(8.5, 1, 4.6, 5.4, '#fff');
+    head += '<g class="t-pupil">' + circ(-8, 2.4, 2.5, INK) + circ(9, 2.4, 2.5, INK) + '</g>';
+    if (f) {
+      head += path('M-13 -4.5 L-15.5 -7', 'none', { stroke: INK, 'stroke-width': 1.6, 'stroke-linecap': 'round' });
+      head += path('M13 -4.5 L15.5 -7', 'none', { stroke: INK, 'stroke-width': 1.6, 'stroke-linecap': 'round' });
+      head += ell(-14, 10, 3.4, 2, '#ff8f86', { opacity: '.5' }) + ell(14, 10, 3.4, 2, '#ff8f86', { opacity: '.5' });
+    } else {
+      head += rect(-16, -6, 15, 13, 4, 'none', { stroke: '#fff', 'stroke-width': 1.7 });
+      head += rect(1, -6, 15, 13, 4, 'none', { stroke: '#fff', 'stroke-width': 1.7 });
+      head += path('M-1 -1 L1 -1', 'none', { stroke: '#fff', 'stroke-width': 1.7 });
+    }
+    s += '<g class="t-head">' + head + '</g>';
+    return s;
+  }
+  function teacherAvatar(t, size, bg) {
+    return '<svg class="ava" viewBox="-60 -50 120 120" width="' + size + '" height="' + size + '" aria-hidden="true">' +
+      (bg === false ? '' : circ(0, 10, 60, bg || '#f3f3f2')) + '<g transform="translate(0,4)">' + teacherFigure(t) + '</g></svg>';
+  }
+
+  /* ---------- 课桌 ---------- */
+  var BOOK = ['#efe4d1', '#dbe7f6', '#f2dada', '#dfeee1', '#ebe9e4', '#f6ecc9'];
+  var SPINE = ['#cdb894', '#9fbde3', '#dfa9a9', '#a8cdb0', '#c9c6be', '#e2c66e'];
+  function deskProps(x, y, W, seed) {
+    var R = rng(seed), s = '';
+    var leftKind = Math.floor(R() * 4), rightKind = Math.floor(R() * 4);
+    function books(bx, by) {
+      var n = 2 + Math.floor(R() * 2), out = '';
+      for (var i = 0; i < n; i++) {
+        var c = Math.floor(R() * BOOK.length);
+        var ang = r1((R() - 0.5) * 14);
+        var ox = bx + i * 1.6, oy = by - i * 2.2;
+        out += '<g transform="rotate(' + ang + ' ' + r1(ox + 10) + ' ' + r1(oy + 13) + ')">' +
+          rect(ox, oy, 21, 26, 1.5, BOOK[c], { stroke: SPINE[c], 'stroke-width': .8 }) + rect(ox, oy, 3, 26, 1, SPINE[c]) + '</g>';
+      }
+      return out;
+    }
+    function openBook(bx, by) {
+      return '<g transform="rotate(' + r1((R() - 0.5) * 10) + ' ' + r1(bx + 13) + ' ' + r1(by + 10) + ')">' +
+        rect(bx, by, 26, 19, 1.5, '#fff', { stroke: '#dcdcda', 'stroke-width': .8 }) +
+        path('M' + r1(bx + 13) + ' ' + r1(by + 1) + 'V' + r1(by + 18), 'none', { stroke: '#d6d6d3', 'stroke-width': .8 }) +
+        path('M' + r1(bx + 3) + ' ' + r1(by + 6) + 'h7M' + r1(bx + 3) + ' ' + r1(by + 10) + 'h7M' + r1(bx + 3) + ' ' + r1(by + 14) + 'h5M' + r1(bx + 16) + ' ' + r1(by + 6) + 'h7M' + r1(bx + 16) + ' ' + r1(by + 10) + 'h6', 'none', { stroke: '#cfcfcc', 'stroke-width': .9 }) + '</g>';
+    }
+    function bottle(bx, by) {
+      var caps = ['#2f7ff0', '#e5483b', '#14b0a6', '#f2b01e', '#171717'];
+      return circ(bx, by, 6.2, '#eaf3fc', { stroke: '#bcd5ee', 'stroke-width': .9 }) + circ(bx, by, 3.2, caps[Math.floor(R() * caps.length)]);
+    }
+    function pencil(bx, by) {
+      var cs = ['#171717', '#e5483b', '#2f7ff0', '#7a5af5', '#f2b01e'];
+      return '<g transform="rotate(' + r1((R() - 0.5) * 12) + ' ' + r1(bx + 11) + ' ' + r1(by + 4) + ')">' + rect(bx, by, 22, 7, 3.5, cs[Math.floor(R() * cs.length)]) + rect(bx + 3, by + 3, 10, 1.6, .8, '#fff', { opacity: '.6' }) + '</g>';
+    }
+    var L = [books, openBook, pencil, books];
+    var Rr = [bottle, books, openBook, pencil];
+    var lk = L[leftKind];
+    if (lk === pencil) s += pencil(x + 5, y + 30); else if (lk === openBook) s += openBook(x + 3, y + 19); else s += lk(x + 5, y + 15);
+    var rk = Rr[rightKind];
+    if (rk === bottle) s += bottle(x + W - 13, y + 30);
+    else if (rk === pencil) s += pencil(x + W - 27, y + 30);
+    else if (rk === openBook) s += openBook(x + W - 29, y + 19);
+    else s += rk(x + W - 29, y + 15);
+    return s;
+  }
+  function desk(L, x, y) {
+    var W = L.DW, D = L.DD, F = L.DF, G = L.LEG, s = '';
+    s += rect(x + 4, y + D + F - 2, W - 8, G - 2, 2, '#000', { 'fill-opacity': '.045' });
+    s += rect(x + 6, y + D + F - 3, 4, G, 1, '#d2d3d5') + rect(x + W - 10, y + D + F - 3, 4, G, 1, '#d2d3d5');
+    s += rect(x + 0.5, y + D - 2, W - 1, F + 2, 2, 'url(#gDeskFace)');
+    s += rect(x + 4, y + D + 1, W - 8, F - 4, 1, '#d4d4d2');
+    s += rect(x, y, W, D, 3, 'url(#gDeskTop)', { stroke: '#e3e3e1', 'stroke-width': .8 });
+    return s;
+  }
+  function chairSeat(cx, cy) {
+    return rect(cx - 25, cy + 20, 50, 15, 5, '#f0f0ef', { stroke: '#e0e0de', 'stroke-width': .8 });
+  }
+  function chairBack(cx, cy) {
+    return rect(cx - 20, cy + 50, 3.4, 14, 1, '#cfd0d2') + rect(cx + 16.6, cy + 50, 3.4, 14, 1, '#cfd0d2') +
+      rect(cx - 24, cy + 32, 48, 20, 6, 'url(#gChair)', { stroke: '#dfdfdd', 'stroke-width': .8 }) +
+      rect(cx - 18, cy + 35, 36, 2.4, 1.2, '#fff');
+  }
+
+  /* ---------- 阴影 ---------- */
+  function deskShadow(L, x, y) {
+    var W = L.DW, D = L.DD;
+    return poly([[x + W - 2, y + 4], [x + W - 2, y + D], [x + 2, y + D], [x - 40, y + D + 50], [x + W - 46, y + D + 50], [x + W - 30, y + 30]], '#000', { 'fill-opacity': '.15' });
+  }
+  function seatShadow(cx, cy) {
+    return poly([[cx + 24, cy + 34], [cx - 24, cy + 34], [cx - 58, cy + 76], [cx - 12, cy + 76]], '#000', { 'fill-opacity': '.12' }) +
+      ell(cx - 8, cy + 22, 24, 10, '#000', { 'fill-opacity': '.07' });
+  }
+
+  /* ---------- 前墙：黑板 + 智慧屏 + 时钟 ---------- */
+  function frontWall(L, b) {
+    var s = '', W = L.W;
+    s += rect(0, 0, W, L.FRONT, 0, 'url(#gWall)');
+    s += rect(0, 0, W, 10, 0, '#ffffff');
+    s += rect(0, 10, W, 1, 0, '#e4e4e2');
+    s += rect(0, L.FRONT - 8, W, 8, 0, '#e6e6e4');
+    s += rect(0, L.FRONT - 8, W, 1, 0, '#dcdcda');
+    var BW = Math.min(800, L.gridW + 40), BH = 106, bx = (W - BW) / 2, by = 28;
+    var SW = 292;
+    var pw = (BW - SW - 16) / 2;
+    // 黑板阴影
+    s += rect(bx - 4, by + 4, BW + 8, BH + 10, 6, '#000', { 'fill-opacity': '.10', filter: 'url(#fxShadowS)' });
+    s += rect(bx - 6, by - 6, BW + 12, BH + 12, 5, '#dcdddf');
+    s += rect(bx - 6, by - 6, BW + 12, 2, 1, '#eeeeef');
+    // 左板
+    s += rect(bx, by, pw, BH, 2, 'url(#gChalk)');
+    // 右板
+    s += rect(bx + BW - pw, by, pw, BH, 2, 'url(#gChalk)');
+    // 智慧屏
+    var sx = bx + pw + 8;
+    s += rect(sx, by - 2, SW, BH + 4, 4, '#141414');
+    s += rect(sx + 5, by + 3, SW - 10, BH - 6, 2, 'url(#gScreen)');
+    s += rect(sx + 5, by + 3, SW - 10, (BH - 6) * 0.45, 2, '#fff', { opacity: '.06' });
+    // 黑板内容
+    var chalk = 'font-family="Kaiti SC, STKaiti, KaiTi, 楷体, serif" fill="#f1f1ec"';
+    s += '<g class="board-left" ' + chalk + '>';
+    s += txt(bx + 16, by + 24, escx(b.leftTitle || '今日课程'), { 'font-size': 14, opacity: '.95' });
+    (b.leftLines || []).slice(0, 4).forEach(function (ln, i) {
+      s += txt(bx + 16, by + 47 + i * 17, escx(ln), { 'font-size': 12.5, opacity: '.78' });
+    });
+    s += '</g>';
+    var rx0 = bx + BW - pw + 16;
+    s += '<g class="board-right" ' + chalk + '>';
+    s += txt(rx0, by + 24, escx(b.rightTitle || '值日'), { 'font-size': 14, opacity: '.95' });
+    (b.rightLines || []).slice(0, 4).forEach(function (ln, i) {
+      s += txt(rx0, by + 47 + i * 17, escx(ln), { 'font-size': 12.5, opacity: '.78' });
+    });
+    s += '</g>';
+    // 智慧屏内容
+    var cxs = sx + SW / 2;
+    s += '<g class="screen" font-family="inherit" fill="#fff" text-anchor="middle">';
+    s += txt(cxs, by + 26, escx(b.screenTop || ''), { 'font-size': 12, opacity: '.85' });
+    if (b.days !== undefined && b.days !== null) {
+      s += txt(cxs - 26, by + 74, escx('距' + (b.countLabel || '期末')), { 'font-size': 13, opacity: '.92', 'text-anchor': 'end' });
+      s += txt(cxs, by + 79, escx(String(b.days)), { 'font-size': 40, 'font-weight': 700, 'letter-spacing': '-1' });
+      s += txt(cxs + 30, by + 74, '天', { 'font-size': 13, opacity: '.92', 'text-anchor': 'start' });
+    }
+    s += txt(cxs, by + 97, escx(b.screenBottom || ''), { 'font-size': 10.5, opacity: '.7' });
+    s += '</g>';
+    // 粉笔槽
+    s += rect(bx - 4, by + BH + 6, BW + 8, 6, 2, '#d3d4d6');
+    s += rect(bx + 40, by + BH + 6.8, 16, 3.4, 1.7, '#fbfbfb') + rect(bx + 62, by + BH + 6.8, 12, 3.4, 1.7, '#f6c9cf') + rect(bx + 80, by + BH + 6.8, 13, 3.4, 1.7, '#f4e3a1');
+    s += rect(bx + BW - 80, by + BH + 4.5, 30, 6.5, 1.5, '#6b6f73') + rect(bx + BW - 80, by + BH + 4.5, 30, 2.4, 1, '#9a9ea2');
+    // 两侧墙面：宽的时候放「本周之星」「本月寿星」展板，窄的时候只放公约纸和时钟
+    var segL = bx - 6, segR = W - (bx + BW + 6);
+    function paper(px, py) {
+      return '<g transform="rotate(-3 ' + r1(px + 22) + ' ' + r1(py + 28) + ')">' +
+        rect(px + 2, py + 3, 44, 58, 1, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' }) +
+        rect(px, py, 44, 58, 1, '#fff') + rect(px + 8, py + 9, 28, 3, 1, '#e5483b', { opacity: '.85' }) +
+        rect(px + 7, py + 19, 30, 1.6, .8, '#d5d5d3') + rect(px + 7, py + 25, 26, 1.6, .8, '#d5d5d3') + rect(px + 7, py + 31, 30, 1.6, .8, '#d5d5d3') +
+        rect(px + 7, py + 37, 22, 1.6, .8, '#d5d5d3') + rect(px + 7, py + 43, 28, 1.6, .8, '#d5d5d3') + circ(px + 22, py + 2, 2.2, '#2f7ff0') + '</g>';
+    }
+    function clock(clx, cly) {
+      var c = circ(clx + 2, cly + 4, 23, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' });
+      c += circ(clx, cly, 23, '#fff', { stroke: '#dadad8', 'stroke-width': 2.5 });
+      for (var i = 0; i < 12; i++) {
+        var a = i * Math.PI / 6;
+        c += T('line', { x1: r1(clx + Math.sin(a) * 17), y1: r1(cly - Math.cos(a) * 17), x2: r1(clx + Math.sin(a) * (i % 3 === 0 ? 13.5 : 15)), y2: r1(cly - Math.cos(a) * (i % 3 === 0 ? 13.5 : 15)), stroke: '#9a9a98', 'stroke-width': i % 3 === 0 ? 1.6 : 1 });
+      }
+      c += '<g class="clock" data-cx="' + r1(clx) + '" data-cy="' + r1(cly) + '">' +
+        T('line', { 'class': 'clock-h', x1: r1(clx), y1: r1(cly), x2: r1(clx), y2: r1(cly - 9), stroke: INK, 'stroke-width': 2.4, 'stroke-linecap': 'round' }) +
+        T('line', { 'class': 'clock-m', x1: r1(clx), y1: r1(cly), x2: r1(clx), y2: r1(cly - 14), stroke: INK, 'stroke-width': 1.6, 'stroke-linecap': 'round' }) +
+        circ(clx, cly, 2, '#e5483b') + '</g>';
+      return c;
+    }
+    // 展板：白底卡片 + 标题 + 最多 3 行名字
+    function board(x, y, w, title, color, rows, act) {
+      var h = 112, g = '<g class="wall-board"' + (act ? ' data-sact="' + act + '"' : '') + '>';
+      g += rect(x + 3, y + 5, w, h, 6, '#000', { 'fill-opacity': '.09', filter: 'url(#fxShadowS)' });
+      g += rect(x, y, w, h, 6, '#ffffff', { stroke: '#e3e3e1', 'stroke-width': .8 });
+      g += rect(x, y, w, 4, 2, color);
+      g += txt(x + 14, y + 26, escx(title), { 'font-size': 13, 'font-weight': 700, fill: '#2a2a29' });
+      if (!rows.length) g += txt(x + 14, y + 56, '暂时还没有', { 'font-size': 11.5, fill: '#a8a8a5' });
+      rows.slice(0, 3).forEach(function (r, i) {
+        var yy = y + 40 + i * 23;
+        g += rect(x + 10, yy, w - 20, 19, 9.5, '#f5f5f4');
+        g += circ(x + 21, yy + 9.5, 5, i === 0 ? color : '#d9d9d6');
+        g += txt(x + 32, yy + 13.5, escx(r[0]), { 'font-size': 11.5, 'font-weight': 600, fill: '#2a2a29' });
+        if (r[1]) g += txt(x + w - 16, yy + 13.5, escx(r[1]), { 'font-size': 10.5, fill: '#8b8a85', 'text-anchor': 'end' });
+      });
+      return g + '</g>';
+    }
+    if (segL >= 260) {
+      var bwL = Math.min(210, segL - 110);
+      s += board(segL - 90 - bwL, 26, bwL, '本周之星', '#f2b01e', (b.stars || []).map(function (x) { return [x.name, x.pts]; }), 'pt-board');
+      s += paper(segL - 72, 40);
+    } else if (segL > 70) s += paper(segL / 2 - 22, 46);
+    if (segR >= 260) {
+      var bwR = Math.min(210, segR - 110);
+      s += clock(bx + BW + 6 + 52, 72);
+      s += board(bx + BW + 6 + 96, 26, bwR, '本月寿星', '#e5483b', (b.bdays || []).map(function (x) { return [x.name, x.date]; }), null);
+    } else if (segR > 60) s += clock(bx + BW + 6 + segR / 2, 70);
+    return s;
+  }
+
+  /* ---------- 讲台 ---------- */
+  function podium(L, t) {
+    var s = '', W = L.W;
+    var pw = Math.min(L.gridW + 60, 900), px = (W - pw) / 2, py = L.FRONT, ph = L.PLAT - 8;
+    // 地台
+    s += rect(px, py, pw, ph, 0, 'url(#gPlat)');
+    s += rect(px, py, pw, 1, 0, '#e8e8e6');
+    s += rect(px, py + ph, pw, 8, 0, '#e4e4e2');
+    s += rect(px, py + ph, pw, 1, 0, '#d9d9d7');
+    s += poly([[px + pw, py + ph + 8], [px, py + ph + 8], [px - 18, py + ph + 34], [px + pw - 18, py + ph + 34]], '#000', { 'fill-opacity': '.07', filter: 'url(#fxShadow)' });
+    // 作业筐
+    var hx = px + 60, hy = py + 22;
+    s += rect(hx - 8, hy + 10, 70, 46, 6, '#000', { 'fill-opacity': '.07', filter: 'url(#fxShadowS)' });
+    s += rect(hx, hy, 70, 46, 5, '#ffffff', { stroke: '#dcdcda', 'stroke-width': .9 });
+    s += rect(hx + 5, hy + 5, 60, 36, 3, '#f1f1ef');
+    s += rect(hx + 9, hy + 9, 24, 28, 1.5, '#dbe7f6', { stroke: '#9fbde3', 'stroke-width': .7, transform: 'rotate(-6 ' + (hx + 21) + ' ' + (hy + 23) + ')' });
+    s += rect(hx + 32, hy + 8, 24, 28, 1.5, '#f6ecc9', { stroke: '#e2c66e', 'stroke-width': .7, transform: 'rotate(5 ' + (hx + 44) + ' ' + (hy + 22) + ')' });
+    s += rect(hx + 20, hy + 11, 24, 28, 1.5, '#ffffff', { stroke: '#d5d5d3', 'stroke-width': .7 });
+    // 讲桌
+    var lw = 240, lx = (W - lw) / 2, ly = py + 12, ld = 46, lf = 30;
+    var tx = W / 2 - 34, ty = ly - 52;
+    s += '<g class="teacher" transform="translate(' + r1(tx) + ',' + r1(ty) + ') scale(1.2)">' +
+      '<rect x="-60" y="-50" width="120" height="110" fill="transparent"/><g class="t-in">' + teacherFigure(t) + '</g></g>';
+    s += poly([[lx + lw, ly + 6], [lx + lw, ly + ld + lf], [lx, ly + ld + lf], [lx - 40, ly + ld + lf + 34], [lx + lw - 40, ly + ld + lf + 34], [lx + lw - 26, ly + 40]], '#000', { 'fill-opacity': '.12', filter: 'url(#fxShadow)' });
+    s += rect(lx, ly + ld - 2, lw, lf + 2, 2, 'url(#gLectFace)', { stroke: '#e1e1df', 'stroke-width': .8 });
+    // 讲桌铭牌
+    s += rect(lx + lw / 2 - 58, ly + ld + 6, 116, 18, 9, '#ffffff', { stroke: '#dcdcda', 'stroke-width': .8 });
+    s += txt(lx + lw / 2, ly + ld + 19, escx(t.label || ''), { 'class': 'plate', 'text-anchor': 'middle' });
+    s += rect(lx, ly, lw, ld, 3, 'url(#gDeskTop)', { stroke: '#e1e1df', 'stroke-width': .8 });
+    // 桌面物件：笔记本电脑（看到的是屏幕背面）、作业本、马克杯、粉笔盒
+    s += rect(lx + 156, ly + 7, 60, 33, 3, '#e4e5e7', { stroke: '#d1d2d4', 'stroke-width': .8 });
+    s += circ(lx + 186, ly + 23, 4, '#cfd0d3');
+    s += rect(lx + 16, ly + 12, 30, 26, 1.5, '#dbe7f6', { stroke: '#9fbde3', 'stroke-width': .8, transform: 'rotate(-4 ' + (lx + 31) + ' ' + (ly + 25) + ')' });
+    s += rect(lx + 20, ly + 9, 30, 26, 1.5, '#efe4d1', { stroke: '#cdb894', 'stroke-width': .8 });
+    s += rect(lx + 24, ly + 6, 30, 26, 1.5, '#f2dada', { stroke: '#dfa9a9', 'stroke-width': .8, transform: 'rotate(3 ' + (lx + 39) + ' ' + (ly + 19) + ')' });
+    s += circ(lx + 132, ly + 26, 8.5, '#ffffff', { stroke: '#d7d7d5', 'stroke-width': 1 }) + circ(lx + 132, ly + 26, 6, '#8a5a3c') + circ(lx + 132, ly + 26, 6, 'none', { stroke: '#2f7ff0', 'stroke-width': 1.2 });
+    s += rect(lx + 70, ly + 18, 22, 15, 1.5, '#fff', { stroke: '#d7d7d5', 'stroke-width': .8 }) + rect(lx + 73, ly + 21, 3, 9, 1, '#f1f1ec') + rect(lx + 78, ly + 21, 3, 9, 1, '#f6c9cf') + rect(lx + 83, ly + 21, 3, 9, 1, '#f4e3a1') + rect(lx + 88, ly + 21, 2, 9, 1, '#cfe3f7');
+    return s;
+  }
+
+  /* ---------- 房间：地板、墙体、窗、门、后排陈设 ---------- */
+  function room(L) {
+    var s = '', W = L.W, H = L.H, WT = L.WT;
+    s += rect(WT, L.FRONT, W - 2 * WT, H - L.FRONT - WT, 0, 'url(#gFloor)');
+    s += rect(WT, L.FRONT, W - 2 * WT, H - L.FRONT - WT, 0, 'url(#pTiles)');
+    // 窗户投下的光斑
+    var nwin = Math.max(3, L.rows - 2), span = (H - L.FRONT - 160) / nwin;
+    var lights = '';
+    for (var i = 0; i < nwin; i++) {
+      var y1 = L.FRONT + 120 + i * span, y2 = y1 + span * 0.62, xw = W - WT;
+      lights += poly([[xw, y1], [xw, y2], [xw - 300, y2 + 120], [xw - 300, y1 + 120]], '#fff', { 'fill-opacity': '.75' });
+    }
+    s += '<g filter="url(#fxLight)">' + lights + '</g>';
+    // 墙根暗角
+    s += rect(WT, L.FRONT, W - 2 * WT, 26, 0, 'url(#gWallAO)');
+    s += rect(WT, L.FRONT, 22, H - L.FRONT - WT, 0, 'url(#gWallAOx)');
+    s += rect(W - WT - 22, L.FRONT, 22, H - L.FRONT - WT, 0, 'url(#gWallAOxr)');
+    // 左右墙 + 后墙
+    s += rect(0, L.FRONT - 2, WT, H - L.FRONT + 2, 0, '#fcfcfb') + rect(WT - 1, L.FRONT, 1, H - L.FRONT - WT, 0, '#e2e2e0');
+    s += rect(W - WT, L.FRONT - 2, WT, H - L.FRONT + 2, 0, '#fcfcfb') + rect(W - WT, L.FRONT, 1, H - L.FRONT - WT, 0, '#e2e2e0');
+    s += rect(0, H - WT, W, WT, 0, '#fcfcfb') + rect(WT, H - WT, W - 2 * WT, 1, 0, '#e2e2e0');
+    // 右墙窗户
+    for (var j = 0; j < nwin; j++) {
+      var wy = L.FRONT + 120 + j * span;
+      s += rect(W - WT + 3, wy, WT - 6, span * 0.62, 1, 'url(#gGlass)', { stroke: '#c9dcf1', 'stroke-width': .8 });
+      s += rect(W - WT + 3, wy + span * 0.31 - 1, WT - 6, 2, 0, '#c9dcf1');
+    }
+    // 左墙前门、后门
+    function door(y) {
+      // 门洞 + 门垫（俯视）
+      return rect(0, y, WT, 70, 0, '#f0f0ee') + rect(0, y, WT, 2, 0, '#d9d9d7') + rect(0, y + 68, WT, 2, 0, '#d9d9d7') +
+        rect(WT + 6, y + 12, 26, 46, 4, '#e9e9e6', { stroke: '#dededb', 'stroke-width': .8 }) +
+        rect(WT + 10, y + 16, 18, 38, 2, 'none', { stroke: '#dcdcd9', 'stroke-width': .8, 'stroke-dasharray': '2 2' });
+    }
+    s += door(L.FRONT + 6);
+    s += door(H - WT - 150);
+    // 后墙储物柜
+    var lockN = Math.floor((W - 2 * WT - 360) / 58), lw = 54, lx0 = (W - lockN * 58) / 2 + 2, ly = H - WT - 40;
+    s += poly([[lx0 + lockN * 58, ly], [lx0, ly], [lx0 - 30, ly + 30], [lx0 + lockN * 58 - 30, ly + 30]], '#000', { 'fill-opacity': '.05', filter: 'url(#fxShadow)' });
+    for (var k = 0; k < lockN; k++) {
+      var x = lx0 + k * 58;
+      s += rect(x, ly, lw, 38, 3, '#ffffff', { stroke: '#e1e1df', 'stroke-width': .8 });
+      s += rect(x + lw / 2 - 6, ly + 8, 12, 3, 1.5, '#d6d6d4');
+      s += rect(x + 6, ly + 26, 10, 6, 1, ['#f3d9d6', '#dbe7f6', '#f6ecc9', '#dcefe9'][k % 4]);
+    }
+    // 绿植
+    function plant(cx, cy, r) {
+      return ell(cx - 8, cy + 10, r + 4, r * 0.5, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' }) +
+        circ(cx, cy, r * 0.62, '#efe9df', { stroke: '#ddd4c5', 'stroke-width': 1 }) +
+        ell(cx - r * 0.35, cy - r * 0.2, r * 0.55, r * 0.32, '#5fb276', { transform: 'rotate(-30 ' + r1(cx - r * 0.35) + ' ' + r1(cy - r * 0.2) + ')' }) +
+        ell(cx + r * 0.38, cy - r * 0.1, r * 0.55, r * 0.3, '#3f9a5e', { transform: 'rotate(25 ' + r1(cx + r * 0.38) + ' ' + r1(cy - r * 0.1) + ')' }) +
+        ell(cx, cy + r * 0.38, r * 0.5, r * 0.28, '#7cc48a', { transform: 'rotate(80 ' + r1(cx) + ' ' + r1(cy + r * 0.38) + ')' }) +
+        ell(cx + r * 0.05, cy - r * 0.45, r * 0.42, r * 0.26, '#8fd09c', { transform: 'rotate(-80 ' + r1(cx + r * 0.05) + ' ' + r1(cy - r * 0.45) + ')' }) +
+        circ(cx, cy, r * 0.14, '#2f7d4c');
+    }
+    function shade(x, y, w, h, rx, op) { return rect(x - 12, y + 12, w + 4, h + 2, rx || 6, '#000', { 'fill-opacity': op || '.08', filter: 'url(#fxShadow)' }); }
+    function cabinet(x, y, w, h) { return shade(x, y, w, h, 4, '.08') + rect(x, y, w, h, 3, '#ffffff', { stroke: '#e1e1df', 'stroke-width': .8 }); }
+    var BOOKC = ['#e5483b', '#2f7ff0', '#f2b01e', '#14b0a6', '#7a5af5', '#ebe9e4', '#dbe7f6', '#f2dada', '#dfeee1'];
+    function shelfV(x, y, w, h) {
+      var g = cabinet(x, y, w, h);
+      for (var m = 0; m * 9 + 12 < h; m++) {
+        var len = Math.min(w - 10, 16 + (hash('v' + x + y + m) % Math.max(4, w - 20)));
+        g += rect(x + 5, y + 6 + m * 9, len, 6, 1, BOOKC[(m * 7 + Math.round(x)) % BOOKC.length], { opacity: m % 3 === 0 ? '.9' : '.55' });
+      }
+      return g;
+    }
+    function shelfH(x, y, w, h) {
+      var g = cabinet(x, y, w, h);
+      for (var m = 0; m * 9 + 12 < w; m++) {
+        var len = Math.min(h - 10, 14 + (hash('h' + x + y + m) % Math.max(4, h - 18)));
+        g += rect(x + 6 + m * 9, y + 5, 6, len, 1, BOOKC[(m * 5 + Math.round(y)) % BOOKC.length], { opacity: m % 3 === 1 ? '.9' : '.55' });
+      }
+      return g;
+    }
+    function rug(x, y, w, h, fill, line) {
+      return rect(x, y, w, h, Math.min(28, h / 2), fill, { stroke: line, 'stroke-width': 1 }) +
+        rect(x + 8, y + 8, w - 16, h - 16, Math.min(22, h / 2 - 8), 'none', { stroke: line, 'stroke-width': 1, 'stroke-dasharray': '3 5' });
+    }
+    function beanbag(bx, by, c, cs) {
+      return ell(bx - 7, by + 9, 20, 16, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' }) +
+        ell(bx, by, 19, 16, c, { stroke: cs, 'stroke-width': 1 }) + ell(bx - 3, by - 4, 9, 6, '#fff', { opacity: '.5' });
+    }
+    function roundTable(cx, cy, r) {
+      return circ(cx - 9, cy + 11, r + 1, '#000', { 'fill-opacity': '.09', filter: 'url(#fxShadow)' }) + circ(cx, cy, r, '#ffffff', { stroke: '#e0e0de', 'stroke-width': .9 });
+    }
+    function zoneLabel(x, y, t) { return txt(x, y, t, { 'class': 'zone-lbl', 'text-anchor': 'middle' }); }
+    var gx0 = L.gx0, gx1 = L.gx1;
+    var lx0 = WT + 8, lx1 = gx0 - 70, zl = lx1 - lx0;
+    var rx1 = W - WT - 8, rx0 = gx1 + 70, zr = rx1 - rx0;
+    var y0 = L.row0 - 6, y1 = H - WT - 64, zh = y1 - y0;
+    // 饮水机 + 前角绿植（右前）
+    var wx = W - WT - 92, wy2 = L.FRONT + 22;
+    s += rect(wx - 6, wy2 + 6, 34, 34, 4, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' });
+    s += rect(wx, wy2, 32, 32, 4, '#ffffff', { stroke: '#dededc', 'stroke-width': .8 });
+    s += circ(wx + 16, wy2 + 16, 11, '#cfe3f7', { stroke: '#a9c9ec', 'stroke-width': 1 }) + circ(wx + 16, wy2 + 16, 4.5, '#2f7ff0', { opacity: '.85' });
+    s += plant(W - WT - 40, L.FRONT + 46, 20);
+    if (zl < 130) {
+      // 窄布局：书架缩在左后
+      s += shelfV(WT + 18, H - WT - 132, 50, 120);
+      var gx = WT + 34, gy = H - WT - 186;
+      s += circ(gx + 3, gy + 4, 12, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' });
+      s += circ(gx, gy, 12, '#e9e9e7', { stroke: '#d4d4d2', 'stroke-width': 1 }) + circ(gx, gy, 8.5, '#d9d9d7');
+    } else {
+      // —— 左侧上：图书角 ——
+      var bandA = zh * 0.5, ay = y0;
+      s += shelfV(lx0, ay, 42, bandA - 30);
+      if (zl >= 220) s += shelfH(lx0 + 52, ay, Math.min(zl - 60, 220), 40);
+      var rgW = Math.min(zl - 60, 290), rgH = Math.min(bandA - (zl >= 220 ? 92 : 44), 220);
+      var rgX = lx0 + 56 + (zl - 60 - rgW) / 2, rgY = ay + (zl >= 220 ? 56 : 8) + (bandA - (zl >= 220 ? 92 : 44) - rgH) / 2;
+      s += rug(rgX, rgY, rgW, rgH, '#f3f1ed', '#e6e1d8');
+      var tcx = rgX + rgW / 2, tcy = rgY + rgH / 2, tr = Math.min(30, rgW * 0.16);
+      function readTable() {
+        return roundTable(tcx, tcy, tr) +
+          '<g transform="rotate(-12 ' + r1(tcx - 4) + ' ' + r1(tcy) + ')">' + rect(tcx - 18, tcy - 9, 26, 18, 1.5, '#fff', { stroke: '#d8d8d5', 'stroke-width': .8 }) + T('line', { x1: r1(tcx - 5), y1: r1(tcy - 8), x2: r1(tcx - 5), y2: r1(tcy + 8), stroke: '#d6d6d3', 'stroke-width': .8 }) + '</g>' +
+          circ(tcx + 13, tcy + 10, 5.5, '#fff', { stroke: '#d7d7d5', 'stroke-width': 1 }) + circ(tcx + 13, tcy + 10, 3.6, '#8a5a3c');
+      }
+      var bags = [[-1, -0.55, '#dbe7f6', '#b9cfec'], [1, -0.5, '#f6ecc9', '#e6d394'], [-0.85, 0.7, '#f3d9d6', '#e3b6b0'], [0.9, 0.65, '#dcefe9', '#a9d5c5']];
+      var ox = Math.min(rgW / 2 - 28, tr + 40), oy = Math.min(rgH / 2 - 24, tr + 20);
+      if (rgW >= 250 && rgH >= 180) {
+        // 双人小沙发靠在地毯上沿
+        var sfW = 120, sfX = tcx - sfW / 2, sfY = rgY + 14;
+        s += rect(sfX - 8, sfY + 10, sfW + 4, 36, 10, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' });
+        s += rect(sfX, sfY, sfW, 38, 10, '#ffffff', { stroke: '#dcdcda', 'stroke-width': .9 }) + rect(sfX + 6, sfY + 12, sfW / 2 - 9, 22, 6, '#f1f1ef') + rect(sfX + sfW / 2 + 3, sfY + 12, sfW / 2 - 9, 22, 6, '#f1f1ef');
+        s += rect(sfX + 14, sfY + 15, 18, 12, 4, '#f6ecc9') + rect(sfX + sfW - 32, sfY + 15, 18, 12, 4, '#dbe7f6');
+        tcy += 22;
+        bags = [[-1, 0.75, '#dbe7f6', '#b9cfec'], [1, 0.75, '#f6ecc9', '#e6d394'], [-1.25, -0.1, '#f3d9d6', '#e3b6b0'], [1.25, -0.1, '#dcefe9', '#a9d5c5']];
+      }
+      s += readTable();
+      bags.slice(0, rgW >= 170 ? 4 : 3).forEach(function (p) { s += beanbag(tcx + p[0] * ox, tcy + p[1] * oy * 1.4, p[2], p[3]); });
+      if (rgW >= 200) { s += circ(rgX + rgW - 22, rgY + rgH - 22, 11, '#fff', { stroke: '#dcdcda', 'stroke-width': 1 }) + circ(rgX + rgW - 22, rgY + rgH - 22, 5, '#ffe7a3'); }
+      s += zoneLabel(rgX + rgW / 2, rgY + rgH + 20, '图书角');
+      // —— 左侧中：荣誉展柜 ——
+      var by2 = ay + bandA + 8, bh2 = Math.min(150, zh * 0.24);
+      s += cabinet(lx0, by2, 42, bh2);
+      s += circ(lx0 + 21, by2 + 22, 11, '#cfe3f7', { stroke: '#8fb7e6', 'stroke-width': 1 }) + path('M' + (lx0 + 14) + ' ' + (by2 + 18) + 'q5 -4 9 1 q3 5 8 1', 'none', { stroke: '#5fb276', 'stroke-width': 2.2, 'stroke-linecap': 'round' });
+      for (var tp = 0; tp < 3 && by2 + 52 + tp * 30 < by2 + bh2 - 6; tp++) {
+        var ty = by2 + 52 + tp * 30;
+        s += circ(lx0 + 21, ty, 9, '#f6d37a', { stroke: '#d9ad3c', 'stroke-width': 1 }) + circ(lx0 + 21, ty, 4, '#e9bd4f') + rect(lx0 + 9, ty - 2, 4, 5, 2, '#d9ad3c') + rect(lx0 + 29, ty - 2, 4, 5, 2, '#d9ad3c');
+      }
+      if (zl >= 180) {
+        // 墙边奖状（平放的展示台）
+        var cw = Math.min(zl - 70, 150);
+        s += cabinet(lx0 + 56, by2 + 8, cw, 52);
+        for (var cq = 0; cq * 46 + 40 < cw; cq++) s += rect(lx0 + 64 + cq * 46, by2 + 14, 38, 40, 2, '#fff7f0', { stroke: '#e8b9a3', 'stroke-width': 1.2 }) + rect(lx0 + 70 + cq * 46, by2 + 22, 26, 3, 1, '#e5483b', { opacity: '.8' }) + circ(lx0 + 83 + cq * 46, by2 + 42, 5, '#f2c14e');
+        s += zoneLabel(lx0 + 56 + cw / 2, by2 + 78, '荣誉展柜');
+      }
+      // —— 左侧下：卫生角 ——
+      var gyy = Math.max(by2 + bh2 + 40, y1 - 120), gxx = lx0 + 18;
+      if (gyy + 40 < H - WT - 150 || gyy < y1) {
+        s += circ(gxx + 3, gyy + 4, 13, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' }) + circ(gxx, gyy, 13, '#e9e9e7', { stroke: '#d4d4d2', 'stroke-width': 1 }) + circ(gxx, gyy, 9, '#d9d9d7');
+        s += circ(gxx + 31, gyy + 4, 13, '#000', { 'fill-opacity': '.08', filter: 'url(#fxShadowS)' }) + circ(gxx + 28, gyy, 13, '#dbe7f6', { stroke: '#a9c3e6', 'stroke-width': 1 }) + circ(gxx + 28, gyy, 9, '#c6d9f2');
+        s += T('line', { x1: gxx + 52, y1: gyy - 20, x2: gxx + 60, y2: gyy + 38, stroke: '#c9a46c', 'stroke-width': 3, 'stroke-linecap': 'round' });
+        s += path('M' + (gxx + 52) + ' ' + (gyy + 36) + 'l15 -2 l4 17 l-21 3 z', '#e8d6a8', { stroke: '#d6bf86', 'stroke-width': .8 });
+        s += T('line', { x1: gxx + 74, y1: gyy - 18, x2: gxx + 78, y2: gyy + 34, stroke: '#9fb4c9', 'stroke-width': 3, 'stroke-linecap': 'round' }) + ell(gxx + 78, gyy + 38, 10, 6, '#e6ecf2', { stroke: '#c5d2df', 'stroke-width': 1 });
+        s += zoneLabel(gxx + 40, gyy + 64, '卫生角');
+        if (zl >= 200) s += plant(lx1 - 30, gyy + 4, 24);
+      }
+    }
+    if (zr >= 130) {
+      // —— 右侧上：作业收纳架（按科目分格） ——
+      var subs = (L.subjects || ['语文', '数学', '英语', '物理', '道法', '历史']).slice(0, 6);
+      var hwW = Math.min(zr - 64, 40 + subs.length * 34), hwX = rx0 + Math.max(0, (zr - 56 - hwW) / 2), hwY = y0;
+      if (hwW >= 120) {
+        var cell = (hwW - 12) / subs.length;
+        s += cabinet(hwX, hwY, hwW, 62);
+        subs.forEach(function (nm, i) {
+          var cx2 = hwX + 6 + i * cell;
+          s += rect(cx2 + 2, hwY + 6, cell - 4, 50, 2, '#f4f4f3');
+          var n = 1 + (hash(nm) % 3);
+          for (var q = 0; q < n; q++) s += rect(cx2 + 6 + q * 1.5, hwY + 12 + q * 2, cell - 12, 20, 1.5, ['#dbe7f6', '#f6ecc9', '#f3d9d6', '#dfeee1'][(i + q) % 4], { stroke: '#d3d3d0', 'stroke-width': .6 });
+          s += txt(cx2 + cell / 2, hwY + 50, escx(nm.slice(0, 2)), { 'font-size': 9.5, fill: '#8b8a85', 'text-anchor': 'middle' });
+        });
+        s += zoneLabel(hwX + hwW / 2, hwY + 82, '作业收纳');
+      }
+      // —— 右侧中：生物角（窗下矮柜：鱼缸 + 多肉） ——
+      var cbW = 46, cbX = rx1 - cbW, cbY = y0 + 8, cbH = Math.min(zh * 0.56, 330);
+      s += cabinet(cbX, cbY, cbW, cbH);
+      var tkY = cbY + 92, tkH = Math.min(96, cbH * 0.34);
+      // 柜子上方：观察记录板 + 小盆栽
+      s += rect(cbX + 8, cbY + 10, 30, 38, 2, '#fff', { stroke: '#d8d8d5', 'stroke-width': .8 }) + rect(cbX + 17, cbY + 7, 12, 5, 2, '#9a9ea2') +
+        rect(cbX + 12, cbY + 19, 22, 1.6, .8, '#d5d5d3') + rect(cbX + 12, cbY + 25, 18, 1.6, .8, '#d5d5d3') + rect(cbX + 12, cbY + 31, 22, 1.6, .8, '#d5d5d3') + path('M' + (cbX + 13) + ' ' + (cbY + 40) + 'l4 3 l7 -7', 'none', { stroke: '#5fb276', 'stroke-width': 1.6, 'stroke-linecap': 'round' });
+      s += circ(cbX + cbW / 2, cbY + 68, 11, '#efe9df', { stroke: '#ddd4c5', 'stroke-width': .9 }) + ell(cbX + cbW / 2 - 4, cbY + 66, 6, 3.5, '#5fb276', { transform: 'rotate(-30 ' + (cbX + cbW / 2 - 4) + ' ' + (cbY + 66) + ')' }) + ell(cbX + cbW / 2 + 4, cbY + 67, 6, 3.5, '#7cc48a', { transform: 'rotate(30 ' + (cbX + cbW / 2 + 4) + ' ' + (cbY + 67) + ')' });
+      s += rect(cbX + 5, tkY, cbW - 10, tkH, 3, '#d7ebfb', { stroke: '#9cc6ec', 'stroke-width': 1.2 });
+      s += rect(cbX + 8, tkY + 3, cbW - 16, tkH - 6, 2, '#bfe0f8', { opacity: '.8' });
+      s += path('M' + (cbX + 13) + ' ' + (tkY + tkH - 4) + 'q3 -16 -1 -26 M' + (cbX + 31) + ' ' + (tkY + tkH - 4) + 'q-3 -12 2 -20', 'none', { stroke: '#4fa968', 'stroke-width': 2, 'stroke-linecap': 'round' });
+      [[0.35, 0.3, '#f28c38'], [0.62, 0.58, '#e5483b'], [0.4, 0.78, '#f2b01e']].forEach(function (f) {
+        var fx = cbX + 6 + (cbW - 12) * f[0], fy = tkY + tkH * f[1];
+        s += '<g class="fish">' + ell(fx, fy, 4.5, 2.6, f[2]) + path('M' + r1(fx + 4) + ' ' + r1(fy) + 'l4 -3 v6 z', f[2]) + circ(fx - 2.2, fy - .6, .7, '#171717') + '</g>';
+      });
+      for (var pz = 0; pz < 4; pz++) {
+        var py = tkY + tkH + 24 + pz * 32;
+        if (py + 12 > cbY + cbH) break;
+        s += circ(cbX + cbW / 2, py, 11, '#efe9df', { stroke: '#ddd4c5', 'stroke-width': .9 });
+        s += path('M' + (cbX + cbW / 2) + ' ' + (py - 8) + 'l3 6 l6 -1 l-4 5 l3 6 l-8 -3 l-8 3 l3 -6 l-4 -5 l6 1 z', ['#7cc48a', '#5fb276', '#8fd09c', '#4fa968'][pz]);
+      }
+      if (zr >= 170) {
+        s += plant(cbX - 40, tkY + tkH / 2, 30);
+        s += ell(cbX - 30, tkY + tkH + 40, 9, 6, '#cfe3f7', { stroke: '#8fb7e6', 'stroke-width': 1 }) + T('line', { x1: r1(cbX - 22), y1: r1(tkY + tkH + 38), x2: r1(cbX - 12), y2: r1(tkY + tkH + 30), stroke: '#8fb7e6', 'stroke-width': 2.2, 'stroke-linecap': 'round' });
+      }
+      s += zoneLabel(cbX - (zr >= 170 ? 40 : 6), tkY + tkH + 78, '生物角');
+      // —— 右侧：体育器材筐 ——
+      var tBand = y1 - (cbY + cbH) - 20;
+      if (tBand >= 250) {
+        var eqX = rx1 - 76, eqY = cbY + cbH + 30;
+        s += cabinet(eqX, eqY, 70, 52);
+        s += rect(eqX + 4, eqY + 4, 62, 44, 3, '#f1f1ef');
+        s += circ(eqX + 20, eqY + 22, 12, '#f08a3c', { stroke: '#c96a24', 'stroke-width': 1 }) + path('M' + (eqX + 8) + ' ' + (eqY + 22) + 'h24M' + (eqX + 20) + ' ' + (eqY + 10) + 'v24', 'none', { stroke: '#a85618', 'stroke-width': 1 });
+        s += circ(eqX + 47, eqY + 26, 11, '#ffffff', { stroke: '#cfcfcc', 'stroke-width': 1 }) + path('M' + (eqX + 47) + ' ' + (eqY + 21) + 'l4.5 3.2 l-1.7 5.3 h-5.6 l-1.7 -5.3 z', '#2a2a29');
+        s += ell(eqX + 38, eqY + 40, 9, 4, 'none', { stroke: '#2f7ff0', 'stroke-width': 2 });
+        s += zoneLabel(eqX + 35, eqY + 72, '器材筐');
+      }
+      // —— 右侧下：谈心角 ——
+      if (zr >= 170 && tBand >= 120) {
+        var tw = Math.min(zr - 20, 230), th = Math.min(tBand >= 250 ? tBand - 120 : tBand - 20, 170), tx0 = rx0 + (zr - tw) / 2 + 6, ty0 = y1 - th;
+        s += rug(tx0, ty0, tw, th, '#f1f4f8', '#dfe5ee');
+        var tcx2 = tx0 + tw / 2, tcy2 = ty0 + th / 2;
+        s += roundTable(tcx2, tcy2, 22);
+        s += circ(tcx2 - 7, tcy2 - 4, 4.5, '#fff', { stroke: '#d7d7d5', 'stroke-width': 1 }) + circ(tcx2 + 8, tcy2 + 4, 4.5, '#fff', { stroke: '#d7d7d5', 'stroke-width': 1 }) + rect(tcx2 - 5, tcy2 + 8, 10, 6, 1.5, '#dbe7f6');
+        [-1, 1].forEach(function (dx) {
+          var chx = tcx2 + dx * 46;
+          s += rect(chx - 20, tcy2 - 6, 30, 30, 8, '#000', { 'fill-opacity': '.07', filter: 'url(#fxShadowS)' });
+          s += rect(chx - 15, tcy2 - 15, 30, 30, 8, '#ffffff', { stroke: '#dcdcda', 'stroke-width': .9 });
+          s += rect(chx + (dx > 0 ? 9 : -15), tcy2 - 15, 6, 30, 3, '#ececea');
+        });
+        if (tw >= 200) s += plant(tx0 + tw - 22, ty0 + 24, 16);
+        s += zoneLabel(tcx2, ty0 + th - 14, '谈心角');
+      } else s += plant(W - WT - 44, H - WT - 70, 26);
+    } else {
+      s += plant(W - WT - 44, H - WT - 70, 26);
+    }
+    return s;
+  }
+
+  /* ---------- 整个场景 ---------- */
+  /* data: { rows, pairs, seats: {"r-c": student}, teacher:{gender,label}, board:{...}, views:{sid:{...}}, mode } */
+  function scene(data) {
+    var L = layout(data.rows, data.pairs, data.extra);
+    L.subjects = data.subjects;
+    var cols = data.pairs * 2;
+    var out = '<svg class="scene-svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" width="' + L.W + '" height="' + L.H + '" xmlns="http://www.w3.org/2000/svg">' + defs();
+    // 嵌入态只保留学生座位
+    // 阴影层
+    var sh = '';
+    for (var r = 0; r < data.rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        sh += deskShadow(L, L.seatX(c), L.seatY(r));
+        sh += seatShadow(L.headX(c), L.headY(r));
+      }
+    }
+    out += '<g filter="url(#fxShadow)">' + sh + '</g>';
+    // 课桌 + 学生，逐行绘制（越往下越靠近镜头）
+    for (var r2 = 0; r2 < data.rows; r2++) {
+      var rowS = '';
+      for (var c2 = 0; c2 < cols; c2++) {
+        var key = r2 + '-' + c2;
+        var st = data.seats[key];
+        var x = L.seatX(c2), y = L.seatY(r2), cx = L.headX(c2), cy = L.headY(r2);
+        var v = (st && data.views && data.views[st.id]) || {};
+        var cls = 'seat' + (st ? ' has' : ' empty') + (v.cls ? ' ' + v.cls : '');
+        rowS += '<g class="' + cls + '" data-seat="' + key + '"' + (st ? ' data-sid="' + st.id + '"' : '') + '>';
+        rowS += rect(x + 2, y - 6, L.DW - 4, L.ROW - 4, 10, 'transparent', { 'class': 'hit' });
+        rowS += '<g class="desk-g">' + desk(L, x, y);
+        if (v.tint) rowS += rect(x, y, L.DW, L.DD, 3, v.tint, { 'class': 'tint' });
+        rowS += deskProps(x, y, L.DW, hash(key + (st ? st.id : '')));
+        rowS += '</g>';
+        if (st) {
+          rowS += txt(cx, y + 12.5, escx(st.name), { 'class': 'lbl', 'text-anchor': 'middle' });
+        }
+        rowS += chairSeat(cx, cy);
+        if (st) {
+          var color = v.color || groupColor(st.group || 0);
+          rowS += '<g class="stu" transform="translate(' + r1(cx) + ',' + r1(cy) + ')"><g class="stu-in">' + studentFigure(st, color) + '</g></g>';
+        } else {
+          rowS += '<g class="add" transform="translate(' + r1(cx) + ',' + r1(cy) + ')">' +
+            circ(0, 2, 16, '#fff', { stroke: '#c9c9c7', 'stroke-width': 1.2, 'stroke-dasharray': '3 3' }) +
+            path('M-6 2H6M0 -4V8', 'none', { stroke: '#9a9a98', 'stroke-width': 1.6, 'stroke-linecap': 'round' }) + '</g>';
+        }
+        rowS += chairBack(cx, cy);
+        if (v.badge) {
+          var bw = Math.max(26, v.badge.length * 7 + 12);
+          rowS += '<g class="badge ' + (v.badgeTone || '') + '" transform="translate(' + r1(x + L.DW - bw - 2) + ',' + r1(y - 15) + ')">' +
+            rect(0, 0, bw, 17, 8.5, null, { 'class': 'badge-bg' }) + txt(bw / 2, 12.2, escx(v.badge), { 'text-anchor': 'middle', 'class': 'badge-tx' }) + '</g>';
+        }
+        if (v.chip) {
+          rowS += '<g class="chip ' + (v.chipTone || '') + '" transform="translate(' + r1(cx) + ',' + r1(cy - 2) + ')">' +
+            rect(-17, -10, 34, 20, 10, null, { 'class': 'chip-bg' }) + txt(0, 4.4, escx(v.chip), { 'text-anchor': 'middle', 'class': 'chip-tx' }) + '</g>';
+        }
+        if (data.seatNos) rowS += txt(x + 6, y + L.DD - 5, (r2 + 1) + '-' + (c2 + 1), { 'class': 'seatno' });
+        rowS += '</g>';
+      }
+      out += '<g class="row">' + rowS + '</g>';
+    }
+    out += '<g class="fx-layer"></g>';
+    out += '</svg>';
+    return { svg: out, L: L };
+  }
+
+  return {
+    INK: INK, GROUPS: GROUPS, groupColor: groupColor, layout: layout, scene: scene,
+    avatar: avatar, teacherAvatar: teacherAvatar, hash: hash, rng: rng
+  };
+})();
+
 		const STYLE_ID = "edu-console-style";
 		const CSS = `.edu-page{
   --edu-ink: #18181b;
@@ -5590,234 +6371,304 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 					h(SurveyLaunchPanel, { classId })));
 		}
 
-		function ClassroomEmbed({ classId, className, classItems, onClassChange, studentItems }) {
-			const frame = React.useRef(null);
-			const roots = React.useRef(new Map());
-			const cleanup = React.useRef(null);
-			const monthKey = () => { const now = new Date(); return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0"); };
-			const monthlyKey = () => "edu-classroom-monthly:" + (classId || "class") + ":" + monthKey();
-			const readMonthly = () => {
-				try { return JSON.parse(window.localStorage.getItem(monthlyKey()) || "{}") || {}; } catch (ignored) { return {}; }
-			};
-			const writeMonthly = (value) => {
-				try { window.localStorage.setItem(monthlyKey(), JSON.stringify(value)); } catch (ignored) { /* 本地存储不可用时只在当前页面生效 */ }
-			};
+		// ---------------------------------------------------------------------------
+		// 班级育人：原 iframe 教室页的 React 原生实现
+		// 复用原教室页的 SVG 场景生成器与 CSS，保留座位图、班级切换、首页/成绩/排座
+		// 以及学生抽屉、学情分析和家长沟通；不再创建 iframe。
+		// ---------------------------------------------------------------------------
 
-			const mount = (win, host, node) => {
-				if (!host || roots.current.has(host)) return;
-				if (typeof ReactDOM.createRoot === "function") {
-					const root = ReactDOM.createRoot(host);
-					root.render(node);
-					roots.current.set(host, { root, render: (next) => root.render(next) });
-				} else {
-					ReactDOM.render(node, host);
-					roots.current.set(host, { root: null, render: (next) => ReactDOM.render(next, host) });
-				}
-			};
+		const CLASSROOM_MODES = [["daily", "首页"], ["grade", "成绩"], ["seat", "排座"]];
+		const CLASSROOM_GRADE_COLORS = ["#f6e7e2", "#efc9bc", "#e8a78f", "#dc7b5b", "#cf5236"];
 
-			const inject = () => {
-				const iframe = frame.current;
-				const win = iframe && iframe.contentWindow;
-				const doc = win && win.document;
-				if (!win || !doc || !win.S || !win.S.students) return;
+		function classroomClamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 
-				// 真实学生替换原版示例姓名；保留原版模拟档案、成绩和互动数据，便于演示。
-				const real = studentItems || [];
-				if (!win.__eduDemoClassReady) {
-					const demo = win.demoState();
-					demo.settings.className = className || "七年级（2）班";
-					demo.settings.school = "上海市明思实验学校";
-					demo.settings.teacher = { name: "张老师", gender: "F", subject: "数学" };
-					demo.settings.stage = "初中";
-					demo.settings.grade = "七年级";
-					demo.demo = true;
-					demo.students = demo.students.map((st, index) => {
-						const student = real[index];
-						if (student) return { ...st, name: student.name || st.name, no: student.student_no || st.no, realId: student.id };
-						return { ...st, realId: real.length ? real[index % real.length].id : "" };
+		function classroomBuildState(studentItems, className) {
+			const state = JSON.parse(JSON.stringify(CLASSROOM_DEMO_STATE));
+			state.settings.className = className || state.settings.className;
+			state.settings.school = "上海市明思实验学校";
+			state.settings.teacher = { ...state.settings.teacher, name: "张老师", subject: "数学" };
+			const real = studentItems || [];
+			state.students = state.students.map((student, index) => {
+				const match = real[index];
+				return {
+					...student,
+					name: (match && match.name) || student.name,
+					no: (match && match.student_no) || student.no,
+					realId: (match && match.id) || "",
+				};
+			});
+			return state;
+		}
+
+		function classroomSceneData(state, mode, examId, extra) {
+			const seats = {};
+			state.students.forEach((student) => { if (student.seat) seats[student.seat] = student; });
+			const views = {};
+			if (mode === "grade") {
+				const exams = state.exams || [];
+				const exam = exams.find((item) => item.id === examId) || exams[exams.length - 1];
+				if (exam) {
+					const full = exam.subjects.reduce((sum, subject) => sum + Number(subject.full || 100), 0);
+					const ranking = state.students
+						.map((student) => {
+							const row = (exam.scores && exam.scores[student.id]) || {};
+							const scores = exam.subjects.map((subject) => row[subject.name]).filter((value) => typeof value === "number");
+							return scores.length ? { student, total: scores.reduce((sum, value) => sum + value, 0) } : null;
+						})
+						.filter(Boolean)
+						.sort((a, b) => b.total - a.total);
+					let rank = 0;
+					let previous = null;
+					ranking.forEach((entry, index) => {
+						if (entry.total !== previous) { rank = index + 1; previous = entry.total; }
+						const ratio = ranking.length > 1 ? (rank - 1) / (ranking.length - 1) : 0;
+						views[entry.student.id] = {
+							tint: CLASSROOM_GRADE_COLORS[Math.min(4, Math.floor(ratio * 5))],
+							badge: "#" + rank,
+							badgeTone: rank <= 10 ? "" : "light",
+						};
 					});
-					win.S = demo;
-					win.save(true);
-					win.UI.go("class");
-					win.__eduDemoClassReady = true;
-				}
-				if (real.length && win.S) {
-					win.S.students = win.S.students.map((st, index) => {
-						const student = real[index];
-						const mapped = student ? { ...st, name: student.name || st.name, no: student.student_no || st.no } : st;
-						return { ...mapped, realId: (student && student.id) || st.realId || "" };
+					state.students.forEach((student) => {
+						if (!student.seat) return;
+						if (!views[student.id]) views[student.id] = { cls: "dim", badge: "无成绩", badgeTone: "light" };
 					});
-					win.save(true);
-					if (win.__eduRefresh) setTimeout(win.__eduRefresh, 50);
 				}
+			}
+			return CLASSROOM_ART.scene({
+				rows: state.settings.rows,
+				pairs: state.settings.pairs,
+				extra,
+				seats,
+				views,
+				subjects: (state.settings.subjects || []).map((subject) => subject.name),
+				teacher: { gender: state.settings.teacher.gender, label: state.settings.teacher.name + " · 班主任" },
+				board: {},
+				seatNos: mode === "seat",
+			});
+		}
 
-				if (win.S) {
-					const saved = readMonthly();
-					win.S.monthly = win.S.monthly || {};
-					win.S.monthly[monthKey()] = {};
-					win.S.students.forEach((student, index) => {
-						const real = (studentItems || [])[index];
-						if (real && saved[real.id]) win.S.monthly[monthKey()][student.id] = true;
-					});
-					win.save(true);
-				}
-				if (win.S && win.S.settings) {
-					win.S.settings.className = className || win.S.settings.className;
-					win.save(true);
-					win.UI.go("class");
-				}
-				try {
-					const dark = document.body.hasAttribute("data-ds-dark-theme") || document.documentElement.hasAttribute("data-ds-dark-theme");
-					doc.documentElement.toggleAttribute("data-ds-dark-theme", dark);
-				} catch (ignored) { /* 主题同步失败时保留原样式 */ }
-				if (doc.getElementById("edu-iframe-style")) return;
-				const css = Array.from(document.querySelectorAll("style"))
-					.filter((style) => style.textContent && (style.textContent.includes(".edu-radar") || style.textContent.includes(".edu-comm")))
-					.map((style) => style.textContent)
-					.join("\n");
-				const page = document.querySelector(".edu-page");
-				const computed = page ? getComputedStyle(page) : null;
-				const vars = ["--edu-ink", "--edu-muted", "--edu-faint", "--edu-line", "--edu-line-strong", "--edu-paper", "--edu-soft", "--edu-soft-strong"]
-					.map((name) => name + ":" + (computed ? computed.getPropertyValue(name) : "") + ";")
-					.join("");
-				const style = doc.createElement("style");
-				style.id = "edu-iframe-style";
-				style.textContent = css + "\n:root{" + vars + "}\n" +
-					".edu-iframe-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(17,18,20,.32)}\n" +
-					".edu-iframe-overlay>.edu-iframe-modal{width:min(680px,94vw);max-height:88vh;overflow:auto;position:relative;background:#fff;border-radius:24px;padding:14px;box-shadow:0 30px 80px -30px rgba(0,0,0,.45)}\n" +
-					".edu-iframe-modal .edu-comm-card{width:100%;padding:14px 16px;background:#fff}.edu-iframe-close{position:absolute;right:8px;top:8px;z-index:2;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.8);font-size:18px;cursor:pointer}\n" +
-					".edu-iframe-analysis{margin-top:14px}\n" +
-					".edu-iframe-monthly .edu-quiz-row{display:block;padding:12px 0}\n" +
-					".edu-iframe-monthly .edu-quiz-label{padding:0 0 8px;font-size:13px;line-height:1.5}\n" +
-					".edu-iframe-monthly .edu-radio-opts{display:flex;flex-direction:column;gap:7px}\n" +
-					".edu-iframe-monthly .edu-radio-opt{display:flex;align-items:center;gap:9px;width:100%;min-height:0;padding:9px 12px;border:1px solid var(--edu-line);border-radius:10px;background:var(--edu-paper);color:var(--edu-ink);font:inherit;font-size:12.5px;line-height:1.45;text-align:left;cursor:pointer}\n" +
-					".edu-iframe-monthly .edu-radio-opt:hover{background:var(--edu-soft)}\n" +
-					".edu-iframe-monthly .edu-radio-opt[data-active=true]{border-color:var(--edu-ink);background:#fff;box-shadow:0 0 0 1px var(--edu-ink) inset}\n" +
-					".edu-iframe-monthly .edu-radio-dot{width:16px;height:16px;flex:0 0 16px;border:1.5px solid var(--edu-line-strong);border-radius:50%;background:#fff}\n" +
-					".edu-iframe-monthly .edu-radio-opt[data-active=true] .edu-radio-dot{border-color:var(--edu-ink);box-shadow:inset 0 0 0 4px var(--edu-ink)}\n" +
-					".drawer .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}\n" +
-					".drawer .grid2{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}\n" +
-					".drawer .grid2>.panel{min-width:0}\n" +
-					".drawer .edu-iframe-analysis{margin:0!important;padding:0!important}\n" +
-					".drawer .edu-iframe-analysis h3{font-size:14px;margin:0 0 4px}\n" +
-					".drawer .edu-radar svg{max-width:270px!important;max-height:220px}\n" +
-					".edu-iframe-analysis .edu-radar svg{max-width:100%}\n" +
-					".edu-iframe-analysis .edu-card{margin:0}\n";
-				doc.head.appendChild(style);
+		function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
+			const demo = (state.students || []).find((student) => student.id === sid) || {};
+			const realId = demo.realId || "";
+			const [tab, setTab] = React.useState("overview");
+			const [parentOpen, setParentOpen] = React.useState(false);
+			const [notes] = useApi(realId ? "/edu/api/class-edu/students/" + realId + "/notes" : "/edu/api/class-edu/students/0000/notes", [realId]);
+			const [cards] = useApi(realId ? "/edu/api/class-edu/students/" + realId + "/cards" : "/edu/api/class-edu/students/0000/cards", [realId]);
+			const noteItems = (notes.data && notes.data.items) || [];
+			const cardItems = (cards.data && cards.data.items) || [];
+			const avatar = CLASSROOM_ART.avatar(demo, 84, { color: CLASSROOM_ART.groupColor(demo.group || 0) });
 
-				const byId = (sid) => {
-					const item = (win.S.students || []).find((student) => student.id === sid);
-					return item || {};
-				};
-				const openComm = (sid) => {
-					const item = byId(sid);
-					if (!item.realId) return;
-					const overlay = doc.createElement("div");
-					overlay.className = "edu-iframe-overlay";
-					const modal = doc.createElement("div");
-					modal.className = "edu-iframe-modal";
-					const close = doc.createElement("button");
-					close.className = "edu-iframe-close";
-					close.textContent = "×";
-					close.addEventListener("click", () => overlay.remove());
-					const host = doc.createElement("div");
-					modal.appendChild(close); modal.appendChild(host); overlay.appendChild(modal);
-					doc.body.appendChild(overlay);
-					mount(win, host, h(ParentCommunicationCard, { studentId: item.realId, classId, studentName: item.name }));
-				};
-				const renderOverview = (panel, sid) => {
-					if (!panel || panel.dataset.eduOverview === "1") return;
-					panel.dataset.eduOverview = "1";
-					const item = byId(sid);
-					if (!item.realId) return;
-					panel.innerHTML = "";
-					const host = doc.createElement("div");
-					panel.appendChild(host);
-					mount(win, host, h(OverviewRadar, { studentId: item.realId, studentName: item.name }));
-				};
-				const scan = () => {
-					if (!doc.querySelector(".drawer")) return;
-					const analysisHost = doc.getElementById("edu-analysis-host");
-					if (analysisHost) {
-						const sid = analysisHost.getAttribute("data-sid");
-						const item = byId(sid);
-						if (item.realId) mount(win, analysisHost, h(SixDimensionCard, { classId, studentId: item.realId, studentName: item.name }));
-					}
-					const overviewHost = doc.getElementById("edu-overview-host");
-					if (overviewHost) {
-						const sid = overviewHost.getAttribute("data-sid");
-						const item = byId(sid);
-						if (item.realId) mount(win, overviewHost, h(OverviewRadar, { studentId: item.realId, studentName: item.name }));
-					}
-					const monthlyHost = doc.getElementById("edu-monthly-host");
-					if (monthlyHost) {
-						const sid = monthlyHost.getAttribute("data-sid");
-						const item = byId(sid);
-						if (item.realId) mount(win, monthlyHost, h(MonthlyReviewPanel, { classId, studentName: item.name }));
-					}
-					const panels = Array.from(doc.querySelectorAll(".drawer .panel"));
-					for (const panel of panels) {
-						const title = panel.querySelector(".panel-title");
-						if (title && title.textContent.trim() === "学科画像") {
-							const sid = win.UI.drawerSid || "";
-							renderOverview(panel, sid);
-						}
-					}
-					for (const [host, entry] of roots.current) {
-						if (!doc.contains(host)) { if (entry.root) entry.root.unmount(); roots.current.delete(host); }
-					}
-				};
-				doc.addEventListener("click", (event) => {
-					const button = event.target && event.target.closest ? event.target.closest("button") : null;
-					if (!button) return;
-					if (button.getAttribute("data-act") === "ai-tpl" && button.getAttribute("data-tpl") === "parent") {
-						event.preventDefault(); event.stopImmediatePropagation();
-						openComm(win.UI.drawerSid || "");
-					}
-				}, true);
-				const observer = new win.MutationObserver(scan);
-				observer.observe(doc.body, { childList: true, subtree: true });
-				win.__eduRefresh = scan;
-				scan();
-				cleanup.current = () => {
-					observer.disconnect();
-					for (const entry of roots.current.values()) { if (entry.root) entry.root.unmount(); }
-					roots.current.clear();
-				};
-			};
+			const tabs = [["overview", "概览"], ["profile", "档案"], ["scores", "成绩"], ["analysis", "学情分析"], ["monthly", "月度点评"]];
+			const infoRow = (label, value) => h("div", { className: "k" }, label) || null;
+			let body = null;
+			if (tab === "overview") {
+				body = h(React.Fragment, null,
+					h("div", { className: "kpis" },
+						h("div", { className: "kpi" },
+							h("div", { className: "k" }, "最近记录"),
+							h("div", { className: "v" }, noteItems.length ? String(noteItems.length) : "—"),
+							h("div", { className: "d" }, noteItems.length ? "条观察记录" : "暂无记录")),
+						h("div", { className: "kpi" },
+							h("div", { className: "k" }, "跟进卡"),
+							h("div", { className: "v" }, cardItems.length ? String(cardItems.length) : "—"),
+							h("div", { className: "d" }, cardItems.length ? "张跟进卡" : "暂无跟进卡"))),
+					h("div", { className: "panel" },
+						h("div", { className: "panel-title" }, "学情分析"),
+						h("div", { className: "panel-sub" }, "六维学习状态"),
+						realId ? h(OverviewRadar, { studentId: realId, studentName: demo.name }) : h("div", { className: "muted", style: { padding: "18px 0" } }, "该座位还没有绑定真实学生")),
+					h("div", { className: "panel", style: { marginTop: "16px" } },
+						h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "最近记录"),
+						noteItems.length ? h("div", { className: "timeline" }, noteItems.slice(0, 3).map((item) => h("div", { className: "tl-item", key: item.id },
+							h("div", { className: "tl-top" }, h("span", { className: "num" }, String(item.created_at || "").slice(0, 10)), h("span", { className: "tag gray" }, item.kind || "观察")),
+							h("div", { className: "tl-txt" }, item.detail || "")))) : h("div", { className: "empty" }, "还没有记录")));
+			} else if (tab === "profile") {
+				body = h("div", { className: "panel", style: { marginTop: "18px" } },
+					h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "基本信息"),
+					h("div", { className: "info-grid" },
+						h("div", { className: "k" }, "姓名"), h("div", null, demo.name || "—"),
+						h("div", { className: "k" }, "学号"), h("div", { className: "num" }, demo.no || "—"),
+						h("div", { className: "k" }, "性别"), h("div", null, demo.gender === "F" ? "女" : "男"),
+						h("div", { className: "k" }, "座位"), h("div", null, demo.seat ? "已排座" : "未排座"),
+						h("div", { className: "k" }, "学习情况"), h("div", null, demo.study || "—"),
+						h("div", { className: "k" }, "性格特长"), h("div", null, demo.personality || "—")));
+			} else if (tab === "scores") {
+				body = h("div", { className: "panel", style: { marginTop: "18px" } },
+					h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "成绩记录"),
+					h("div", { className: "tbl-wrap" },
+						h("table", { className: "tbl" },
+							h("thead", null, h("tr", null, h("th", null, "考试"), h("th", null, "日期"))),
+							h("tbody", null, (state.exams || []).slice().reverse().map((exam) => h("tr", { key: exam.id }, h("td", null, exam.name), h("td", { className: "num" }, exam.date)))))));
+			} else if (tab === "analysis") {
+				body = realId
+					? h(SixDimensionCard, { classId, studentId: realId, studentName: demo.name })
+					: h("div", { className: "panel" }, h("div", { className: "empty" }, "该座位还没有绑定真实学生"));
+			} else if (tab === "monthly") {
+				body = h(MonthlyReviewPanel, { classId, studentName: demo.name });
+			}
 
-			useEffect(() => () => { if (cleanup.current) cleanup.current(); }, []);
-			useEffect(() => { if (classId && frame.current && frame.current.contentWindow) inject(); }, [classId, className, studentItems.length]);
-			useEffect(() => {
-				const onSaveGrade = async (event) => {
-					if (!event.data || event.data.type !== "edu-save-grade") return;
-					if (frame.current && event.source && event.source !== frame.current.contentWindow) return;
-					const mediaType = event.data.mediaType || "text/html;charset=utf-8";
-					try {
-						await saveFileToDisk({ name: event.data.name || "成绩分析.html", mediaType, read: async () => new Blob([event.data.content || ""], { type: mediaType }) });
-					} catch (failure) {
-						console.warn("导出成绩分析失败", failure);
-					}
-				};
-				window.addEventListener("message", onSaveGrade);
-				return () => window.removeEventListener("message", onSaveGrade);
+			return h(React.Fragment, null,
+				h("div", { className: "mask", onClick: onClose }),
+				h("div", { className: "drawer", role: "dialog" },
+					h("div", { className: "dr-hero" },
+						h("div", { dangerouslySetInnerHTML: { __html: avatar } }),
+						h("div", { style: { minWidth: 0 } },
+							h("div", { className: "dr-name" }, demo.name || "学生"),
+							h("div", { className: "dr-meta" }, [demo.no, demo.gender === "F" ? "女" : "男", demo.seat ? "已排座" : "未排座"].filter(Boolean).join(" · "))),
+						h("div", { className: "dr-tools" },
+							h("button", { className: "btn btn-sm btn-light", disabled: !realId, onClick: () => setParentOpen(true) }, "家长沟通"),
+							h("button", { className: "modal-x", "aria-label": "关闭", onClick: onClose }, "×"))),
+					h("div", { className: "tabs" }, tabs.map(([key, label]) => h("button", { key, className: tab === key ? "on" : "", onClick: () => setTab(key) }, label))),
+					h("div", { className: "drawer-body" }, body)),
+				parentOpen && realId ? h("div", { className: "mask", style: { zIndex: 80 }, onClick: () => setParentOpen(false) },
+					h("div", { className: "drawer", style: { zIndex: 81, width: "min(620px,92vw)", right: "auto", left: "50%", transform: "translateX(-50%)", top: "6vh", height: "88vh", borderRadius: "20px" }, onClick: (event) => event.stopPropagation() },
+						h("div", { className: "dr-hero" }, h("div", { className: "dr-name" }, "家长沟通 · " + (demo.name || "")), h("button", { className: "modal-x", onClick: () => setParentOpen(false) }, "×")),
+						h("div", { className: "drawer-body" }, h(ParentCommunicationCard, { studentId: realId, classId, studentName: demo.name })))) : null);
+		}
+
+		function ClassroomRoot({ classId, className, classItems, onClassChange, studentItems }) {
+			const stageRef = React.useRef(null);
+			const [mode, setMode] = React.useState("daily");
+			const [examId, setExamId] = React.useState("");
+			const [openSid, setOpenSid] = React.useState("");
+			const [box, setBox] = React.useState({ width: 0, height: 0 });
+			const state = React.useMemo(() => classroomBuildState(studentItems, className), [studentItems, className]);
+			const exams = state.exams || [];
+
+			React.useEffect(() => {
+				if (!examId && exams.length) setExamId(exams[exams.length - 1].id);
+			}, [examId, exams.length]);
+
+			React.useEffect(() => {
+				const stage = stageRef.current;
+				if (!stage) return undefined;
+				const measure = () => setBox({ width: stage.clientWidth, height: stage.clientHeight });
+				measure();
+				let observer = null;
+				if (typeof ResizeObserver === "function") { observer = new ResizeObserver(measure); observer.observe(stage); }
+				window.addEventListener("resize", measure);
+				return () => { if (observer) observer.disconnect(); window.removeEventListener("resize", measure); };
 			}, []);
+
+			const extra = React.useMemo(() => {
+				if (!box.width || !box.height) return 0;
+				const base = CLASSROOM_ART.layout(state.settings.rows, state.settings.pairs, 0);
+				const scale = classroomClamp(Math.max((box.height - 110) / base.H, 0.68), 0.3, 1.2);
+				const want = (box.width - 32) / scale - base.W;
+				return Math.round(classroomClamp(want, 0, 1000) / 20) * 20;
+			}, [box.width, box.height, state.settings.rows, state.settings.pairs]);
+
+			const scene = React.useMemo(() => classroomSceneData(state, mode, examId, extra), [state, mode, examId, extra]);
+			const view = React.useMemo(() => {
+				if (!box.width || !box.height || !scene.L) return { x: 0, y: 0, s: 1 };
+				const top = 58;
+				const bottom = 70;
+				const fit = Math.min((box.width - 32) / scene.L.W, Math.max((box.height - top - bottom) / scene.L.H, 0.68));
+				const s = classroomClamp(fit, 0.3, 1.2);
+				return { x: (box.width - scene.L.W * s) / 2, y: top + Math.max(0, (box.height - top - bottom - scene.L.H * s) / 2), s };
+			}, [box.width, box.height, scene]);
+
+			const onStageClick = (event) => {
+				const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
+				const sid = target && target.getAttribute("data-sid");
+				if (!sid) return;
+				setOpenSid(sid);
+			};
+
+			const openStudent = (state.students || []).find((student) => student.id === openSid) || null;
+
+			const subbar = mode === "grade"
+				? h("div", { className: "subbar" },
+					h("select", { className: "sel", value: examId, onChange: (event) => setExamId(event.target.value) },
+						exams.map((exam) => h("option", { value: exam.id, key: exam.id }, exam.name))),
+					h("span", { className: "muted" }, "桌面颜色越深，班级排名越靠前"))
+				: mode === "seat"
+					? h("div", { className: "subbar" }, h("span", { className: "muted" }, "点击座位查看学生；排座功能保持原页布局"))
+					: null;
+			const sceneInner = h("div", {
+				className: "stage-inner",
+				style: { width: scene.L.W + "px", height: scene.L.H + "px", transform: "translate(" + Math.round(view.x) + "px," + Math.round(view.y) + "px) scale(" + view.s + ")" },
+				dangerouslySetInnerHTML: { __html: scene.svg },
+			});
+			return h("div", { className: "app" },
+				h("main", { className: "main" },
+					h("div", { className: "class-page" },
+						h("div", { className: "stage", ref: stageRef, onClick: onStageClick }, sceneInner),
+						h("div", { className: "dock" },
+							subbar,
+							h("div", { className: "seg" }, CLASSROOM_MODES.map(([key, label]) =>
+								h("button", { key, className: mode === key ? "on" : "", onClick: () => { setMode(key); setOpenSid(""); } }, label)))),
+						openStudent
+							? h(ClassroomStudentDrawer, { state, sid: openStudent.id, classId, onClose: () => setOpenSid("") })
+							: null)));
+
+		}
+
+		function ClassroomNative({ classId, className, classItems, onClassChange, studentItems }) {
+			const hostRef = React.useRef(null);
+			const rootRef = React.useRef(null);
+			const propsRef = React.useRef({ classId, className, classItems, onClassChange, studentItems });
+			propsRef.current = { classId, className, classItems, onClassChange, studentItems };
+
+			React.useEffect(() => {
+				const host = hostRef.current;
+				if (!host) return undefined;
+				let shadow = host.shadowRoot;
+				if (!shadow) {
+					shadow = host.attachShadow({ mode: "open" });
+					const style = document.createElement("style");
+					style.id = "edu-classroom-native-style";
+					style.textContent = [
+						":host{display:block;position:relative;width:100%;height:100%;overflow:hidden;border-radius:20px}",
+						".app{position:absolute!important;inset:0!important;display:block!important}",
+						".main{position:absolute!important;inset:0!important;overflow:hidden!important}",
+						".class-page{position:absolute!important;inset:0!important}",
+						".stage{position:absolute!important;inset:0!important}",
+						".seg button.on,.dock .seg button.on{background:#171717!important;color:#fff!important}",
+						".dock .seg button{color:#52525b}",
+						CLASSROOM_CSS.replaceAll("html[data-ds-dark-theme]", ":host([data-ds-dark-theme])"),
+						Array.from(document.querySelectorAll("style")).map((item) => item.textContent || "").filter((text) => text.includes(".edu-") || text.includes("--edu-")).join("\n"),
+					].join("\n");
+					const override = document.createElement("style");
+					override.id = "edu-classroom-native-overrides";
+					override.textContent = [
+						".drawer{background:#fff!important;border:1px solid #ececea!important;border-radius:24px 0 0 24px!important;box-shadow:-18px 0 60px -30px rgba(0,0,0,.35)!important}",
+						".drawer-body{background:#fff!important}",
+						".mask{background:rgba(20,20,24,.28)!important}",
+						".drawer .edu-radar svg{max-width:270px!important;max-height:220px!important}",
+						".drawer .kpis{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;margin-top:14px!important}",
+						".drawer .kpi{background:#fff!important;border:1px solid #ececea!important;border-radius:14px!important;padding:12px 14px!important}",
+						".drawer .edu-card{box-shadow:none!important}",
+
+					].join("\n");
+					shadow.appendChild(override);
+					const mount = document.createElement("div");
+					mount.id = "edu-classroom-native-root";
+					mount.style.cssText = "position:absolute;inset:0;overflow:hidden";
+					shadow.appendChild(style);
+					shadow.appendChild(mount);
+				}
+				const mount = shadow.getElementById("edu-classroom-native-root");
+				if (!mount) return undefined;
+				if (!rootRef.current) rootRef.current = ReactDOM.createRoot(mount);
+				rootRef.current.render(h(ClassroomRoot, propsRef.current));
+				return () => {
+					if (rootRef.current) { rootRef.current.unmount(); rootRef.current = null; }
+				};
+			}, []);
+
+			React.useEffect(() => {
+				if (rootRef.current) rootRef.current.render(h(ClassroomRoot, propsRef.current));
+			}, [classId, className, studentItems]);
 
 			return h("div", { className: "edu-classroom-page" },
 				h("label", { className: "edu-class-picker" },
 					h("span", null, "班级"),
 					h("select", { className: "edu-select", value: classId, onChange: (event) => { if (onClassChange) onClassChange(event.target.value); } },
 						classItems.map((item) => h("option", { key: item.id, value: item.id }, item.name)))),
-				h("iframe", {
-					ref: frame,
-					className: "edu-classroom-frame",
-					src: "/edu/api/classroom",
-					title: "教室",
-					allow: "fullscreen",
-					onLoad: inject,
-				}));
+				h("div", { ref: hostRef, style: { position: "absolute", inset: 0, overflow: "hidden", borderRadius: "20px" } }));
 		}
 
+		function ClassroomEmbed(props) { return h(ClassroomNative, props); }
 		function StudentTab() {
 			const [classes] = useApi("/edu/api/org/classes");
 			const [profile] = useApi("/edu/api/profile");
