@@ -6694,6 +6694,9 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		const [pickedSeat, setPickedSeat] = React.useState("");
 		const [seatUndo, setSeatUndo] = React.useState(null);
 		const [gradeMessage, setGradeMessage] = React.useState("");
+		const dragRef = React.useRef(null);
+		const dragTargetRef = React.useRef(null);
+		const suppressClickRef = React.useRef(false);
 		const [box, setBox] = React.useState({ width: 0, height: 0 });
 		const [state, setState] = React.useState(() => classroomBuildState(studentItems, className));
 		const exams = state.exams || [];
@@ -6771,7 +6774,53 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		};
 		const seatStudent = (sid) => (state.students || []).find((student) => student.id === sid) || null;
 
+		const pointSeat = (x, y) => {
+			const stage = stageRef.current;
+			const root = stage && stage.getRootNode ? stage.getRootNode() : null;
+			let under = (root && typeof root.elementFromPoint === "function") ? root.elementFromPoint(x, y) : null;
+			if (!under) under = document.elementFromPoint(x, y);
+			if (!under && stage) {
+				const host = stage.getRootNode && stage.getRootNode().host;
+				if (host && host.shadowRoot && typeof host.shadowRoot.elementFromPoint === "function") under = host.shadowRoot.elementFromPoint(x, y);
+			}
+			return under && under.closest ? under.closest(".seat") : null;
+		};
+
+		const onStageMouseDown = (event) => {
+			if (mode !== "seat" || event.button !== 0) return;
+			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
+			if (!target || !target.getAttribute("data-sid")) return;
+			event.preventDefault();
+			setHover(null);
+			const drag = { from: target.getAttribute("data-seat"), x: event.clientX, y: event.clientY, moved: false };
+			dragRef.current = drag;
+			suppressClickRef.current = false;
+			const onMove = (moveEvent) => {
+				if (!drag.moved && Math.abs(moveEvent.clientX - drag.x) + Math.abs(moveEvent.clientY - drag.y) > 5) {
+					drag.moved = true;
+					suppressClickRef.current = true;
+				}
+				if (!drag.moved) return;
+				const seat = pointSeat(moveEvent.clientX, moveEvent.clientY);
+				if (dragTargetRef.current && dragTargetRef.current !== seat) dragTargetRef.current.classList.remove("drop-on");
+				dragTargetRef.current = seat;
+				if (seat) seat.classList.add("drop-on");
+			};
+			const onUp = (upEvent) => {
+				window.removeEventListener("mousemove", onMove);
+				if (dragTargetRef.current) { dragTargetRef.current.classList.remove("drop-on"); dragTargetRef.current = null; }
+				dragRef.current = null;
+				if (!drag.moved) return;
+				const seat = pointSeat(upEvent.clientX, upEvent.clientY);
+				const to = seat && seat.getAttribute("data-seat");
+				if (to && to !== drag.from) swapSeats(drag.from, to);
+			};
+			window.addEventListener("mousemove", onMove);
+			window.addEventListener("mouseup", onUp, { once: true });
+		};
+
 		const onStageClick = (event) => {
+			if (suppressClickRef.current) { suppressClickRef.current = false; return; }
 			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
 			const sid = target && target.getAttribute("data-sid");
 			if (!target) return;
@@ -6790,6 +6839,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		};
 
 		const onStageMove = (event) => {
+			if (dragRef.current) return;
 			const stage = stageRef.current;
 			if (!stage) return;
 			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
@@ -6894,22 +6944,37 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			setGradeMessage("已撤销");
 		};
 		const printSeats = () => {
+			const dark = document.documentElement.hasAttribute("data-ds-dark-theme") || document.body.hasAttribute("data-ds-dark-theme");
 			const map = seatMap();
-			const rows = [];
+			const escape = (value) => String(value == null ? "" : value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+			const cells = [];
 			for (let row = 0; row < state.settings.rows; row += 1) {
-				const cells = [];
+				const line = [];
 				for (let col = 0; col < state.settings.pairs * 2; col += 1) {
 					const student = map[row + "-" + col];
-					cells.push(student ? student.name + "（" + (student.no || "") + "）" : "空");
+					line.push("<td>" + (student ? escape(student.name) + "<small>" + escape(student.no || "") + "</small>" : "<span class=\"empty\">空</span>") + "</td>");
+					if (col % 2 === 1 && col < state.settings.pairs * 2 - 1) line.push("<td class=\"gap\"></td>");
 				}
-				rows.push(cells.join("　"));
+				cells.push("<tr>" + line.join("") + "</tr>");
 			}
+			const bg = dark ? "#1c1d1f" : "#f5f5f4";
+			const panel = dark ? "#242427" : "#ffffff";
+			const ink = dark ? "#f5f5f7" : "#171717";
+			const muted = dark ? "#98989e" : "#77756f";
+			const line = dark ? "rgba(255,255,255,.14)" : "#e4e4e2";
+			const html = "<!doctype html><html><head><meta charset='utf-8'><title>" + escape(state.settings.className) + " 座位表</title>" +
+				"<style>*{box-sizing:border-box}body{margin:0;padding:28px;background:" + bg + ";color:" + ink + ";font:14px/1.5 'PingFang SC','Microsoft YaHei',sans-serif}" +
+				"h1{font-size:20px;text-align:center;margin:0 0 4px}p{text-align:center;color:" + muted + ";margin:0 0 18px;font-size:12px}" +
+				".pod{width:40%;margin:0 auto 18px;text-align:center;border:1.5px solid " + ink + ";border-radius:8px;padding:8px;font-weight:600;background:" + panel + "}" +
+				"table{border-collapse:separate;border-spacing:6px;margin:0 auto}td{width:108px;height:52px;border:1px solid " + line + ";border-radius:8px;text-align:center;font-size:14px;background:" + panel + "}td.gap{border:0;width:18px;background:transparent}td small{display:block;color:" + muted + ";font-size:10px;margin-top:2px}.empty{color:" + muted + ";font-size:12px}" +
+				"@media print{body{background:#fff;color:#171717}td{background:#fff;border-color:#d6d6d2}.pod{background:#fff;border-color:#171717}p{color:#777}}" +
+				"</style></head><body><h1>" + escape(state.settings.className) + " 座位表</h1><p>" + escape(state.settings.school || "") + " · " + new Date().toLocaleDateString("zh-CN") + " · 讲台在上方</p><div class='pod'>讲 台</div><table>" + cells.join("") + "</table></body></html>";
 			const popup = window.open("", "_blank");
 			if (!popup) { setGradeMessage("浏览器阻止了打印窗口"); return; }
-			popup.document.write("<!doctype html><meta charset='utf-8'><title>" + state.settings.className + " 座位表</title><style>body{font:14px 'Microsoft YaHei',sans-serif;padding:28px}h1{font-size:20px}pre{line-height:2.2;font-size:15px}</style><h1>" + state.settings.className + " 座位表</h1><pre>" + rows.join("\n") + "</pre>");
+			popup.document.write(html);
 			popup.document.close();
 			popup.focus();
-			popup.print();
+			setTimeout(() => { try { popup.print(); } catch (ignored) { /* 浏览器可能阻止自动打印 */ } }, 300);
 		};
 
 		const importGrades = async (event) => {
@@ -6967,16 +7032,40 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		const exportGrades = () => {
 			const exam = exams.find((item) => item.id === examId) || latestExam();
 			if (!exam) { setGradeMessage("还没有考试成绩"); return; }
+			const dark = document.documentElement.hasAttribute("data-ds-dark-theme") || document.body.hasAttribute("data-ds-dark-theme");
 			const ranks = examRank(exam);
-			const lines = ["学号,姓名,总分,排名"];
-			state.students.forEach((student) => {
+			const subjects = [];
+			exams.forEach((item) => (item.subjects || []).forEach((subject) => { if (!subjects.includes(subject.name)) subjects.push(subject.name); }));
+			const full = (exam.subjects || []).reduce((sum, subject) => sum + Number(subject.full || 100), 0);
+			const totals = state.students.map((student) => ranks[student.id]).filter(Boolean).map((rank) => rank.total);
+			const mean = totals.length ? (totals.reduce((sum, value) => sum + value, 0) / totals.length).toFixed(1) : "—";
+			const pass = totals.length ? Math.round(totals.filter((value) => value >= full * 0.6).length / totals.length * 100) : 0;
+			const escape = (value) => String(value == null ? "" : value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+			const bg = dark ? "#1c1d1f" : "#f5f5f4";
+			const panel = dark ? "#242427" : "#ffffff";
+			const ink = dark ? "#f5f5f7" : "#171717";
+			const muted = dark ? "#98989e" : "#77756f";
+			const line = dark ? "rgba(255,255,255,.14)" : "#e4e4e2";
+			const rows = state.students.map((student) => {
 				const rank = ranks[student.id];
-				if (rank) lines.push([student.no, student.name, rank.total, rank.rank].join(","));
-			});
-			const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+				if (!rank) return "";
+				const row = (exam.scores && exam.scores[student.id]) || {};
+				const cells = subjects.map((subject) => {
+					const value = row[subject];
+					return "<td class='c'>" + (typeof value === "number" ? value : "—") + "</td>";
+				}).join("");
+				return "<tr><td><b>" + escape(student.name) + "</b><small>" + escape(student.no || "") + "</small></td>" + cells + "<td class='c'><b>" + rank.total + "</b></td><td class='c'>" + rank.rank + "</td></tr>";
+			}).join("");
+			const html = "<!doctype html><html><head><meta charset='utf-8'><title>" + escape(exam.name) + " 成绩分析</title>" +
+				"<style>*{box-sizing:border-box}body{margin:0;padding:28px;background:" + bg + ";color:" + ink + ";font:14px/1.5 'PingFang SC','Microsoft YaHei',sans-serif}" +
+				"h1{font-size:22px;margin:0 0 4px}p{color:" + muted + ";margin:0 0 18px}.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.kpi{background:" + panel + ";border:1px solid " + line + ";border-radius:14px;padding:14px 16px}.kpi span{font-size:12px;color:" + muted + "}.kpi b{display:block;font-size:24px;margin-top:4px}.tbl-wrap{background:" + panel + ";border:1px solid " + line + ";border-radius:16px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 12px;border-bottom:1px solid " + line + ";text-align:left;white-space:nowrap}th{font-size:12px;color:" + muted + ";font-weight:500}.c{text-align:center}td small{display:block;color:" + muted + ";font-size:10px}@media print{body{background:#fff;color:#171717}.kpi,.tbl-wrap{background:#fff;border-color:#e4e4e2}th,td{border-color:#e4e4e2}}" +
+				"</style></head><body><h1>" + escape(exam.name) + " · 成绩分析</h1><p>" + escape(state.settings.className) + " · " + escape(exam.date) + " · 满分 " + full + "</p>" +
+				"<div class='kpis'><div class='kpi'><span>平均分</span><b>" + mean + "</b></div><div class='kpi'><span>参考人数</span><b>" + totals.length + "</b></div><div class='kpi'><span>及格率</span><b>" + pass + "%</b></div><div class='kpi'><span>最高分</span><b>" + (totals.length ? Math.max(...totals) : "—") + "</b></div></div>" +
+				"<div class='tbl-wrap'><table><thead><tr><th>学生</th>" + subjects.map((subject) => "<th class='c'>" + escape(subject) + "</th>").join("") + "<th class='c'>总分</th><th class='c'>排名</th></tr></thead><tbody>" + rows + "</tbody></table></div></body></html>";
+			const blob = new Blob([html], { type: "text/html;charset=utf-8" });
 			const anchor = document.createElement("a");
 			anchor.href = URL.createObjectURL(blob);
-			anchor.download = state.settings.className + "-" + exam.name + "-成绩.csv";
+			anchor.download = state.settings.className + "-" + exam.name + "-成绩分析.html";
 			anchor.click();
 			setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
 		};
@@ -7023,6 +7112,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						onClick: onStageClick,
 						onMouseMove: onStageMove,
 						onMouseLeave: () => setHover(null),
+						onMouseDown: onStageMouseDown,
 					}, sceneInner, hoverCard),
 					h("div", { className: "dock" },
 						subbar,
@@ -7100,6 +7190,17 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						".student-trend-axis{font-family:'Microsoft YaHei',sans-serif;font-size:10px;fill:#8b8a85}",
 						":host([data-ds-dark-theme]) .scene-svg .lbl{fill:#f5f5f7;stroke:#242427}",
 						":host([data-ds-dark-theme]) .tbl-wrap,:host([data-ds-dark-theme]) .tbl th{background:#242427!important;color:#f5f5f7!important}",
+						":host([data-ds-dark-theme]) .badge .badge-bg{fill:#e7e7eb!important}",
+						":host([data-ds-dark-theme]) .badge .badge-tx{fill:#171717!important}",
+						":host([data-ds-dark-theme]) .badge.light .badge-bg{fill:#2c2c2e!important;stroke:#4a4a4f!important}",
+						":host([data-ds-dark-theme]) .badge.light .badge-tx{fill:#f5f5f7!important}",
+						":host([data-ds-dark-theme]) .badge.up .badge-bg{fill:#2e7d54!important}",
+						":host([data-ds-dark-theme]) .badge.up .badge-tx{fill:#fff!important}",
+						":host([data-ds-dark-theme]) .badge.down .badge-bg{fill:#a64035!important}",
+						":host([data-ds-dark-theme]) .badge.down .badge-tx{fill:#fff!important}",
+						":host([data-ds-dark-theme]) .seat .tint{mix-blend-mode:screen!important;opacity:.14!important}",
+						".seat.drop-on .hit{fill:rgba(47,127,240,.18)!important;stroke:#2f7ff0!important;stroke-width:2!important}",
+						":host([data-ds-dark-theme]) .seat.drop-on .hit{fill:rgba(143,180,255,.18)!important;stroke:#8fb4ff!important}",
 						":host([data-ds-dark-theme]) .scene-svg .desk-g{filter:brightness(.42) saturate(.78)}",
 						":host([data-ds-dark-theme]) .scene-svg .seat > rect[fill='#f0f0ef']{fill:#2c2c2e!important;stroke:#3a3a3c!important}",
 						":host([data-ds-dark-theme]) .scene-svg .seat rect[fill='#cfd0d2']{fill:#4a4a4f!important}",
@@ -7111,6 +7212,9 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						":host([data-ds-dark-theme]) .kpi{background:#242427!important;color:#f5f5f7!important}",
 						":host([data-ds-dark-theme]) .subbar,:host([data-ds-dark-theme]) .dock .seg{background:#242427!important;color:#f5f5f7!important}",
 						":host([data-ds-dark-theme]) .btn-light{background:#2c2c2e!important;color:#f5f5f7!important;border-color:rgba(255,255,255,.14)!important}",
+						":host([data-ds-dark-theme]) .btn-dark{background:#f5f5f7!important;color:#171717!important;border-color:#f5f5f7!important}",
+						":host([data-ds-dark-theme]) .btn-dark:hover{background:#e7e7eb!important;border-color:#e7e7eb!important}",
+						":host([data-ds-dark-theme]) .sel,:host([data-ds-dark-theme]) .inp{background:#2c2c2e!important;color:#f5f5f7!important;border-color:rgba(255,255,255,.16)!important}",
 						":host([data-ds-dark-theme]) .dr-hero .ava{background:#242427!important}",
 						":host([data-ds-dark-theme]) .tl-item::before{background:#242427!important;box-shadow:0 0 0 2px #f5f5f7!important}",
 						":host([data-ds-dark-theme]) .scene-svg .plate{fill:#b8b8be}",
