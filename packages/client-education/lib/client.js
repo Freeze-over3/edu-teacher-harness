@@ -6649,9 +6649,8 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
 					dots);
 			};
 			return h(React.Fragment, null,
-				h("div", { className: "panel", style: { marginTop: "18px" } },
-					h("div", { className: "tbl-wrap" },
-						h("table", { className: "tbl" }, head, h("tbody", null, rows)))),
+				h("div", { className: "tbl-wrap", style: { marginTop: "18px" } },
+					h("table", { className: "tbl" }, head, h("tbody", null, rows))),
 				h("div", { className: "muted", style: { fontSize: "12px", marginTop: "8px" } }, "红色为不及格（低于满分的 60%）"),
 				h("div", { className: "panel", style: { marginTop: "16px" } },
 					h("div", { className: "panel-title" }, "班级排名变化"),
@@ -7043,15 +7042,36 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			React.useEffect(() => {
 				const host = hostRef.current;
 				if (!host) return undefined;
+				const syncTheme = () => {
+					const root = document.documentElement;
+					const body = document.body;
+					const dark = !!(root && root.hasAttribute("data-ds-dark-theme")) || !!(body && body.hasAttribute("data-ds-dark-theme"));
+					host.toggleAttribute("data-ds-dark-theme", dark);
+				};
+				syncTheme();
+				const observer = new MutationObserver(syncTheme);
+				observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ds-dark-theme", "class"] });
+				observer.observe(document.body, { attributes: true, attributeFilter: ["data-ds-dark-theme", "class"] });
+				return () => observer.disconnect();
+			}, []);
+
+			React.useEffect(() => {
+				const host = hostRef.current;
+				if (!host) return undefined;
 				let shadow = host.shadowRoot;
 				if (!shadow) {
 					shadow = host.attachShadow({ mode: "open" });
 					const style = document.createElement("style");
 					style.id = "edu-classroom-native-style";
-					const parentStyles = Array.from(document.querySelectorAll("style"))
+					const rawParentStyles = Array.from(document.querySelectorAll("style"))
 						.map((item) => item.textContent || "")
 						.filter((text) => text.includes(".edu-") || text.includes("--edu-"))
 						.join("\n");
+					const darkPlaceholder = "__EDU_DARK_HOST__";
+					const parentStyles = rawParentStyles
+						.replaceAll("html[data-ds-dark-theme]", darkPlaceholder)
+						.replaceAll("[data-ds-dark-theme]", darkPlaceholder)
+						.replaceAll(darkPlaceholder, ":host([data-ds-dark-theme])");
 					style.textContent = [
 						":host{display:block;position:relative;width:100%;height:100%;overflow:hidden;border-radius:20px}",
 						parentStyles,
@@ -7078,6 +7098,35 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						".student-trend-line{fill:none;stroke:#2f7ff0;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}",
 						".student-trend-dot{fill:#2f7ff0}",
 						".student-trend-axis{font-family:'Microsoft YaHei',sans-serif;font-size:10px;fill:#8b8a85}",
+						":host([data-ds-dark-theme]) .scene-svg .lbl{fill:#f5f5f7;stroke:#242427}",
+						":host([data-ds-dark-theme]) .tbl-wrap,:host([data-ds-dark-theme]) .tbl th{background:#242427!important;color:#f5f5f7!important}",
+						":host([data-ds-dark-theme]) .scene-svg .desk-g{filter:brightness(.42) saturate(.78)}",
+						":host([data-ds-dark-theme]) .scene-svg .seat > rect[fill='#f0f0ef']{fill:#2c2c2e!important;stroke:#3a3a3c!important}",
+						":host([data-ds-dark-theme]) .scene-svg .seat rect[fill='#cfd0d2']{fill:#4a4a4f!important}",
+						":host([data-ds-dark-theme]) .scene-svg .seat rect[fill='#fff']{fill:#3a3a3c!important}",
+						":host([data-ds-dark-theme]) .scene-svg #gChair stop{stop-color:#3a3a3c!important}",
+						":host([data-ds-dark-theme]) .scene-svg #gChair stop:last-child{stop-color:#2c2c2e!important}",
+						":host([data-ds-dark-theme]) .tbl td{border-color:rgba(255,255,255,.08)!important;color:#e7e7eb!important}",
+						":host([data-ds-dark-theme]) .tbl tbody tr:hover td{background:#2c2c2e!important}",
+						":host([data-ds-dark-theme]) .kpi{background:#242427!important;color:#f5f5f7!important}",
+						":host([data-ds-dark-theme]) .subbar,:host([data-ds-dark-theme]) .dock .seg{background:#242427!important;color:#f5f5f7!important}",
+						":host([data-ds-dark-theme]) .btn-light{background:#2c2c2e!important;color:#f5f5f7!important;border-color:rgba(255,255,255,.14)!important}",
+						":host([data-ds-dark-theme]) .dr-hero .ava{background:#242427!important}",
+						":host([data-ds-dark-theme]) .tl-item::before{background:#242427!important;box-shadow:0 0 0 2px #f5f5f7!important}",
+						":host([data-ds-dark-theme]) .scene-svg .plate{fill:#b8b8be}",
+						":host([data-ds-dark-theme]) .scene-svg .seatno{fill:#8f8f96}",
+						":host([data-ds-dark-theme]) .classroom-hover-card{background:#242427;border-color:rgba(255,255,255,.14);box-shadow:0 18px 44px -18px rgba(0,0,0,.72)}",
+						":host([data-ds-dark-theme]) .classroom-hover-name{color:#f5f5f7}",
+						":host([data-ds-dark-theme]) .classroom-hover-meta{color:#a1a1a8}",
+						":host([data-ds-dark-theme]) .classroom-hover-card .btn{background:#f5f5f7!important;color:#171717!important}",
+						":host([data-ds-dark-theme]) .student-trend-line{stroke:#8fb4ff}",
+						":host([data-ds-dark-theme]) .student-trend-dot{fill:#8fb4ff}",
+						":host([data-ds-dark-theme]) .student-trend-axis{fill:#98989e}",
+						":host([data-ds-dark-theme]) .student-trend-grid{stroke:rgba(255,255,255,.1)}",
+						":host([data-ds-dark-theme]) .student-trend-base{stroke:rgba(255,255,255,.2)}",
+						":host([data-ds-dark-theme]) .dr-tools .btn-dark{background:#f5f5f7!important;color:#171717!important;border-color:#f5f5f7!important}",
+						":host([data-ds-dark-theme]) .dr-tools .modal-x{background:#f5f5f7!important;color:#171717!important}",
+						":host([data-ds-dark-theme]) .drawer .tabs button.on::after{background:#f5f5f7!important}",
 						".dr-tools .btn-dark,.dr-tools .btn-dark:hover{background:#171717!important;color:#fff!important;border-color:#171717!important}",
 						".dr-tools .modal-x{width:40px!important;height:40px!important;background:#171717!important;color:#fff!important;border-radius:50%!important;display:grid!important;place-items:center!important;font-size:22px!important;line-height:1!important}",
 						".tabs button.on::after{content:''!important;position:absolute!important;left:0!important;right:0!important;bottom:-1px!important;height:2px!important;background:#171717!important;border-radius:2px!important}",
