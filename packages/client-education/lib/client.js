@@ -6525,83 +6525,353 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 						h("div", { className: "drawer-body" }, h(ParentCommunicationCard, { studentId: realId, classId, studentName: demo.name })))) : null);
 		}
 
-		function ClassroomRoot({ classId, className, classItems, onClassChange, studentItems }) {
-			const stageRef = React.useRef(null);
-			const [mode, setMode] = React.useState("daily");
-			const [examId, setExamId] = React.useState("");
-			const [openSid, setOpenSid] = React.useState("");
-			const [box, setBox] = React.useState({ width: 0, height: 0 });
-			const state = React.useMemo(() => classroomBuildState(studentItems, className), [studentItems, className]);
-			const exams = state.exams || [];
+function ClassroomRoot({ classId, className, classItems, onClassChange, studentItems }) {
+		const stageRef = React.useRef(null);
+		const [mode, setMode] = React.useState("daily");
+		const [examId, setExamId] = React.useState("");
+		const [openSid, setOpenSid] = React.useState("");
+		const [hover, setHover] = React.useState(null);
+		const [pickedSeat, setPickedSeat] = React.useState("");
+		const [seatUndo, setSeatUndo] = React.useState(null);
+		const [gradeMessage, setGradeMessage] = React.useState("");
+		const [box, setBox] = React.useState({ width: 0, height: 0 });
+		const [state, setState] = React.useState(() => classroomBuildState(studentItems, className));
+		const exams = state.exams || [];
 
-			React.useEffect(() => {
-				if (!examId && exams.length) setExamId(exams[exams.length - 1].id);
-			}, [examId, exams.length]);
+		React.useEffect(() => { setState(classroomBuildState(studentItems, className)); }, [studentItems, className]);
+		React.useEffect(() => {
+			if (!examId && exams.length) setExamId(exams[exams.length - 1].id);
+			if (examId && !exams.some((exam) => exam.id === examId)) setExamId(exams.length ? exams[exams.length - 1].id : "");
+		}, [examId, exams.length]);
 
-			React.useEffect(() => {
-				const stage = stageRef.current;
-				if (!stage) return undefined;
-				const measure = () => setBox({ width: stage.clientWidth, height: stage.clientHeight });
-				measure();
-				let observer = null;
-				if (typeof ResizeObserver === "function") { observer = new ResizeObserver(measure); observer.observe(stage); }
-				window.addEventListener("resize", measure);
-				return () => { if (observer) observer.disconnect(); window.removeEventListener("resize", measure); };
-			}, []);
+		React.useEffect(() => {
+			const stage = stageRef.current;
+			if (!stage) return undefined;
+			const measure = () => setBox({ width: stage.clientWidth, height: stage.clientHeight });
+			measure();
+			let observer = null;
+			if (typeof ResizeObserver === "function") { observer = new ResizeObserver(measure); observer.observe(stage); }
+			window.addEventListener("resize", measure);
+			return () => { if (observer) observer.disconnect(); window.removeEventListener("resize", measure); };
+		}, []);
 
-			const extra = React.useMemo(() => {
-				if (!box.width || !box.height) return 0;
-				const base = CLASSROOM_ART.layout(state.settings.rows, state.settings.pairs, 0);
-				const scale = classroomClamp(Math.max((box.height - 110) / base.H, 0.68), 0.3, 1.2);
-				const want = (box.width - 32) / scale - base.W;
-				return Math.round(classroomClamp(want, 0, 1000) / 20) * 20;
-			}, [box.width, box.height, state.settings.rows, state.settings.pairs]);
-
-			const scene = React.useMemo(() => classroomSceneData(state, mode, examId, extra), [state, mode, examId, extra]);
-			const view = React.useMemo(() => {
-				if (!box.width || !box.height || !scene.L) return { x: 0, y: 0, s: 1 };
-				const top = 58;
-				const bottom = 70;
-				const fit = Math.min((box.width - 32) / scene.L.W, Math.max((box.height - top - bottom) / scene.L.H, 0.68));
-				const s = classroomClamp(fit, 0.3, 1.2);
-				return { x: (box.width - scene.L.W * s) / 2, y: top + Math.max(0, (box.height - top - bottom - scene.L.H * s) / 2), s };
-			}, [box.width, box.height, scene]);
-
-			const onStageClick = (event) => {
-				const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
-				const sid = target && target.getAttribute("data-sid");
-				if (!sid) return;
-				setOpenSid(sid);
-			};
-
-			const openStudent = (state.students || []).find((student) => student.id === openSid) || null;
-
-			const subbar = mode === "grade"
-				? h("div", { className: "subbar" },
-					h("select", { className: "sel", value: examId, onChange: (event) => setExamId(event.target.value) },
-						exams.map((exam) => h("option", { value: exam.id, key: exam.id }, exam.name))),
-					h("span", { className: "muted" }, "桌面颜色越深，班级排名越靠前"))
-				: mode === "seat"
-					? h("div", { className: "subbar" }, h("span", { className: "muted" }, "点击座位查看学生；排座功能保持原页布局"))
-					: null;
-			const sceneInner = h("div", {
-				className: "stage-inner",
-				style: { width: scene.L.W + "px", height: scene.L.H + "px", transform: "translate(" + Math.round(view.x) + "px," + Math.round(view.y) + "px) scale(" + view.s + ")" },
-				dangerouslySetInnerHTML: { __html: scene.svg },
+		const updateState = (mutator) => {
+			setState((current) => {
+				const next = JSON.parse(JSON.stringify(current));
+				mutator(next);
+				return next;
 			});
-			return h("div", { className: "app" },
-				h("main", { className: "main" },
-					h("div", { className: "class-page" },
-						h("div", { className: "stage", ref: stageRef, onClick: onStageClick }, sceneInner),
-						h("div", { className: "dock" },
-							subbar,
-							h("div", { className: "seg" }, CLASSROOM_MODES.map(([key, label]) =>
-								h("button", { key, className: mode === key ? "on" : "", onClick: () => { setMode(key); setOpenSid(""); } }, label)))),
-						openStudent
-							? h(ClassroomStudentDrawer, { state, sid: openStudent.id, classId, onClose: () => setOpenSid("") })
-							: null)));
+		};
 
-		}
+		const extra = React.useMemo(() => {
+			if (!box.width || !box.height) return 0;
+			const base = CLASSROOM_ART.layout(state.settings.rows, state.settings.pairs, 0);
+			const scale = classroomClamp(Math.max((box.height - 110) / base.H, 0.68), 0.3, 1.2);
+			const want = (box.width - 32) / scale - base.W;
+			return Math.round(classroomClamp(want, 0, 1000) / 20) * 20;
+		}, [box.width, box.height, state.settings.rows, state.settings.pairs]);
+
+		const scene = React.useMemo(() => classroomSceneData(state, mode, examId, extra), [state, mode, examId, extra]);
+		const view = React.useMemo(() => {
+			if (!box.width || !box.height || !scene.L) return { x: 0, y: 0, s: 1 };
+			const top = 58;
+			const bottom = 70;
+			const fit = Math.min((box.width - 32) / scene.L.W, Math.max((box.height - top - bottom) / scene.L.H, 0.68));
+			const s = classroomClamp(fit, 0.3, 1.2);
+			return { x: (box.width - scene.L.W * s) / 2, y: top + Math.max(0, (box.height - top - bottom - scene.L.H * s) / 2), s };
+		}, [box.width, box.height, scene]);
+
+		const allSeatKeys = () => {
+			const out = [];
+			for (let row = 0; row < state.settings.rows; row += 1) {
+				for (let col = 0; col < state.settings.pairs * 2; col += 1) out.push(row + "-" + col);
+			}
+			return out;
+		};
+		const seatMap = () => {
+			const map = {};
+			state.students.forEach((student) => { if (student.seat) map[student.seat] = student; });
+			return map;
+		};
+		const setGroups = (students) => {
+			students.forEach((student) => {
+				if (student.seat) student.group = Math.floor(Number(student.seat.split("-")[1]) / 2);
+			});
+		};
+		const swapSeats = (from, to) => {
+			if (!from || !to || from === to) return;
+			setSeatUndo(state.students.map((student) => ({ id: student.id, seat: student.seat, group: student.group })));
+			updateState((next) => {
+				const a = Object.values(next.students).find((student) => student.seat === from);
+				const b = Object.values(next.students).find((student) => student.seat === to);
+				if (a) a.seat = to;
+				if (b) b.seat = from;
+				setGroups(next.students);
+			});
+		};
+		const seatStudent = (sid) => (state.students || []).find((student) => student.id === sid) || null;
+
+		const onStageClick = (event) => {
+			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
+			const sid = target && target.getAttribute("data-sid");
+			if (!target) return;
+			const key = target.getAttribute("data-seat") || "";
+			if (mode === "seat") {
+				const student = sid ? seatStudent(sid) : null;
+				if (!student) return;
+				if (!pickedSeat) { setPickedSeat(key); return; }
+				if (pickedSeat === key) { setPickedSeat(""); return; }
+				swapSeats(pickedSeat, key);
+				setPickedSeat("");
+				return;
+			}
+			if (mode === "grade") return;
+			if (sid) setOpenSid(sid);
+		};
+
+		const onStageMove = (event) => {
+			const stage = stageRef.current;
+			if (!stage) return;
+			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
+			const sid = target && target.getAttribute("data-sid");
+			if (!sid) { setHover(null); return; }
+			const rect = stage.getBoundingClientRect();
+			setHover({ sid, x: event.clientX - rect.left + 14, y: event.clientY - rect.top - 10 });
+		};
+
+		const hoverStudent = hover ? seatStudent(hover.sid) : null;
+		const openStudent = (state.students || []).find((student) => student.id === openSid) || null;
+
+		const latestExam = () => {
+			const sorted = (state.exams || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+			return sorted.length ? sorted[sorted.length - 1] : null;
+		};
+		const examRank = (exam) => {
+			if (!exam) return {};
+			const rows = state.students.map((student) => {
+				const row = (exam.scores && exam.scores[student.id]) || {};
+				const values = (exam.subjects || []).map((subject) => row[subject.name]).filter((value) => typeof value === "number");
+				if (!values.length) return null;
+				return { student, total: values.reduce((sum, value) => sum + value, 0) };
+			}).filter(Boolean).sort((a, b) => b.total - a.total);
+			let rank = 0;
+			let total = null;
+			const result = {};
+			rows.forEach((row, index) => {
+				if (row.total !== total) { rank = index + 1; total = row.total; }
+				result[row.student.id] = { rank, total: row.total };
+			});
+			return result;
+		};
+		const shuffle = (list) => {
+			const copy = list.slice();
+			for (let index = copy.length - 1; index > 0; index -= 1) {
+				const other = Math.floor(Math.random() * (index + 1));
+				const temp = copy[index]; copy[index] = copy[other]; copy[other] = temp;
+			}
+			return copy;
+		};
+
+		const shuffleSeats = () => {
+			setSeatUndo(state.students.map((student) => ({ id: student.id, seat: student.seat, group: student.group })));
+			const seats = shuffle(allSeatKeys());
+			updateState((next) => {
+				next.students.forEach((student) => { student.seat = null; });
+				shuffle(next.students).forEach((student, index) => { student.seat = seats[index] || null; });
+				setGroups(next.students);
+			});
+			setGradeMessage("已随机打乱座位");
+		};
+		const pairSeats = (pairs) => {
+			const desks = [];
+			for (let row = 0; row < state.settings.rows; row += 1) {
+				for (let pair = 0; pair < state.settings.pairs; pair += 1) desks.push([row + "-" + (pair * 2), row + "-" + (pair * 2 + 1)]);
+			}
+			const ids = pairs.map((pair) => pair.map((student) => (student && student.id) || ""));
+			updateState((next) => {
+				next.students.forEach((student) => { student.seat = null; });
+				ids.forEach((pair, index) => {
+					const desk = desks[index];
+					if (!desk) return;
+					const first = next.students.find((student) => student.id === pair[0]);
+					const second = next.students.find((student) => student.id === pair[1]);
+					if (first) first.seat = desk[0];
+					if (second) second.seat = desk[1];
+				});
+				setGroups(next.students);
+			});
+		};
+		const mentorSeats = () => {
+			const exam = latestExam();
+			if (!exam) { setGradeMessage("还没有考试成绩，先去录入一次吧"); return; }
+			setSeatUndo(state.students.map((student) => ({ id: student.id, seat: student.seat, group: student.group })));
+			const ranks = examRank(exam);
+			const list = state.students.slice().sort((a, b) => (ranks[a.id] ? ranks[a.id].rank : 999) - (ranks[b.id] ? ranks[b.id].rank : 999));
+			const pairs = [];
+			while (list.length) { const a = list.shift(); const b = list.length ? list.pop() : null; pairs.push([a, b]); }
+			pairSeats(shuffle(pairs));
+			setGradeMessage("已按「" + exam.name + "」排名安排优带弱同桌");
+		};
+		const genderSeats = () => {
+			setSeatUndo(state.students.map((student) => ({ id: student.id, seat: student.seat, group: student.group })));
+			const boys = shuffle(state.students.filter((student) => student.gender !== "F"));
+			const girls = shuffle(state.students.filter((student) => student.gender === "F"));
+			const pairs = [];
+			while (boys.length && girls.length) pairs.push(Math.random() < 0.5 ? [boys.pop(), girls.pop()] : [girls.pop(), boys.pop()]);
+			const rest = boys.concat(girls);
+			while (rest.length) pairs.push([rest.shift(), rest.length ? rest.shift() : null]);
+			pairSeats(shuffle(pairs));
+			setGradeMessage("已安排男女同桌");
+		};
+		const undoSeats = () => {
+			if (!seatUndo) { setGradeMessage("没有可以撤销的调整"); return; }
+			updateState((next) => {
+				const map = {};
+				seatUndo.forEach((entry) => { map[entry.id] = entry; });
+				next.students.forEach((student) => { if (map[student.id]) { student.seat = map[student.id].seat; student.group = map[student.id].group; } });
+			});
+			setSeatUndo(null);
+			setGradeMessage("已撤销");
+		};
+		const printSeats = () => {
+			const map = seatMap();
+			const rows = [];
+			for (let row = 0; row < state.settings.rows; row += 1) {
+				const cells = [];
+				for (let col = 0; col < state.settings.pairs * 2; col += 1) {
+					const student = map[row + "-" + col];
+					cells.push(student ? student.name + "（" + (student.no || "") + "）" : "空");
+				}
+				rows.push(cells.join("　"));
+			}
+			const popup = window.open("", "_blank");
+			if (!popup) { setGradeMessage("浏览器阻止了打印窗口"); return; }
+			popup.document.write("<!doctype html><meta charset='utf-8'><title>" + state.settings.className + " 座位表</title><style>body{font:14px 'Microsoft YaHei',sans-serif;padding:28px}h1{font-size:20px}pre{line-height:2.2;font-size:15px}</style><h1>" + state.settings.className + " 座位表</h1><pre>" + rows.join("\n") + "</pre>");
+			popup.document.close();
+			popup.focus();
+			popup.print();
+		};
+
+		const importGrades = async (event) => {
+			const file = event.target.files && event.target.files[0];
+			if (!file) return;
+			setGradeMessage("正在导入 " + file.name + "…");
+			try {
+				const dataUrl = await new Promise((resolve, reject) => {
+					const reader = new FileReader();
+					reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+					reader.onerror = reject;
+					reader.readAsDataURL(file);
+				});
+				const payload = await api("POST", "/edu/api/classroom/grades/import", { filename: file.name, data: dataUrl });
+				const headers = payload.headers || [];
+				const rows = payload.rows || [];
+				let nameIndex = headers.findIndex((header) => /姓名|学生|name/i.test(header));
+				if (nameIndex < 0) nameIndex = 0;
+				const ignore = /姓名|学生|学号|编号|班级|序号|name|no/i;
+				const subjects = headers.filter((header, index) => index !== nameIndex && !ignore.test(header));
+				if (!subjects.length) throw new Error("成绩单里没有识别到学科列");
+				const byName = {};
+				state.students.forEach((student) => { byName[student.name] = student; });
+				const scores = {};
+				rows.forEach((row) => {
+					const name = String(row[nameIndex] || "").trim();
+					const student = byName[name];
+					if (!student) return;
+					const values = {};
+					subjects.forEach((subject) => {
+						const index = headers.indexOf(subject);
+						const value = Number(String(row[index] == null ? "" : row[index]).replace(/[^\d.-]/g, ""));
+						if (Number.isFinite(value)) values[subject] = value;
+					});
+					scores[student.id] = values;
+				});
+				if (!Object.keys(scores).length) throw new Error("没有匹配到学生，请检查姓名列");
+				const exam = {
+					id: "import-" + Date.now(),
+					name: payload.sheet || file.name.replace(/\.(csv|xlsx)$/i, ""),
+					date: new Date().toISOString().slice(0, 10),
+					type: "导入",
+					subjects: subjects.map((name) => ({ name, full: 100 })),
+					scores,
+				};
+				updateState((next) => { next.exams.push(exam); });
+				setExamId(exam.id);
+				setGradeMessage("已导入 " + Object.keys(scores).length + " 名学生");
+			} catch (failure) {
+				setGradeMessage(failure.message || "导入失败");
+			} finally {
+				event.target.value = "";
+			}
+		};
+		const exportGrades = () => {
+			const exam = exams.find((item) => item.id === examId) || latestExam();
+			if (!exam) { setGradeMessage("还没有考试成绩"); return; }
+			const ranks = examRank(exam);
+			const lines = ["学号,姓名,总分,排名"];
+			state.students.forEach((student) => {
+				const rank = ranks[student.id];
+				if (rank) lines.push([student.no, student.name, rank.total, rank.rank].join(","));
+			});
+			const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+			const anchor = document.createElement("a");
+			anchor.href = URL.createObjectURL(blob);
+			anchor.download = state.settings.className + "-" + exam.name + "-成绩.csv";
+			anchor.click();
+			setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+		};
+
+		const subbar = mode === "grade"
+			? h("div", { className: "subbar" },
+				h("select", { className: "sel", value: examId, onChange: (event) => setExamId(event.target.value) },
+					exams.map((exam) => h("option", { value: exam.id, key: exam.id }, exam.name))),
+				h("span", { className: "legend-ramp" }, "后", CLASSROOM_GRADE_COLORS.map((color) => h("i", { key: color, style: { background: color } })), "前"),
+				h("span", { className: "muted" }, "桌面颜色越深，班级排名越靠前"),
+				h("label", { className: "btn btn-sm btn-light", style: { position: "relative", overflow: "hidden", margin: 0 } }, "导入成绩单",
+					h("input", { type: "file", accept: ".csv,.xlsx", style: { position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }, onChange: importGrades })),
+				h("button", { className: "btn btn-sm btn-dark", onClick: exportGrades }, "导出成绩分析"),
+				gradeMessage ? h("span", { className: "muted" }, gradeMessage) : null)
+			: mode === "seat"
+				? h("div", { className: "subbar" },
+					h("span", { className: "muted" }, "先后点两个座位交换，或使用下面的排座操作"),
+					h("button", { className: "btn btn-sm btn-light", onClick: shuffleSeats }, "随机打乱"),
+					h("button", { className: "btn btn-sm btn-light", onClick: mentorSeats }, "优带弱同桌"),
+					h("button", { className: "btn btn-sm btn-light", onClick: genderSeats }, "男女同桌"),
+					h("button", { className: "btn btn-sm btn-ghost", onClick: undoSeats }, "撤销"),
+					h("button", { className: "btn btn-sm btn-dark", onClick: printSeats }, "打印座位表"),
+					gradeMessage ? h("span", { className: "muted" }, gradeMessage) : null)
+				: null;
+
+		const sceneInner = h("div", {
+			className: "stage-inner",
+			style: { width: scene.L.W + "px", height: scene.L.H + "px", transform: "translate(" + Math.round(view.x) + "px," + Math.round(view.y) + "px) scale(" + view.s + ")" },
+			dangerouslySetInnerHTML: { __html: scene.svg },
+		});
+		const hoverCard = hover && hoverStudent && !openStudent
+			? h("div", { className: "classroom-hover-card", style: { left: hover.x + "px", top: hover.y + "px" }, onMouseDown: (event) => event.stopPropagation() },
+				h("div", { className: "classroom-hover-name" }, hoverStudent.name),
+				h("div", { className: "classroom-hover-meta" }, [hoverStudent.no, hoverStudent.seat ? "第" + (Number(hoverStudent.seat.split("-")[0]) + 1) + "排" : "未排座"].filter(Boolean).join(" · ")),
+				h("button", { className: "btn btn-sm btn-dark", onClick: () => { setOpenSid(hoverStudent.id); setHover(null); } }, "查看档案"))
+			: null;
+
+		return h("div", { className: "app" },
+			h("main", { className: "main" },
+				h("div", { className: "class-page" },
+					h("div", {
+						className: "stage",
+						ref: stageRef,
+						onClick: onStageClick,
+						onMouseMove: onStageMove,
+						onMouseLeave: () => setHover(null),
+					}, sceneInner, hoverCard),
+					h("div", { className: "dock" },
+						subbar,
+						h("div", { className: "seg" }, CLASSROOM_MODES.map(([key, label]) =>
+							h("button", { key, className: mode === key ? "on" : "", onClick: () => { setMode(key); setOpenSid(""); setHover(null); setPickedSeat(""); } }, label)))),
+					openStudent
+						? h(ClassroomStudentDrawer, { state, sid: openStudent.id, classId, onClose: () => setOpenSid("") })
+						: null)));
+	}
 
 		function ClassroomNative({ classId, className, classItems, onClassChange, studentItems }) {
 			const hostRef = React.useRef(null);
@@ -6634,6 +6904,11 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 						".drawer{background:#fff!important;border:1px solid #ececea!important;border-radius:24px 0 0 24px!important;box-shadow:-18px 0 60px -30px rgba(0,0,0,.35)!important}",
 						".drawer-body{background:#fff!important}",
 						".mask{background:rgba(20,20,24,.28)!important}",
+						".classroom-hover-card{position:absolute;z-index:30;width:190px;padding:12px 14px;border:1px solid #ececea;border-radius:14px;background:#fff;box-shadow:0 18px 44px -18px rgba(0,0,0,.38);pointer-events:auto}",
+						".classroom-hover-name{font-size:14px;font-weight:650;color:#171717}",
+						".classroom-hover-meta{font-size:11.5px;color:#77756f;margin:3px 0 9px}",
+						".classroom-hover-card .btn{height:28px;padding:0 10px}",
+
 						".drawer .edu-radar svg{max-width:270px!important;max-height:220px!important}",
 						".drawer .kpis{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;margin-top:14px!important}",
 						".drawer .kpi{background:#fff!important;border:1px solid #ececea!important;border-radius:14px!important;padding:12px 14px!important}",
