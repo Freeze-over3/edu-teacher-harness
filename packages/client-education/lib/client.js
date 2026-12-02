@@ -6596,7 +6596,11 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
 
 		const scores = () => {
 			const subjects = [];
-			exams.forEach((exam) => (exam.subjects || []).forEach((subject) => { if (!subjects.includes(subject.name)) subjects.push(subject.name); }));
+			const fullBySubject = {};
+			exams.forEach((exam) => (exam.subjects || []).forEach((subject) => {
+				if (!subjects.includes(subject.name)) subjects.push(subject.name);
+				fullBySubject[subject.name] = Number(subject.full || 100);
+			}));
 			const head = h("thead", null, h("tr", null,
 				h("th", null, "考试"),
 				subjects.map((subject) => h("th", { className: "c", key: subject }, subject)),
@@ -6607,7 +6611,8 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
 				const rank = examRank(exam)[demo.id];
 				const cells = subjects.map((subject) => {
 					const value = row[subject];
-					return h("td", { className: "c num", key: subject }, typeof value === "number" ? String(value) : "—");
+					const low = typeof value === "number" && value < (fullBySubject[subject] || 100) * 0.6;
+					return h("td", { className: "c num" + (low ? " dn" : ""), key: subject }, typeof value === "number" ? String(value) : "—");
 				});
 				return h("tr", { key: exam.id },
 					h("td", null, h("b", { style: { fontWeight: 600 } }, exam.name), h("br"), h("span", { className: "muted num", style: { fontSize: "12px" } }, exam.date)),
@@ -6615,9 +6620,43 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
 					h("td", { className: "c num" }, rank ? String(rank.total) : "—"),
 					h("td", { className: "c num" }, rank ? String(rank.rank) : "—"));
 			});
-			return h("div", { className: "panel", style: { marginTop: "18px" } },
-				h("div", { className: "tbl-wrap" },
-					h("table", { className: "tbl" }, head, h("tbody", null, rows))));
+			const rankChart = () => {
+				const ranked = exams.map((exam) => {
+					const rank = examRank(exam)[demo.id];
+					return rank ? { exam, rank: rank.rank } : null;
+				}).filter(Boolean);
+				if (!ranked.length) return h("div", { className: "muted", style: { padding: "20px 0" } }, "暂无排名数据");
+				const width = 620;
+				const height = 190;
+				const pad = { left: 44, right: 24, top: 18, bottom: 32 };
+				const classSize = Math.max(2, ...exams.map((exam) => Object.keys(examRank(exam)).length));
+				const maxRank = classSize;
+				const x = (index) => pad.left + (width - pad.left - pad.right) * (ranked.length <= 1 ? 0.5 : index / (ranked.length - 1));
+				const y = (rank) => pad.top + (height - pad.top - pad.bottom) * ((rank - 1) / Math.max(1, maxRank - 1));
+				const points = ranked.map((item, index) => x(index) + "," + y(item.rank)).join(" ");
+				const ticks = [1, Math.round(maxRank / 3), Math.round(maxRank * 2 / 3), maxRank];
+				const grid = ticks.map((rank) => h("g", { key: "rank-grid" + rank },
+					h("line", { x1: pad.left, x2: width - pad.right, y1: y(rank), y2: y(rank), className: "student-trend-grid" }),
+					h("text", { x: 4, y: y(rank) + 4, className: "student-trend-axis" }, "第" + rank)));
+				const lastIndex = ranked.length - 1;
+				const dots = ranked.map((item, index) => h("g", { key: "rank-dot" + index },
+					h("circle", { cx: x(index), cy: y(item.rank), r: 4, className: "student-trend-dot" }),
+					h("text", { x: x(index), y: height - 10, textAnchor: "middle", className: "student-trend-axis" }, String(item.exam.name || "").slice(0, 6)),
+					index === lastIndex ? h("text", { x: x(index) - 8, y: y(item.rank) - 10, textAnchor: "end", className: "student-trend-axis", fill: "#52525b" }, "第 " + item.rank + " 名") : null));
+				return h("svg", { viewBox: "0 0 " + width + " " + height, className: "student-trend-chart", role: "img", "aria-label": "班级排名变化" },
+					grid,
+					h("polyline", { points, className: "student-trend-line" }),
+					dots);
+			};
+			return h(React.Fragment, null,
+				h("div", { className: "panel", style: { marginTop: "18px" } },
+					h("div", { className: "tbl-wrap" },
+						h("table", { className: "tbl" }, head, h("tbody", null, rows)))),
+				h("div", { className: "muted", style: { fontSize: "12px", marginTop: "8px" } }, "红色为不及格（低于满分的 60%）"),
+				h("div", { className: "panel", style: { marginTop: "16px" } },
+					h("div", { className: "panel-title" }, "班级排名变化"),
+					h("div", { className: "panel-sub" }, "越靠上排名越前"),
+					rankChart()));
 		};
 
 		let body = null;
