@@ -6907,7 +6907,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						".classroom-hover-card{position:absolute;z-index:30;width:190px;padding:12px 14px;border:1px solid #ececea;border-radius:14px;background:#fff;box-shadow:0 18px 44px -18px rgba(0,0,0,.38);pointer-events:auto}",
 						".classroom-hover-name{font-size:14px;font-weight:650;color:#171717}",
 						".classroom-hover-meta{font-size:11.5px;color:#77756f;margin:3px 0 9px}",
-						".classroom-hover-card .btn{height:28px;padding:0 10px}",
+						".classroom-hover-card .btn{height:28px;padding:0 10px;width:100%;background:#171717!important;color:#fff!important;border:0!important;border-radius:8px!important}",
 
 						".drawer .edu-radar svg{max-width:270px!important;max-height:220px!important}",
 						".drawer .kpis{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;margin-top:14px!important}",
