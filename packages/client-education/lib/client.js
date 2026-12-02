@@ -7016,7 +7016,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					style.textContent = [
 						":host{display:block;position:relative;width:100%;height:100%;overflow:hidden;border-radius:20px}",
 						parentStyles,
-						CLASSROOM_CSS.replaceAll("html[data-ds-dark-theme]", ":host([data-ds-dark-theme])"),
+						CLASSROOM_CSS.replaceAll(":root", ":host").replaceAll("html[data-ds-dark-theme]", ":host([data-ds-dark-theme])"),
 					].join("\n");
 					const override = document.createElement("style");
 					override.id = "edu-classroom-native-overrides";
@@ -7028,9 +7028,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						".stage{position:absolute!important;inset:0!important}",
 						".seg button.on,.dock .seg button.on{background:#171717!important;color:#fff!important}",
 						".dock .seg button{color:#52525b}",
-						".drawer{background:#fff!important;border:1px solid #ececea!important;border-radius:24px 0 0 24px!important;box-shadow:-18px 0 60px -30px rgba(0,0,0,.35)!important}",
-						".drawer-body{background:#fff!important}",
-						".mask{background:rgba(20,20,24,.28)!important}",
 						".classroom-hover-card{position:absolute;z-index:30;width:190px;padding:12px 14px;border:1px solid #ececea;border-radius:14px;background:#fff;box-shadow:0 18px 44px -18px rgba(0,0,0,.38);pointer-events:auto}",
 						".classroom-hover-name{font-size:14px;font-weight:650;color:#171717}",
 						".classroom-hover-meta{font-size:11.5px;color:#77756f;margin:3px 0 9px}",
@@ -7042,9 +7039,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						".student-trend-line{fill:none;stroke:#2f7ff0;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}",
 						".student-trend-dot{fill:#2f7ff0}",
 						".student-trend-axis{font-family:'Microsoft YaHei',sans-serif;font-size:10px;fill:#8b8a85}",
-						".drawer .kpis{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important;margin:18px 0 14px!important}",
-						".drawer .kpi{background:#fff!important;border:1px solid #ececea!important;border-radius:14px!important;padding:12px 14px!important}",
-						".drawer .edu-card{box-shadow:none!important}",
 						".dr-tools .btn-dark,.dr-tools .btn-dark:hover{background:#171717!important;color:#fff!important;border-color:#171717!important}",
 						".dr-tools .modal-x{width:40px!important;height:40px!important;background:#171717!important;color:#fff!important;border-radius:50%!important;display:grid!important;place-items:center!important;font-size:22px!important;line-height:1!important}",
 						".tabs button.on::after{content:''!important;position:absolute!important;left:0!important;right:0!important;bottom:-1px!important;height:2px!important;background:#171717!important;border-radius:2px!important}",
