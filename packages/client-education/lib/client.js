@@ -6447,83 +6447,205 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			});
 		}
 
-		function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
-			const demo = (state.students || []).find((student) => student.id === sid) || {};
-			const realId = demo.realId || "";
-			const [tab, setTab] = React.useState("overview");
-			const [parentOpen, setParentOpen] = React.useState(false);
-			const [notes] = useApi(realId ? "/edu/api/class-edu/students/" + realId + "/notes" : "/edu/api/class-edu/students/0000/notes", [realId]);
-			const [cards] = useApi(realId ? "/edu/api/class-edu/students/" + realId + "/cards" : "/edu/api/class-edu/students/0000/cards", [realId]);
-			const noteItems = (notes.data && notes.data.items) || [];
-			const cardItems = (cards.data && cards.data.items) || [];
-			const avatar = CLASSROOM_ART.avatar(demo, 84, { color: CLASSROOM_ART.groupColor(demo.group || 0) });
+function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
+		const demo = (state.students || []).find((student) => student.id === sid) || {};
+		const realId = demo.realId || "";
+		const [tab, setTab] = React.useState("overview");
+		const [parentOpen, setParentOpen] = React.useState(false);
+		const [notes] = useApi(realId ? "/edu/api/class-edu/students/" + realId + "/notes" : "/edu/api/class-edu/students/0000/notes", [realId]);
+		const noteItems = (notes.data && notes.data.items) || [];
+		const avatar = CLASSROOM_ART.avatar(demo, 84, { color: CLASSROOM_ART.groupColor(demo.group || 0) });
+		const exams = (state.exams || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+		const examFull = (exam) => (exam.subjects || []).reduce((sum, subject) => sum + Number(subject.full || 100), 0);
+		const examTotal = (exam) => {
+			const row = (exam.scores && exam.scores[demo.id]) || {};
+			const values = (exam.subjects || []).map((subject) => row[subject.name]).filter((value) => typeof value === "number");
+			return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+		};
+		const examRank = (exam) => {
+			const rows = state.students.map((student) => {
+				const row = (exam.scores && exam.scores[student.id]) || {};
+				const values = (exam.subjects || []).map((subject) => row[subject.name]).filter((value) => typeof value === "number");
+				if (!values.length) return null;
+				return { id: student.id, total: values.reduce((sum, value) => sum + value, 0) };
+			}).filter(Boolean).sort((a, b) => b.total - a.total);
+			let rank = 0;
+			let total = null;
+			const result = {};
+			rows.forEach((row, index) => {
+				if (row.total !== total) { rank = index + 1; total = row.total; }
+				result[row.id] = { rank, total: row.total };
+			});
+			return result;
+		};
+		const trend = exams.map((exam) => {
+			const ranks = examRank(exam);
+			const row = ranks[demo.id];
+			return {
+				exam,
+				rate: row ? row.total / examFull(exam) * 100 : null,
+				total: row ? row.total : null,
+				rank: row ? row.rank : null,
+			};
+		});
+		const latestIndex = trend.map((item) => item.rate !== null).lastIndexOf(true);
+		const current = latestIndex >= 0 ? trend[latestIndex] : null;
+		const previous = latestIndex > 0 ? trend[latestIndex - 1] : null;
+		const change = current && previous && previous.rank != null ? previous.rank - current.rank : null;
+		const full = current ? examFull(current.exam) : 0;
+		const seatText = demo.seat
+			? "第" + (Number(demo.seat.split("-")[0]) + 1) + "排 第" + (Number(demo.seat.split("-")[1]) + 1) + "座"
+			: "未排座";
+		const groupName = ["第一组", "第二组", "第三组", "第四组", "第五组", "第六组"][demo.group || 0] || "第一组";
+		const birthday = demo.birthday ? demo.birthday.slice(5).replace("-", "月") + "日" : "未填写";
+		const birthdayDays = (() => {
+			if (!demo.birthday) return null;
+			const parts = demo.birthday.split("-").map(Number);
+			const now = new Date();
+			let next = new Date(now.getFullYear(), parts[1] - 1, parts[2]);
+			now.setHours(0, 0, 0, 0);
+			if (next < now) next = new Date(now.getFullYear() + 1, parts[1] - 1, parts[2]);
+			return Math.round((next.getTime() - now.getTime()) / 86400000);
+		})();
+		const records = (state.records || []).filter((record) => record.sid === sid).sort((a, b) => String(a.date) < String(b.date) ? 1 : -1);
+		const parents = demo.parents || [];
+		const tabList = [["overview", "概览"], ["profile", "档案"], ["scores", "成绩"], ["analysis", "学情分析"], ["monthly", "月度点评"]];
 
-			const tabs = [["overview", "概览"], ["profile", "档案"], ["scores", "成绩"], ["analysis", "学情分析"], ["monthly", "月度点评"]];
-			const infoRow = (label, value) => h("div", { className: "k" }, label) || null;
-			let body = null;
-			if (tab === "overview") {
-				body = h(React.Fragment, null,
-					h("div", { className: "kpis" },
-						h("div", { className: "kpi" },
-							h("div", { className: "k" }, "最近记录"),
-							h("div", { className: "v" }, noteItems.length ? String(noteItems.length) : "—"),
-							h("div", { className: "d" }, noteItems.length ? "条观察记录" : "暂无记录")),
-						h("div", { className: "kpi" },
-							h("div", { className: "k" }, "跟进卡"),
-							h("div", { className: "v" }, cardItems.length ? String(cardItems.length) : "—"),
-							h("div", { className: "d" }, cardItems.length ? "张跟进卡" : "暂无跟进卡"))),
-					h("div", { className: "panel" },
-						h("div", { className: "panel-title" }, "学情分析"),
-						h("div", { className: "panel-sub" }, "六维学习状态"),
-						realId ? h(OverviewRadar, { studentId: realId, studentName: demo.name }) : h("div", { className: "muted", style: { padding: "18px 0" } }, "该座位还没有绑定真实学生")),
-					h("div", { className: "panel", style: { marginTop: "16px" } },
-						h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "最近记录"),
-						noteItems.length ? h("div", { className: "timeline" }, noteItems.slice(0, 3).map((item) => h("div", { className: "tl-item", key: item.id },
-							h("div", { className: "tl-top" }, h("span", { className: "num" }, String(item.created_at || "").slice(0, 10)), h("span", { className: "tag gray" }, item.kind || "观察")),
-							h("div", { className: "tl-txt" }, item.detail || "")))) : h("div", { className: "empty" }, "还没有记录")));
-			} else if (tab === "profile") {
-				body = h("div", { className: "panel", style: { marginTop: "18px" } },
-					h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "基本信息"),
-					h("div", { className: "info-grid" },
-						h("div", { className: "k" }, "姓名"), h("div", null, demo.name || "—"),
-						h("div", { className: "k" }, "学号"), h("div", { className: "num" }, demo.no || "—"),
-						h("div", { className: "k" }, "性别"), h("div", null, demo.gender === "F" ? "女" : "男"),
-						h("div", { className: "k" }, "座位"), h("div", null, demo.seat ? "已排座" : "未排座"),
-						h("div", { className: "k" }, "学习情况"), h("div", null, demo.study || "—"),
-						h("div", { className: "k" }, "性格特长"), h("div", null, demo.personality || "—")));
-			} else if (tab === "scores") {
-				body = h("div", { className: "panel", style: { marginTop: "18px" } },
-					h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "成绩记录"),
-					h("div", { className: "tbl-wrap" },
-						h("table", { className: "tbl" },
-							h("thead", null, h("tr", null, h("th", null, "考试"), h("th", null, "日期"))),
-							h("tbody", null, (state.exams || []).slice().reverse().map((exam) => h("tr", { key: exam.id }, h("td", null, exam.name), h("td", { className: "num" }, exam.date)))))));
-			} else if (tab === "analysis") {
-				body = realId
-					? h(SixDimensionCard, { classId, studentId: realId, studentName: demo.name })
-					: h("div", { className: "panel" }, h("div", { className: "empty" }, "该座位还没有绑定真实学生"));
-			} else if (tab === "monthly") {
-				body = h(MonthlyReviewPanel, { classId, studentName: demo.name });
-			}
+		const trendChart = () => {
+			if (!trend.some((item) => item.rate !== null)) return h("div", { className: "muted", style: { padding: "24px 0" } }, "暂无成绩");
+			const width = 620;
+			const height = 220;
+			const pad = { left: 44, right: 24, top: 18, bottom: 32 };
+			const values = trend.map((item) => item.rate).filter((value) => value !== null);
+			const min = Math.max(0, Math.min(...values) - 8);
+			const max = Math.min(100, Math.max(...values) + 8);
+			const x = (index) => pad.left + (width - pad.left - pad.right) * (trend.length <= 1 ? 0.5 : index / (trend.length - 1));
+			const y = (value) => pad.top + (height - pad.top - pad.bottom) * (1 - (value - min) / Math.max(1, max - min));
+			const points = trend.map((item, index) => item.rate == null ? null : x(index) + "," + y(item.rate)).filter(Boolean).join(" ");
+			const grid = [0, 25, 50, 75, 100].map((value) => h("g", { key: "grid" + value },
+				h("line", { x1: pad.left, x2: width - pad.right, y1: y(value), y2: y(value), className: "student-trend-grid" }),
+				h("text", { x: 4, y: y(value) + 4, className: "student-trend-axis" }, value + "%")));
+			const dots = trend.map((item, index) => item.rate == null ? null : h("g", { key: "dot" + index },
+				h("circle", { cx: x(index), cy: y(item.rate), r: 4, className: "student-trend-dot" }),
+				h("text", { x: x(index), y: height - 10, textAnchor: "middle", className: "student-trend-axis" }, String(item.exam.name || "").slice(0, 6))));
+			return h("svg", { viewBox: "0 0 " + width + " " + height, className: "student-trend-chart", role: "img", "aria-label": "总分得分率趋势" },
+				grid,
+				h("polyline", { points, className: "student-trend-line" }),
+				dots,
+				h("line", { x1: pad.left, x2: width - pad.right, y1: height - pad.bottom, y2: height - pad.bottom, className: "student-trend-base" }));
+		};
 
-			return h(React.Fragment, null,
-				h("div", { className: "mask", onClick: onClose }),
-				h("div", { className: "drawer", role: "dialog" },
-					h("div", { className: "dr-hero" },
-						h("div", { dangerouslySetInnerHTML: { __html: avatar } }),
-						h("div", { style: { minWidth: 0 } },
-							h("div", { className: "dr-name" }, demo.name || "学生"),
-							h("div", { className: "dr-meta" }, [demo.no, demo.gender === "F" ? "女" : "男", demo.seat ? "已排座" : "未排座"].filter(Boolean).join(" · "))),
-						h("div", { className: "dr-tools" },
-							h("button", { className: "btn btn-sm btn-light", disabled: !realId, onClick: () => setParentOpen(true) }, "家长沟通"),
-							h("button", { className: "modal-x", "aria-label": "关闭", onClick: onClose }, "×"))),
-					h("div", { className: "tabs" }, tabs.map(([key, label]) => h("button", { key, className: tab === key ? "on" : "", onClick: () => setTab(key) }, label))),
-					h("div", { className: "drawer-body" }, body)),
-				parentOpen && realId ? h("div", { className: "mask", style: { zIndex: 80 }, onClick: () => setParentOpen(false) },
-					h("div", { className: "drawer", style: { zIndex: 81, width: "min(620px,92vw)", right: "auto", left: "50%", transform: "translateX(-50%)", top: "6vh", height: "88vh", borderRadius: "20px" }, onClick: (event) => event.stopPropagation() },
-						h("div", { className: "dr-hero" }, h("div", { className: "dr-name" }, "家长沟通 · " + (demo.name || "")), h("button", { className: "modal-x", onClick: () => setParentOpen(false) }, "×")),
-						h("div", { className: "drawer-body" }, h(ParentCommunicationCard, { studentId: realId, classId, studentName: demo.name })))) : null);
-		}
+		const overview = () => h(React.Fragment, null,
+			h("div", { className: "kpis" },
+				h("div", { className: "kpi" },
+					h("div", { className: "k" }, current ? current.exam.name + " 总分" : "最近总分"),
+					h("div", { className: "v" }, current ? current.total : "—", current ? h("small", null, "/ " + full) : null),
+					h("div", { className: "d" }, current ? [
+						"班级第 " + current.rank + " 名",
+						change ? h("span", { className: change > 0 ? "up" : "dn" }, change > 0 ? " ↑" + change : " ↓" + (-change)) : null,
+					] : h("span", { className: "muted" }, "暂无成绩"))),
+				h("div", { className: "kpi" },
+					h("div", { className: "k" }, "生日"),
+					h("div", { className: "v", style: { fontSize: "19px" } }, birthday),
+					h("div", { className: "d muted" }, birthdayDays == null ? "未填写" : birthdayDays === 0 ? "就是今天" : birthdayDays + " 天后"))),
+			h("div", { className: "grid2" },
+				h("div", { className: "panel" },
+					h("div", { className: "panel-title" }, "总分得分率"),
+					h("div", { className: "panel-sub" }, "与班级平均对比"),
+					trendChart()),
+				h("div", { className: "panel" },
+					h("div", { className: "panel-title" }, "学情分析"),
+					h("div", { className: "panel-sub" }, "六维学习状态"),
+					realId ? h(OverviewRadar, { studentId: realId, studentName: demo.name }) : h("div", { className: "muted", style: { padding: "18px 0" } }, "该座位还没有绑定真实学生"))),
+			h("div", { className: "panel", style: { marginTop: "16px" } },
+				h("div", { className: "info-grid" },
+					h("div", { className: "k" }, "学习情况"), h("div", null, demo.study || "未填写"),
+					h("div", { className: "k" }, "性格特长"), h("div", null, demo.personality || "未填写"),
+					h("div", { className: "k" }, "家庭情况"), h("div", null, demo.family || "未填写"))),
+			h("div", { className: "panel", style: { marginTop: "16px" } },
+				h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "最近记录"),
+				records.length ? h("div", { className: "timeline" }, records.slice(0, 3).map((record) => h("div", { className: "tl-item", key: record.id },
+					h("div", { className: "tl-top" }, h("span", { className: "num" }, record.date), h("span", { className: "tag gray" }, record.type)),
+					h("div", { className: "tl-txt" }, record.text)))) : h("div", { className: "empty" }, "还没有记录")));
+
+		const profile = () => h(React.Fragment, null,
+			h("div", { className: "panel", style: { marginTop: "18px" } },
+				h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "基本信息"),
+				h("div", { className: "info-grid" },
+					h("div", { className: "k" }, "姓名"), h("div", null, demo.name || "—"),
+					h("div", { className: "k" }, "学号"), h("div", { className: "num" }, demo.no || "—"),
+					h("div", { className: "k" }, "性别"), h("div", null, demo.gender === "F" ? "女" : "男"),
+					h("div", { className: "k" }, "生日"), h("div", null, demo.birthday || "—"),
+					h("div", { className: "k" }, "职务"), h("div", null, demo.role || "—"),
+					h("div", { className: "k" }, "座位"), h("div", null, seatText),
+					h("div", { className: "k" }, "住宿"), h("div", null, demo.boarding ? "住校" : "走读"))),
+			h("div", { className: "panel", style: { marginTop: "16px" } },
+				h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "家庭与联系人"),
+				h("div", { className: "info-grid" },
+					h("div", { className: "k" }, "家庭结构"), h("div", null, demo.family || "—"),
+					parents.map((parent, index) => h(React.Fragment, { key: index },
+						h("div", { className: "k" }, index === 0 ? "主要联系人" : "其他联系人"),
+						h("div", null, parent.name + " " + (parent.rel || "") + (parent.phone ? " · " + parent.phone : "")))),
+					h("div", { className: "k" }, "家庭备注"), h("div", null, demo.familyNote || "—"))),
+			h("div", { className: "panel", style: { marginTop: "16px" } },
+				h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "学习与成长"),
+				h("div", { className: "info-grid" },
+					h("div", { className: "k" }, "学习情况"), h("div", null, demo.study || "—"),
+					h("div", { className: "k" }, "性格特长"), h("div", null, demo.personality || "—"),
+					h("div", { className: "k" }, "健康情况"), h("div", null, demo.health || "—"))));
+
+		const scores = () => {
+			const subjects = [];
+			exams.forEach((exam) => (exam.subjects || []).forEach((subject) => { if (!subjects.includes(subject.name)) subjects.push(subject.name); }));
+			const head = h("thead", null, h("tr", null,
+				h("th", null, "考试"),
+				subjects.map((subject) => h("th", { className: "c", key: subject }, subject)),
+				h("th", { className: "c" }, "总分"),
+				h("th", { className: "c" }, "排名")));
+			const rows = exams.slice().reverse().map((exam) => {
+				const row = (exam.scores && exam.scores[demo.id]) || {};
+				const rank = examRank(exam)[demo.id];
+				const cells = subjects.map((subject) => {
+					const value = row[subject];
+					return h("td", { className: "c num", key: subject }, typeof value === "number" ? String(value) : "—");
+				});
+				return h("tr", { key: exam.id },
+					h("td", null, h("b", { style: { fontWeight: 600 } }, exam.name), h("br"), h("span", { className: "muted num", style: { fontSize: "12px" } }, exam.date)),
+					cells,
+					h("td", { className: "c num" }, rank ? String(rank.total) : "—"),
+					h("td", { className: "c num" }, rank ? String(rank.rank) : "—"));
+			});
+			return h("div", { className: "panel", style: { marginTop: "18px" } },
+				h("div", { className: "tbl-wrap" },
+					h("table", { className: "tbl" }, head, h("tbody", null, rows))));
+		};
+
+		let body = null;
+		if (tab === "overview") body = overview();
+		else if (tab === "profile") body = profile();
+		else if (tab === "scores") body = scores();
+		else if (tab === "analysis") body = realId ? h(SixDimensionCard, { classId, studentId: realId, studentName: demo.name }) : h("div", { className: "panel" }, h("div", { className: "empty" }, "该座位还没有绑定真实学生"));
+		else if (tab === "monthly") body = h(MonthlyReviewPanel, { classId, studentName: demo.name });
+
+		return h(React.Fragment, null,
+			h("div", { className: "mask", onClick: onClose }),
+			h("div", { className: "drawer", role: "dialog" },
+				h("div", { className: "dr-hero" },
+					h("div", { dangerouslySetInnerHTML: { __html: avatar } }),
+					h("div", { style: { minWidth: 0 } },
+						h("div", { className: "dr-name" }, demo.name || "学生", demo.role ? h("span", { className: "tag gray", style: { fontSize: "12px" } }, demo.role) : null),
+						h("div", { className: "dr-meta" }, [(demo.no || ""), demo.gender === "F" ? "女" : "男", seatText, groupName].filter(Boolean).join(" · "))),
+					h("div", { className: "dr-tools" },
+						h("button", { className: "btn btn-sm btn-light", disabled: !realId, onClick: () => setParentOpen(true) }, "家长沟通"),
+						h("button", { className: "btn btn-sm btn-dark", onClick: () => setTab("profile") }, "编辑档案"),
+						h("button", { className: "modal-x", "aria-label": "关闭", onClick: onClose }, "×"))),
+				h("div", { className: "tabs" }, tabList.map(([key, label]) => h("button", { key, className: tab === key ? "on" : "", onClick: () => setTab(key) }, label))),
+				h("div", { className: "drawer-body" }, body)),
+			parentOpen && realId ? h("div", { className: "mask", style: { zIndex: 80 }, onClick: () => setParentOpen(false) },
+				h("div", { className: "drawer", style: { zIndex: 81, width: "min(620px,92vw)", right: "auto", left: "50%", transform: "translateX(-50%)", top: "6vh", height: "88vh", borderRadius: "20px" }, onClick: (event) => event.stopPropagation() },
+					h("div", { className: "dr-hero" }, h("div", { className: "dr-name" }, "家长沟通 · " + (demo.name || "")), h("button", { className: "modal-x", onClick: () => setParentOpen(false) }, "×")),
+					h("div", { className: "drawer-body" }, h(ParentCommunicationCard, { studentId: realId, classId, studentName: demo.name })))) : null);
+	}
 
 function ClassroomRoot({ classId, className, classItems, onClassChange, studentItems }) {
 		const stageRef = React.useRef(null);
@@ -6887,20 +7009,25 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					shadow = host.attachShadow({ mode: "open" });
 					const style = document.createElement("style");
 					style.id = "edu-classroom-native-style";
+					const parentStyles = Array.from(document.querySelectorAll("style"))
+						.map((item) => item.textContent || "")
+						.filter((text) => text.includes(".edu-") || text.includes("--edu-"))
+						.join("\n");
 					style.textContent = [
 						":host{display:block;position:relative;width:100%;height:100%;overflow:hidden;border-radius:20px}",
+						parentStyles,
+						CLASSROOM_CSS.replaceAll("html[data-ds-dark-theme]", ":host([data-ds-dark-theme])"),
+					].join("\n");
+					const override = document.createElement("style");
+					override.id = "edu-classroom-native-overrides";
+					override.textContent = [
+						":host{font-family:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif;font-size:14px;line-height:1.5;color:#171717}",
 						".app{position:absolute!important;inset:0!important;display:block!important}",
 						".main{position:absolute!important;inset:0!important;overflow:hidden!important}",
 						".class-page{position:absolute!important;inset:0!important}",
 						".stage{position:absolute!important;inset:0!important}",
 						".seg button.on,.dock .seg button.on{background:#171717!important;color:#fff!important}",
 						".dock .seg button{color:#52525b}",
-						CLASSROOM_CSS.replaceAll("html[data-ds-dark-theme]", ":host([data-ds-dark-theme])"),
-						Array.from(document.querySelectorAll("style")).map((item) => item.textContent || "").filter((text) => text.includes(".edu-") || text.includes("--edu-")).join("\n"),
-					].join("\n");
-					const override = document.createElement("style");
-					override.id = "edu-classroom-native-overrides";
-					override.textContent = [
 						".drawer{background:#fff!important;border:1px solid #ececea!important;border-radius:24px 0 0 24px!important;box-shadow:-18px 0 60px -30px rgba(0,0,0,.35)!important}",
 						".drawer-body{background:#fff!important}",
 						".mask{background:rgba(20,20,24,.28)!important}",
@@ -6908,19 +7035,27 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						".classroom-hover-name{font-size:14px;font-weight:650;color:#171717}",
 						".classroom-hover-meta{font-size:11.5px;color:#77756f;margin:3px 0 9px}",
 						".classroom-hover-card .btn{height:28px;padding:0 10px;width:100%;background:#171717!important;color:#fff!important;border:0!important;border-radius:8px!important}",
-
 						".drawer .edu-radar svg{max-width:270px!important;max-height:220px!important}",
-						".drawer .kpis{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;margin-top:14px!important}",
+						".student-trend-chart{width:100%;height:auto;display:block}",
+						".student-trend-grid{stroke:#ecebe6;stroke-width:1}",
+						".student-trend-base{stroke:#cfcec7;stroke-width:1}",
+						".student-trend-line{fill:none;stroke:#2f7ff0;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}",
+						".student-trend-dot{fill:#2f7ff0}",
+						".student-trend-axis{font-family:'Microsoft YaHei',sans-serif;font-size:10px;fill:#8b8a85}",
+						".drawer .kpis{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important;margin:18px 0 14px!important}",
 						".drawer .kpi{background:#fff!important;border:1px solid #ececea!important;border-radius:14px!important;padding:12px 14px!important}",
 						".drawer .edu-card{box-shadow:none!important}",
+						".dr-tools .btn-dark,.dr-tools .btn-dark:hover{background:#171717!important;color:#fff!important;border-color:#171717!important}",
+						".dr-tools .modal-x{width:40px!important;height:40px!important;background:#171717!important;color:#fff!important;border-radius:50%!important;display:grid!important;place-items:center!important;font-size:22px!important;line-height:1!important}",
+						".tabs button.on::after{content:''!important;position:absolute!important;left:0!important;right:0!important;bottom:-1px!important;height:2px!important;background:#171717!important;border-radius:2px!important}",
 
 					].join("\n");
-					shadow.appendChild(override);
-					const mount = document.createElement("div");
-					mount.id = "edu-classroom-native-root";
-					mount.style.cssText = "position:absolute;inset:0;overflow:hidden";
+					const mountHost = document.createElement("div");
+					mountHost.id = "edu-classroom-native-root";
+					mountHost.style.cssText = "position:absolute;inset:0;overflow:hidden";
 					shadow.appendChild(style);
-					shadow.appendChild(mount);
+					shadow.appendChild(override);
+					shadow.appendChild(mountHost);
 				}
 				const mount = shadow.getElementById("edu-classroom-native-root");
 				if (!mount) return undefined;
