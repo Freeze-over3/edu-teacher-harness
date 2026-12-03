@@ -7151,7 +7151,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					const prompt = [
 						"先加载 k12-student-analysis 技能。",
 						"为班级「" + (className || "") + "」生成教师端【独立班级学情分析报告】。",
-						"报告模式：" + mode + "。数据来自本机班级六维聚合接口，是班级层级的聚合数据，不含学生个人明细。",
+						"报告模式：" + mode + "。以下数据已由本机确定性统计后端计算完成，是唯一数字来源；不得重新计算、不得补数、不得改置信度或门禁结论。",
+						"数据来自本机班级六维聚合接口，是班级层级的聚合数据，不含学生个人明细。",
 						"请严格按 k12-student-analysis 的班级报告强制章节输出：一屏结论、班级结构、共性短板、共性 vs 分化、重点关注名单规模（只写人数和占比，不点名）、优势与保护因素、干预建议、局限与待核对项。",
 						"报告首页首行固定写：「本报告为 AI 辅助分析初稿，须经教师复核确认后方可用于教学决策」。",
 						"数据不足的维度写「数据不足，走定性」或「该数据未采集」，不要补默认分；不要输出单一合成总分；D6 不参与合成；背景变量不打分。",
@@ -8260,9 +8261,29 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 			async function generate() {
 				if (!paperId) { setMessage("请先选择试卷"); return; }
+				if (!stat) { setMessage("统计数据尚未就绪，请稍后再试"); return; }
 				setMessage("正在生成诊断报告…");
 				try {
-					const prompt = "先加载 score-diagnosis 技能。\n为试卷「" + (currentPaper ? currentPaper.name : paperId) + "」生成班级诊断报告：调用 edu_exam_class_stats 工具（paper_id=" + paperId + "）获取统计数据，再按技能里的 Prompt A 输出 Markdown 报告。";
+					// 统计层已经算完，模型只负责把固定数字写成报告；不把学生标识传给模型。
+					const critical = Array.isArray(stat.critical) ? stat.critical : [];
+					const aggregate = {
+						paper: stat.paper,
+						overview: stat.overview,
+						distribution: stat.distribution,
+						knowledge: stat.knowledge,
+						layers: stat.layers,
+						critical: { count: critical.length, pass: critical.filter((item) => item.kind === "pass").length, excellent: critical.filter((item) => item.kind === "excellent").length },
+						quality: stat.quality,
+						rank_distribution: stat.rank_distribution,
+						trend: stat.trend,
+					};
+					const prompt = [
+						"先加载 score-diagnosis 技能。",
+						"为试卷「" + (currentPaper ? currentPaper.name : paperId) + "」生成班级诊断报告。",
+						"以下统计数据已由本机统计层（score_statistics）确定性计算完成，是唯一数字来源。不得重新计算、不得补数、不得改口径、不得用工具结果覆盖。",
+						"按技能 Prompt A 的章节结构输出 Markdown；需重点关注只写人数和分布类别，不输出学生姓名或学号。",
+						"统计数据：" + JSON.stringify(aggregate),
+					].join("\n");
 					const started = await startSession(prompt, {});
 					if (started.reference) { try { started.reference.release(); } catch (ignored) { /* 已释放 */ } }
 					setMessage("已提交，请在会话中查看生成的报告。");
