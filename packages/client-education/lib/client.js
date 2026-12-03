@@ -6244,6 +6244,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 				} catch (failure) { setMessage(failure.message); }
 			};
 
+
 			const saveReportFile = async () => {
 				if (!reportFile) return;
 				try {
@@ -7127,8 +7128,92 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						: null)));
 	}
 
+		function ClassroomAnalysisDialog({ classId, className, onClose }) {
+			const [state, setState] = React.useState({ loading: true, data: null, error: "" });
+			const [busy, setBusy] = React.useState(false);
+			const [message, setMessage] = React.useState("");
+			React.useEffect(() => {
+				let alive = true;
+				setState({ loading: true, data: null, error: "" });
+				api("GET", "/edu/api/analysis/classes/" + encodeURIComponent(classId) + "/six-dimension")
+					.then((data) => { if (alive) setState({ loading: false, data, error: "" }); })
+					.catch((error) => { if (alive) setState({ loading: false, data: null, error: error.message }); });
+				return () => { alive = false; };
+			}, [classId]);
+			const generate = async () => {
+				if (!state.data) return;
+				setBusy(true);
+				setMessage("");
+				try {
+					const mode = (state.data.gates || []).length && (state.data.gates || []).every((gate) => gate.ok)
+						? "六维量化报告"
+						: "独立定性报告";
+					const prompt = [
+						"先加载 k12-student-analysis 技能。",
+						"为班级「" + (className || "") + "」生成教师端【独立班级学情分析报告】。",
+						"报告模式：" + mode + "。数据来自本机班级六维聚合接口，是班级层级的聚合数据，不含学生个人明细。",
+						"请严格按 k12-student-analysis 的班级报告强制章节输出：一屏结论、班级结构、共性短板、共性 vs 分化、重点关注名单规模（只写人数和占比，不点名）、优势与保护因素、干预建议、局限与待核对项。",
+						"报告首页首行固定写：「本报告为 AI 辅助分析初稿，须经教师复核确认后方可用于教学决策」。",
+						"数据不足的维度写「数据不足，走定性」或「该数据未采集」，不要补默认分；不要输出单一合成总分；D6 不参与合成；背景变量不打分。",
+						"错因结论标「疑似」，并附教师确认位（同意 / 修正 / 推翻）；每条结论后给「下一步：」可执行动作。",
+						"只面向教师，不生成家长/学生版本，不公开排名，不把班级报告写入学生档案或评优通道。",
+						"本地聚合数据：" + JSON.stringify(state.data),
+					].join("\n");
+					const started = await runPrompt(prompt);
+					setMessage(started ? "已提交，请在会话中查看班级学情分析报告。" : "已打开会话草稿，请检查后提交。");
+					if (started) onClose();
+				} catch (error) {
+					setMessage(error && error.message ? error.message : "生成失败");
+				} finally {
+					setBusy(false);
+				}
+			};
+			const data = state.data;
+			const dark = typeof document !== "undefined" && (!!(document.documentElement && document.documentElement.hasAttribute("data-ds-dark-theme")) || !!(document.body && document.body.hasAttribute("data-ds-dark-theme")));
+			const panelStyle = { maxWidth: "760px", background: dark ? "#242427" : "#fff", color: dark ? "#f5f5f7" : "#171717", backdropFilter: "none" };
+			const dimensions = (data && data.dimensions) || [];
+			const gates = (data && data.gates) || [];
+			const layers = (data && data.layers) || [];
+			return ReactDOM.createPortal(
+				h("div", { className: "edu-dialog-backdrop", onClick: onClose },
+					h("div", { className: "edu-dialog", style: panelStyle, onClick: (event) => event.stopPropagation(), role: "dialog", "aria-label": "班级学情分析" },
+						h("div", { className: "edu-dialog-head" },
+							h("h3", null, "班级学情分析"),
+							h("button", { className: "edu-dialog-close", onClick: onClose }, "×")),
+						h("div", { className: "edu-dialog-body" },
+							h("p", { className: "edu-meta", style: { marginTop: 0 } }, (className || "当前班级") + " · 教师端班级聚合数据，不含学生个人明细"),
+							state.loading ? h("p", { className: "edu-meta" }, "正在读取班级学情数据…") : null,
+							state.error ? h("p", { className: "edu-error" }, state.error) : null,
+							data ? h("div", null,
+								h("div", { className: "edu-stat-grid" },
+									h("div", { className: "edu-stat" }, h("b", null, data.student_count == null ? "—" : data.student_count), h("span", null, "学生人数")),
+									h("div", { className: "edu-stat" }, h("b", null, data.attempts == null ? "—" : data.attempts), h("span", null, "结构化作答样本")),
+									h("div", { className: "edu-stat" }, h("b", null, gates.length && gates.every((gate) => gate.ok) ? "六维量化" : "独立定性"), h("span", null, "报告模式"))),
+								dimensions.length ? h("div", { className: "edu-table-wrap", style: { marginTop: "12px" } },
+									h("table", { className: "edu-table" },
+										h("thead", null, h("tr", null, h("th", null, "维度"), h("th", null, "得分"), h("th", null, "置信度"), h("th", null, "说明"))),
+										h("tbody", null, dimensions.map((item) => h("tr", { key: item.key },
+											h("td", null, item.name),
+											h("td", null, item.value == null ? "数据不足" : String(Math.round(Number(item.value) * 10) / 10)),
+											h("td", null, item.conf == null ? "—" : String(item.conf)),
+											h("td", null, item.note || "—")))))) : null,
+								layers.length ? h("div", { style: { marginTop: "12px" } },
+									h("div", { className: "edu-meta", style: { marginBottom: "6px" } }, "结构分布"),
+									h("div", { className: "edu-row", style: { gap: "8px" } }, layers.map((item) => h("span", { key: item.key, className: "edu-tag" }, item.name + " " + item.student_count + " 人 · " + item.share + "%")))) : null,
+								h("div", { style: { marginTop: "12px" } },
+									h("div", { className: "edu-meta", style: { marginBottom: "6px" } }, "数据门禁"),
+									h("div", { className: "edu-row", style: { gap: "8px" } }, gates.map((gate) => h("span", { key: gate.key, className: "edu-tag" }, (gate.ok ? "✓ " : "— ") + gate.label))))) : null,
+							h("p", { className: "edu-meta" }, "报告只在教师端生成；不点名、不公开排名、不写入家长端。"),
+							h("div", { className: "edu-row", style: { justifyContent: "flex-end", marginTop: "14px" } },
+								h("button", { className: "edu-btn", onClick: onClose }, "关闭"),
+								h("button", { className: "edu-btn edu-btn-primary", disabled: busy || !data, onClick: generate }, busy ? "生成中…" : "生成班级学情报告")),
+							message ? h("p", { className: "edu-meta", role: "status" }, message) : null))),
+				document.body);
+		}
+
 		function ClassroomNative({ classId, className, classItems, onClassChange, studentItems }) {
 			const hostRef = React.useRef(null);
+			const [analysisOpen, setAnalysisOpen] = React.useState(false);
 			const rootRef = React.useRef(null);
 			const propsRef = React.useRef({ classId, className, classItems, onClassChange, studentItems });
 			propsRef.current = { classId, className, classItems, onClassChange, studentItems };
@@ -7263,11 +7348,15 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			}, [classId, className, studentItems]);
 
 			return h("div", { className: "edu-classroom-page" },
-				h("label", { className: "edu-class-picker" },
+				h("div", { className: "edu-class-picker" },
 					h("span", null, "班级"),
 					h("select", { className: "edu-select", value: classId, onChange: (event) => { if (onClassChange) onClassChange(event.target.value); } },
-						classItems.map((item) => h("option", { key: item.id, value: item.id }, item.name)))),
-				h("div", { ref: hostRef, style: { position: "absolute", inset: 0, overflow: "hidden", borderRadius: "20px" } }));
+						classItems.map((item) => h("option", { key: item.id, value: item.id }, item.name))),
+					h("button", { type: "button", className: "edu-btn edu-btn-sm", disabled: !classId, onClick: () => setAnalysisOpen(true) }, "班级学情")),
+				h("div", { ref: hostRef, style: { position: "absolute", inset: 0, overflow: "hidden", borderRadius: "20px" } }),
+				analysisOpen && classId
+					? h(ClassroomAnalysisDialog, { classId, className, onClose: () => setAnalysisOpen(false) })
+					: null);
 		}
 
 		function ClassroomEmbed(props) { return h(ClassroomNative, props); }
