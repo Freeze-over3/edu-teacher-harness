@@ -90,7 +90,7 @@ const byName = Object.fromEntries(registrations.map((entry) => [entry.options.na
 assert.ok(byName.main, 'missing main panel registration')
 const panels = registrations.filter((entry) => entry.options.name === 'main')
 const panelKeys = panels.map((entry) => entry.options.key)
-for (const key of ['edu-todo', 'edu-lesson', 'edu-homework', 'edu-student', 'edu-knowledge', 'edu-meeting', 'edu-score']) {
+for (const key of ['edu-todo', 'edu-lesson', 'edu-homework', 'edu-student', 'edu-knowledge', 'edu-meeting']) {
   assert.ok(panelKeys.includes(key), `missing main panel: ${key}`)
   assert.equal(typeof panels.find((entry) => entry.options.key === key).Component, 'function')
 }
@@ -103,13 +103,16 @@ assert.deepEqual(
 )
 assert.deepEqual(
   sidebarPanels.map((entry) => entry.options.label()),
-  ['通知中心', '备课中心', '作业中心', '班级育人', '资料中心', '会议记录', '成绩诊断'],
+  ['通知中心', '备课中心', '作业中心', '班级育人', '资料中心', '会议记录'],
 )
 
 const footerActions = registrations.filter((entry) => entry.options.name === 'sidebar.footer.action')
 assert.ok(footerActions.some((entry) => entry.options.id === 'edu-cloud'), 'missing sidebar footer registration')
 assert.ok(footerActions.some((entry) => entry.options.id === 'edu-notify'), 'missing notification footer registration')
 assert.match(source, /function ensureAiSection/, 'missing 问 AI session section')
+assert.match(source, /function ScoreTab/, 'missing embedded score diagnosis panel')
+assert.match(source, /function ScoreDiagnosisOverlay/, 'missing score diagnosis overlay')
+assert.match(source, /成绩诊断/, 'missing score diagnosis entry')
 assert.match(source, /edu-new-chat/, 'missing new-session button')
 
 assert.ok(styles.length >= 1, 'panel styles were not injected')
