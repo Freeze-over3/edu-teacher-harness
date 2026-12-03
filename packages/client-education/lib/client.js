@@ -301,21 +301,16 @@ const CLASSROOM_ART = (function () {
         path('M' + r1(bx + 13) + ' ' + r1(by + 1) + 'V' + r1(by + 18), 'none', { stroke: '#d6d6d3', 'stroke-width': .8 }) +
         path('M' + r1(bx + 3) + ' ' + r1(by + 6) + 'h7M' + r1(bx + 3) + ' ' + r1(by + 10) + 'h7M' + r1(bx + 3) + ' ' + r1(by + 14) + 'h5M' + r1(bx + 16) + ' ' + r1(by + 6) + 'h7M' + r1(bx + 16) + ' ' + r1(by + 10) + 'h6', 'none', { stroke: '#cfcfcc', 'stroke-width': .9 }) + '</g>';
     }
-    function bottle(bx, by) {
-      var caps = ['#2f7ff0', '#e5483b', '#14b0a6', '#f2b01e', '#171717'];
-      return circ(bx, by, 6.2, '#eaf3fc', { stroke: '#bcd5ee', 'stroke-width': .9 }) + circ(bx, by, 3.2, caps[Math.floor(R() * caps.length)]);
-    }
     function pencil(bx, by) {
       var cs = ['#171717', '#e5483b', '#2f7ff0', '#7a5af5', '#f2b01e'];
       return '<g transform="rotate(' + r1((R() - 0.5) * 12) + ' ' + r1(bx + 11) + ' ' + r1(by + 4) + ')">' + rect(bx, by, 22, 7, 3.5, cs[Math.floor(R() * cs.length)]) + rect(bx + 3, by + 3, 10, 1.6, .8, '#fff', { opacity: '.6' }) + '</g>';
     }
     var L = [books, openBook, pencil, books];
-    var Rr = [bottle, books, openBook, pencil];
+    var Rr = [books, openBook, pencil, books];
     var lk = L[leftKind];
     if (lk === pencil) s += pencil(x + 5, y + 30); else if (lk === openBook) s += openBook(x + 3, y + 19); else s += lk(x + 5, y + 15);
     var rk = Rr[rightKind];
-    if (rk === bottle) s += bottle(x + W - 13, y + 30);
-    else if (rk === pencil) s += pencil(x + W - 27, y + 30);
+    if (rk === pencil) s += pencil(x + W - 27, y + 30);
     else if (rk === openBook) s += openBook(x + W - 29, y + 19);
     else s += rk(x + W - 29, y + 15);
     return s;
@@ -757,6 +752,7 @@ const CLASSROOM_ART = (function () {
         rowS += rect(x + 2, y - 6, L.DW - 4, L.ROW - 4, 10, 'transparent', { 'class': 'hit' });
         rowS += '<g class="desk-g">' + desk(L, x, y);
         if (v.tint) rowS += rect(x, y, L.DW, L.DD, 3, v.tint, { 'class': 'tint' });
+        rowS += deskProps(x, y, L.DW, hash(key + (st ? st.id : '')));
         rowS += '</g>';
         if (st) {
           rowS += txt(cx, y + 12.5, escx(st.name), { 'class': 'lbl', 'text-anchor': 'middle' });
