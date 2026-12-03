@@ -241,17 +241,6 @@ def _surveys(db: Database, class_id: str, student_id: str = "") -> dict | None:
             "count": len(rows), "students": len(students), "alphas": alphas}
 
 
-def _d5_behavior_proxy(db: Database, class_id: str, student_id: str = "") -> float | None:
-    """D5 事实维度：用可观察行为事实（投入 E / 订正 C / 执行 P）计算，不下心理评价结论。"""
-    behavior = _behavior(db, class_id, student_id)
-    if behavior is None:
-        return None
-    items = [behavior[key] for key in ("E", "C", "P") if behavior.get(key) is not None]
-    if len(items) < 2:
-        return None
-    return sum(items) / len(items)
-
-
 def _trend(db: Database, class_id: str, student_id: str = "", subject: str = "") -> dict | None:
     clause, extra = _student_where(student_id)
     if subject:
