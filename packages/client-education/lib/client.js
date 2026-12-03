@@ -2172,12 +2172,13 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 .hw-drill{position:relative;min-width:0}
 .hw-drill>button{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:5px}
 .hw-drill>button:is(:hover,:focus-visible){background:var(--hw-tint)}
-.hw-drill-preview{position:absolute;z-index:3;left:0;bottom:100%;width:max-content;max-width:min(100%,34rem);max-height:36vh;overflow:auto;box-sizing:border-box;padding:10px 12px;border:1px solid var(--hw-edge);border-radius:8px;background:var(--edu-paper);color:var(--edu-ink);box-shadow:0 4px 18px #0002;font-size:13px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line;visibility:hidden}
+.hw-drill-preview{position:absolute;z-index:3;left:0;bottom:100%;width:max-content;max-width:min(100%,34rem);max-height:36vh;overflow:auto;box-sizing:border-box;padding:10px 12px;border:1px solid var(--hw-edge);border-radius:8px;background:var(--edu-paper);color:var(--edu-ink);box-shadow:0 4px 18px #0002;font-size:13px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line;visibility:hidden;opacity:0;transition:opacity 140ms ease,visibility 0s linear 140ms}
 .hw-rpt-cap .hw-drill-preview{bottom:auto;top:100%;left:auto;right:0;width:22em;max-width:min(62vw,22em)}
 .hw-rpt-cap .hw-drill>button,.hw-rpt-roster button{padding:4px 0;font-size:13px}
 .hw-rpt-cap .hw-drill>button{color:var(--hw-muted)}
-@media (hover:hover){.hw-drill:hover>.hw-drill-preview{visibility:visible;transition-delay:.35s}}
-.hw-drill>button:focus-visible+.hw-drill-preview{visibility:visible}
+.hw-drill.is-preview-open>.hw-drill-preview{visibility:visible;opacity:1;transition:opacity 250ms ease,visibility 0s linear 0s}
+.hw-drill>button:focus-visible+.hw-drill-preview{visibility:visible;opacity:1}
+@media (prefers-reduced-motion:reduce){.hw-drill-preview{transition:none!important}}
 .hw-rpt-dialog{width:min(580px,calc(100% - 32px));max-height:min(72vh,660px);box-sizing:border-box;overflow:auto;padding:0;border:1px solid var(--hw-edge);border-radius:14px;color:var(--edu-ink);background:var(--edu-paper);box-shadow:0 16px 56px #0003}
 .hw-rpt-dialog::backdrop{background:#0005}
 .hw-rpt-dialog header{position:sticky;z-index:1;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--hw-edge);background:var(--edu-paper)}
@@ -2250,6 +2251,8 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 @container homework (max-width:740px){.hw-bank-row{grid-template-columns:minmax(0,1fr)}}
 `;
 		const UI_OVERRIDE_CSS = "/* ===== 教师工作台 2.0 · 仅取消红色，保留其他配色 =====\n   1) 红色 UI 元素改黑白灰\n   2) 会话只在自由问答显示\n   3) 去除多余小字\n*/\n\n/* 1. 红色变量统一改中性色，其他颜色保持原样 */\n:root {\n  --ref-red: #3f3f46;\n  --edu-primary-bg: #18181b;\n  --edu-primary-hover: #2c2c2e;\n  --edu-primary-ink: #ffffff;\n  --edu-primary-shadow: none;\n  --edu-danger: #52525b;\n  --edu-nav-active-line: #18181b;\n  --edu-sidebar-danger: #3f3f46;\n  --red: #52525b;\n  --red-soft: #f4f4f5;\n}\n.edu-page {\n  --ref-red: #3f3f46;\n}\n[data-slot=\"sidebar\"] {\n  --edu-nav-active-line: #18181b;\n  --edu-sidebar-active: rgba(17,17,19,.07);\n  --edu-sidebar-active-line: #18181b;\n  --edu-sidebar-danger: #3f3f46;\n}\n[data-ds-dark-theme],\nbody[data-ds-dark-theme],\n[data-ds-dark-theme] .edu-page,\n[data-ds-dark-theme] [data-slot=\"sidebar\"] {\n  --ref-red: #d4d4d8;\n  --edu-primary-bg: #f4f4f5;\n  --edu-primary-hover: #e4e4e7;\n  --edu-primary-ink: #18181b;\n  --edu-primary-shadow: none;\n  --edu-danger: #a1a1aa;\n  --edu-nav-active-line: #f4f4f5;\n  --edu-sidebar-active: rgba(255,255,255,.08);\n  --edu-sidebar-active-line: #f4f4f5;\n  --edu-sidebar-danger: #d4d4d8;\n  --red: #a1a1aa;\n  --red-soft: #2c2c2e;\n}\n\n/* 红色硬编码按钮、标记和状态统一改为黑白灰 */\n.edu-btn-primary,\n.uV2eYG_primary,\n.btn-red {\n  background: var(--edu-primary-bg, #18181b) !important;\n  border-color: var(--edu-primary-bg, #18181b) !important;\n  color: var(--edu-primary-ink, #fff) !important;\n  box-shadow: none !important;\n}\n.edu-btn-primary:hover,\n.uV2eYG_primary:hover,\n.btn-red:hover {\n  background: var(--edu-primary-hover, #2c2c2e) !important;\n  border-color: var(--edu-primary-hover, #2c2c2e) !important;\n}\n.edu-btn-primary svg,\n.uV2eYG_primary svg {\n  color: var(--edu-primary-ink, #fff) !important;\n}\n.edu-item[data-active=\"true\"] {\n  box-shadow: inset 3px 0 0 var(--edu-nav-active-line, #18181b) !important;\n}\n.edu-input:focus,\n.edu-select:focus,\n.edu-textarea:focus {\n  box-shadow: 0 0 0 3px rgba(17, 17, 19, .06) !important;\n}\n[data-ds-dark-theme] .edu-input:focus,\n[data-ds-dark-theme] .edu-select:focus,\n[data-ds-dark-theme] .edu-textarea:focus {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, .10) !important;\n}\n.edu-subtabs button[data-active=\"true\"] {\n  background: var(--edu-primary-bg, #18181b) !important;\n  color: var(--edu-primary-ink, #fff) !important;\n  box-shadow: none !important;\n}\n.pXSMma_previewBadge {\n  background: rgba(0, 0, 0, .05) !important;\n  color: #3f3f46 !important;\n  border-color: rgba(0, 0, 0, .10) !important;\n}\n[data-ds-dark-theme] .pXSMma_previewBadge {\n  background: rgba(255, 255, 255, .08) !important;\n  color: #d4d4d8 !important;\n  border-color: rgba(255, 255, 255, .14) !important;\n}\n#edu-titlebar .etb-win button[data-win=\"close\"]:hover {\n  background: #52525b !important;\n  color: #fff !important;\n}\n[data-ds-dark-theme] #edu-titlebar .etb-win button[data-win=\"close\"]:hover {\n  background: #a1a1aa !important;\n  color: #18181b !important;\n}\n.edu-notify-badge {\n  background: #52525b !important;\n  color: #fff !important;\n}\n[data-ds-dark-theme] .edu-notify-badge {\n  background: #d4d4d8 !important;\n  color: #18181b !important;\n}\n.edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-check {\n  border-color: #52525b !important;\n}\n.edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-date {\n  color: #52525b !important;\n}\n.edu-reminder-list>li[data-done=\"true\"] .edu-reminder-check {\n  background: #52525b !important;\n  border-color: #52525b !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-check {\n  border-color: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-date {\n  color: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-done=\"true\"] .edu-reminder-check {\n  background: #a1a1aa !important;\n  border-color: #a1a1aa !important;\n}\n.edu-radar .edu-radar-area {\n  fill: rgba(82, 82, 91, .08) !important;\n  stroke: #52525b !important;\n}\n.edu-radar .edu-radar-dot,\n.edu-radar .edu-radar-value {\n  fill: #52525b !important;\n}\n[data-ds-dark-theme] .edu-radar .edu-radar-area {\n  fill: rgba(212, 212, 216, .10) !important;\n  stroke: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-radar .edu-radar-dot,\n[data-ds-dark-theme] .edu-radar .edu-radar-value {\n  fill: #d4d4d8 !important;\n}\n.tag.red {\n  background: #f4f4f5 !important;\n  color: #3f3f46 !important;\n}\n[data-ds-dark-theme] .tag.red {\n  background: #2c2c2e !important;\n  color: #d4d4d8 !important;\n}\n.msg-err {\n  background: #f4f4f5 !important;\n  color: #3f3f46 !important;\n}\n[data-ds-dark-theme] .msg-err {\n  background: #2c2c2e !important;\n  color: #d4d4d8 !important;\n}\n.edu-account-avatar {\n  background: #52525b !important;\n  color: #fff !important;\n}\n/* 六维雷达：新六维标签与数值可读性 */\n.edu-radar svg {\n  max-width: 100% !important;\n}\n.edu-radar .edu-radar-label {\n  font-size: 16px !important;\n  font-weight: 500 !important;\n}\n.edu-radar .edu-radar-value {\n  font-size: 16px !important;\n  font-weight: 600 !important;\n}\n[data-ds-dark-theme] .edu-account-avatar {\n  background: #d4d4d8 !important;\n  color: #18181b !important;\n}\n\n/* 原生 dialog：焦点陷阱、Escape 关闭、浏览器顶层渲染 */\n.edu-native-dialog {\n  position: fixed;\n  inset: 0;\n  width: 100vw;\n  height: 100vh;\n  max-width: none;\n  max-height: none;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  color: inherit;\n  overflow: auto;\n}\n.edu-native-dialog::backdrop {\n  background: rgba(17, 18, 20, .2);\n}\n\n/* 2. 会话栏只在自由问答出现 */\n[data-slot=\"sidebar\"] .edu-session-head,\n[data-slot=\"sidebar\"] .edu-ai-children {\n  display: none !important;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .edu-session-head {\n  display: flex !important;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .edu-ai-children {\n  display: flex !important;\n  flex-direction: column;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .hHd-Xa_collapsed .edu-ai-children {\n  display: none !important;\n}\n";
+
+		const HOVER_TIMING = Object.freeze({ labelOpen: 500, labelSkip: 400, labelClose: 60, cardOpen: 700, cardClose: 300, previewOpen: 900, previewClose: 400, swap: 60 });
 
 		function ensureStyle() {
 			let homework = document.getElementById("edu-homework-question-style");
@@ -6885,7 +6888,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			}
 			clearHoverTimer("swap");
 			clearHoverTimer("close");
-			hoverTimers.current.close = setTimeout(hideHover, 300);
+			hoverTimers.current.close = setTimeout(hideHover, HOVER_TIMING.cardClose);
 		};
 		const onStageMove = (event) => {
 			if (dragRef.current) return;
@@ -6915,7 +6918,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				hoverRef.current.swapSid = sid;
 				hoverTimers.current.swap = setTimeout(() => {
 					if (hoverRef.current.openSid && hoverRef.current.swapSid === sid) showHover(sid, point);
-				}, 60);
+				}, HOVER_TIMING.swap);
 				return;
 			}
 			if (hoverRef.current.pendingSid === sid) return;
@@ -6923,7 +6926,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			hoverRef.current.pendingSid = sid;
 			hoverTimers.current.open = setTimeout(() => {
 				if (!hoverRef.current.openSid && hoverRef.current.pendingSid === sid) showHover(sid, point);
-			}, 700);
+			}, HOVER_TIMING.cardOpen);
 		};
 		const onStageKeyDown = (event) => {
 			if (event.key === "Escape" && hoverRef.current.openSid) {
@@ -9120,8 +9123,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				clearTimeout(openTimer);
 				clearTimeout(hideTimer);
 				pending = node;
-				if (immediate || active || Date.now() - lastHide < 400) show(node);
-				else openTimer = setTimeout(() => show(node), 500);
+				if (immediate || active || Date.now() - lastHide < HOVER_TIMING.labelSkip) show(node);
+				else openTimer = setTimeout(() => show(node), HOVER_TIMING.labelOpen);
 			};
 			const attach = (root) => {
 				if (!root || !root.querySelectorAll) return;
@@ -9151,7 +9154,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				pending = null;
 				if (node === active) {
 					clearTimeout(hideTimer);
-					hideTimer = setTimeout(hide, 60);
+					hideTimer = setTimeout(hide, HOVER_TIMING.labelClose);
 				}
 			}, true);
 			document.addEventListener("focusin", (event) => {
@@ -9160,7 +9163,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			}, true);
 			document.addEventListener("focusout", (event) => {
 				const node = triggerOf(event);
-				if (node && node === active) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 60); }
+				if (node && node === active) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, HOVER_TIMING.labelClose); }
 			}, true);
 			document.addEventListener("keydown", (event) => {
 				if (event.key === "Escape") hide();
@@ -9177,6 +9180,105 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				touchTimer = setTimeout(() => schedule(node, true), 500);
 			}, true);
 			document.addEventListener("pointerup", () => { clearTimeout(touchTimer); touchTimer = 0; }, true);
+		}
+
+		/** 作业报告 hover preview：900ms 打开、400ms 关闭宽限，与 card/label 共用同一套时间常量。 */
+		function installHoverPreviews() {
+			if (typeof window === "undefined" || typeof document === "undefined" || !document.body || window.__eduHoverPreviewsInstalled) return;
+			window.__eduHoverPreviewsInstalled = true;
+			let openNode = null;
+			let openTimer = 0;
+			let closeTimer = 0;
+			let switchTimer = 0;
+			let pending = null;
+			const previewOf = (node) => {
+				if (!node || !node.children) return null;
+				for (const child of node.children) if (child.classList && child.classList.contains("hw-drill-preview")) return child;
+				return null;
+			};
+			const clear = (key) => {
+				if (key === "open") { clearTimeout(openTimer); openTimer = 0; }
+				if (key === "close") { clearTimeout(closeTimer); closeTimer = 0; }
+				if (key === "switch") { clearTimeout(switchTimer); switchTimer = 0; }
+			};
+			const close = () => {
+				clear("open"); clear("close"); clear("switch");
+				if (openNode) {
+					openNode.classList.remove("is-preview-open");
+					const preview = previewOf(openNode);
+					if (preview) preview.setAttribute("aria-hidden", "true");
+				}
+				openNode = null;
+				pending = null;
+			};
+			const open = (node) => {
+				if (!node) return;
+				clear("open"); clear("switch");
+				if (openNode && openNode !== node) {
+					openNode.classList.remove("is-preview-open");
+					const previous = previewOf(openNode);
+					if (previous) previous.setAttribute("aria-hidden", "true");
+				}
+				openNode = node;
+				node.classList.add("is-preview-open");
+				const preview = previewOf(node);
+				if (preview) preview.setAttribute("aria-hidden", "false");
+			};
+			const showAfter = (node, delay) => {
+				clear("open");
+				pending = node;
+				openTimer = setTimeout(() => open(node), delay);
+			};
+			const schedule = (node, immediate) => {
+				if (!node || node === openNode) return;
+				clear("open"); clear("close");
+				pending = node;
+				if (immediate) { open(node); return; }
+				if (openNode) {
+					clear("switch");
+					switchTimer = setTimeout(() => { if (openNode && pending === node) open(node); }, HOVER_TIMING.swap);
+					return;
+				}
+				showAfter(node, HOVER_TIMING.previewOpen);
+			};
+			const leave = (node) => {
+				clear("open"); clear("switch");
+				pending = null;
+				if (openNode) {
+					clear("close");
+					closeTimer = setTimeout(close, HOVER_TIMING.previewClose);
+				}
+			};
+			const drillOf = (event) => {
+				let node = event.target;
+				if (node && node.nodeType !== 1) node = node.parentElement;
+				return node && node.closest ? node.closest(".hw-drill") : null;
+			};
+			document.addEventListener("mouseover", (event) => {
+				const node = drillOf(event);
+				if (!node || node.contains(event.relatedTarget)) return;
+				schedule(node, false);
+			}, true);
+			document.addEventListener("mouseout", (event) => {
+				const node = drillOf(event);
+				if (!node || node.contains(event.relatedTarget)) return;
+				leave(node);
+			}, true);
+			document.addEventListener("focusin", (event) => {
+				const node = drillOf(event);
+				if (node) schedule(node, true);
+			}, true);
+			document.addEventListener("focusout", (event) => {
+				const node = drillOf(event);
+				if (node) leave(node);
+			}, true);
+			document.addEventListener("mousedown", (event) => {
+				const node = drillOf(event);
+				if (node) close();
+			}, true);
+			document.addEventListener("keydown", (event) => {
+				if (event.key === "Escape") close();
+			}, true);
 		}
 
 		function installMotion() {
@@ -9372,6 +9474,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			}, true);
 			ensureStyle();
 			installHoverTips();
+			installHoverPreviews();
 			installMotion();
 			installFileContextMenu(ctx);
 			ensureShellChrome();
