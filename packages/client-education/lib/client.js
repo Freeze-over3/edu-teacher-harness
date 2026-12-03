@@ -2249,7 +2249,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 @container homework (max-width:680px){.hw-studio .hw-analysis,.hw-studio .hw-intakes{grid-template-columns:1fr}.hw-studio .hw-fields{grid-template-columns:1fr 1fr}.hw-studio .hw-fields label:first-child{grid-column:1/-1}.hw-studio .hw-pages button{font-size:12px;padding:7px}.hw-studio .hw-pages button svg{display:none}.hw-studio .hw-lines{padding:0 12px}.hw-studio .hw-line-item{gap:6px;grid-template-columns:26px minmax(0,1fr) 22px}.hw-studio .hw-key-fields{grid-template-columns:1fr}}
 @container homework (max-width:740px){.hw-bank-row{grid-template-columns:minmax(0,1fr)}}
 `;
-		const UI_OVERRIDE_CSS = "/* ===== 教师工作台 2.0 · 仅取消红色，保留其他配色 =====\n   1) 红色 UI 元素改黑白灰\n   2) 会话只在自由问答显示\n   3) 去除多余小字\n*/\n\n/* 1. 红色变量统一改中性色，其他颜色保持原样 */\n:root {\n  --ref-red: #3f3f46;\n  --edu-primary-bg: #18181b;\n  --edu-primary-hover: #2c2c2e;\n  --edu-primary-ink: #ffffff;\n  --edu-primary-shadow: none;\n  --edu-danger: #52525b;\n  --edu-nav-active-line: #18181b;\n  --edu-sidebar-danger: #3f3f46;\n  --red: #52525b;\n  --red-soft: #f4f4f5;\n}\n.edu-page {\n  --ref-red: #3f3f46;\n}\n[data-slot=\"sidebar\"] {\n  --edu-nav-active-line: #18181b;\n  --edu-sidebar-active: rgba(17,17,19,.07);\n  --edu-sidebar-active-line: #18181b;\n  --edu-sidebar-danger: #3f3f46;\n}\n[data-ds-dark-theme],\nbody[data-ds-dark-theme],\n[data-ds-dark-theme] .edu-page,\n[data-ds-dark-theme] [data-slot=\"sidebar\"] {\n  --ref-red: #d4d4d8;\n  --edu-primary-bg: #f4f4f5;\n  --edu-primary-hover: #e4e4e7;\n  --edu-primary-ink: #18181b;\n  --edu-primary-shadow: none;\n  --edu-danger: #a1a1aa;\n  --edu-nav-active-line: #f4f4f5;\n  --edu-sidebar-active: rgba(255,255,255,.08);\n  --edu-sidebar-active-line: #f4f4f5;\n  --edu-sidebar-danger: #d4d4d8;\n  --red: #a1a1aa;\n  --red-soft: #2c2c2e;\n}\n\n/* 红色硬编码按钮、标记和状态统一改为黑白灰 */\n.edu-btn-primary,\n.uV2eYG_primary,\n.btn-red {\n  background: var(--edu-primary-bg, #18181b) !important;\n  border-color: var(--edu-primary-bg, #18181b) !important;\n  color: var(--edu-primary-ink, #fff) !important;\n  box-shadow: none !important;\n}\n.edu-btn-primary:hover,\n.uV2eYG_primary:hover,\n.btn-red:hover {\n  background: var(--edu-primary-hover, #2c2c2e) !important;\n  border-color: var(--edu-primary-hover, #2c2c2e) !important;\n}\n.edu-btn-primary svg,\n.uV2eYG_primary svg {\n  color: var(--edu-primary-ink, #fff) !important;\n}\n.edu-item[data-active=\"true\"] {\n  box-shadow: inset 3px 0 0 var(--edu-nav-active-line, #18181b) !important;\n}\n.edu-input:focus,\n.edu-select:focus,\n.edu-textarea:focus {\n  box-shadow: 0 0 0 3px rgba(17, 17, 19, .06) !important;\n}\n[data-ds-dark-theme] .edu-input:focus,\n[data-ds-dark-theme] .edu-select:focus,\n[data-ds-dark-theme] .edu-textarea:focus {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, .10) !important;\n}\n.edu-subtabs button[data-active=\"true\"] {\n  background: var(--edu-primary-bg, #18181b) !important;\n  color: var(--edu-primary-ink, #fff) !important;\n  box-shadow: none !important;\n}\n.pXSMma_previewBadge {\n  background: rgba(0, 0, 0, .05) !important;\n  color: #3f3f46 !important;\n  border-color: rgba(0, 0, 0, .10) !important;\n}\n[data-ds-dark-theme] .pXSMma_previewBadge {\n  background: rgba(255, 255, 255, .08) !important;\n  color: #d4d4d8 !important;\n  border-color: rgba(255, 255, 255, .14) !important;\n}\n#edu-titlebar .etb-win button[data-win=\"close\"]:hover {\n  background: #52525b !important;\n  color: #fff !important;\n}\n[data-ds-dark-theme] #edu-titlebar .etb-win button[data-win=\"close\"]:hover {\n  background: #a1a1aa !important;\n  color: #18181b !important;\n}\n.edu-notify-badge {\n  background: #52525b !important;\n  color: #fff !important;\n}\n[data-ds-dark-theme] .edu-notify-badge {\n  background: #d4d4d8 !important;\n  color: #18181b !important;\n}\n.edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-check {\n  border-color: #52525b !important;\n}\n.edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-date {\n  color: #52525b !important;\n}\n.edu-reminder-list>li[data-done=\"true\"] .edu-reminder-check {\n  background: #52525b !important;\n  border-color: #52525b !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-check {\n  border-color: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-date {\n  color: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-done=\"true\"] .edu-reminder-check {\n  background: #a1a1aa !important;\n  border-color: #a1a1aa !important;\n}\n.edu-radar .edu-radar-area {\n  fill: rgba(82, 82, 91, .08) !important;\n  stroke: #52525b !important;\n}\n.edu-radar .edu-radar-dot,\n.edu-radar .edu-radar-value {\n  fill: #52525b !important;\n}\n[data-ds-dark-theme] .edu-radar .edu-radar-area {\n  fill: rgba(212, 212, 216, .10) !important;\n  stroke: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-radar .edu-radar-dot,\n[data-ds-dark-theme] .edu-radar .edu-radar-value {\n  fill: #d4d4d8 !important;\n}\n.tag.red {\n  background: #f4f4f5 !important;\n  color: #3f3f46 !important;\n}\n[data-ds-dark-theme] .tag.red {\n  background: #2c2c2e !important;\n  color: #d4d4d8 !important;\n}\n.msg-err {\n  background: #f4f4f5 !important;\n  color: #3f3f46 !important;\n}\n[data-ds-dark-theme] .msg-err {\n  background: #2c2c2e !important;\n  color: #d4d4d8 !important;\n}\n.edu-account-avatar {\n  background: #52525b !important;\n  color: #fff !important;\n}\n/* 六维雷达：新六维标签与数值可读性 */\n.edu-radar svg {\n  max-width: 100% !important;\n}\n.edu-radar .edu-radar-label {\n  font-size: 16px !important;\n  font-weight: 500 !important;\n}\n.edu-radar .edu-radar-value {\n  font-size: 16px !important;\n  font-weight: 600 !important;\n}\n[data-ds-dark-theme] .edu-account-avatar {\n  background: #d4d4d8 !important;\n  color: #18181b !important;\n}\n\n/* 2. 会话栏只在自由问答出现 */\n[data-slot=\"sidebar\"] .edu-session-head,\n[data-slot=\"sidebar\"] .edu-ai-children {\n  display: none !important;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .edu-session-head {\n  display: flex !important;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .edu-ai-children {\n  display: flex !important;\n  flex-direction: column;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .hHd-Xa_collapsed .edu-ai-children {\n  display: none !important;\n}\n\n/* 3. 去掉多余小字 */\n.edu-meta[role=\"status\"] {\n  display: block !important;\n}\n.edu-meta,\n.edu-notify-date,\n.edu-page-subtitle,\n.edu-page-kicker,\n.page-desc,\n.panel-sub,\n.edu-comm-eyebrow,\n.edu-quiz-section,\n.edu-session-head {\n  display: none !important;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .edu-session-head {\n  display: flex !important;\n}\n";
+		const UI_OVERRIDE_CSS = "/* ===== 教师工作台 2.0 · 仅取消红色，保留其他配色 =====\n   1) 红色 UI 元素改黑白灰\n   2) 会话只在自由问答显示\n   3) 去除多余小字\n*/\n\n/* 1. 红色变量统一改中性色，其他颜色保持原样 */\n:root {\n  --ref-red: #3f3f46;\n  --edu-primary-bg: #18181b;\n  --edu-primary-hover: #2c2c2e;\n  --edu-primary-ink: #ffffff;\n  --edu-primary-shadow: none;\n  --edu-danger: #52525b;\n  --edu-nav-active-line: #18181b;\n  --edu-sidebar-danger: #3f3f46;\n  --red: #52525b;\n  --red-soft: #f4f4f5;\n}\n.edu-page {\n  --ref-red: #3f3f46;\n}\n[data-slot=\"sidebar\"] {\n  --edu-nav-active-line: #18181b;\n  --edu-sidebar-active: rgba(17,17,19,.07);\n  --edu-sidebar-active-line: #18181b;\n  --edu-sidebar-danger: #3f3f46;\n}\n[data-ds-dark-theme],\nbody[data-ds-dark-theme],\n[data-ds-dark-theme] .edu-page,\n[data-ds-dark-theme] [data-slot=\"sidebar\"] {\n  --ref-red: #d4d4d8;\n  --edu-primary-bg: #f4f4f5;\n  --edu-primary-hover: #e4e4e7;\n  --edu-primary-ink: #18181b;\n  --edu-primary-shadow: none;\n  --edu-danger: #a1a1aa;\n  --edu-nav-active-line: #f4f4f5;\n  --edu-sidebar-active: rgba(255,255,255,.08);\n  --edu-sidebar-active-line: #f4f4f5;\n  --edu-sidebar-danger: #d4d4d8;\n  --red: #a1a1aa;\n  --red-soft: #2c2c2e;\n}\n\n/* 红色硬编码按钮、标记和状态统一改为黑白灰 */\n.edu-btn-primary,\n.uV2eYG_primary,\n.btn-red {\n  background: var(--edu-primary-bg, #18181b) !important;\n  border-color: var(--edu-primary-bg, #18181b) !important;\n  color: var(--edu-primary-ink, #fff) !important;\n  box-shadow: none !important;\n}\n.edu-btn-primary:hover,\n.uV2eYG_primary:hover,\n.btn-red:hover {\n  background: var(--edu-primary-hover, #2c2c2e) !important;\n  border-color: var(--edu-primary-hover, #2c2c2e) !important;\n}\n.edu-btn-primary svg,\n.uV2eYG_primary svg {\n  color: var(--edu-primary-ink, #fff) !important;\n}\n.edu-item[data-active=\"true\"] {\n  box-shadow: inset 3px 0 0 var(--edu-nav-active-line, #18181b) !important;\n}\n.edu-input:focus,\n.edu-select:focus,\n.edu-textarea:focus {\n  box-shadow: 0 0 0 3px rgba(17, 17, 19, .06) !important;\n}\n[data-ds-dark-theme] .edu-input:focus,\n[data-ds-dark-theme] .edu-select:focus,\n[data-ds-dark-theme] .edu-textarea:focus {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, .10) !important;\n}\n.edu-subtabs button[data-active=\"true\"] {\n  background: var(--edu-primary-bg, #18181b) !important;\n  color: var(--edu-primary-ink, #fff) !important;\n  box-shadow: none !important;\n}\n.pXSMma_previewBadge {\n  background: rgba(0, 0, 0, .05) !important;\n  color: #3f3f46 !important;\n  border-color: rgba(0, 0, 0, .10) !important;\n}\n[data-ds-dark-theme] .pXSMma_previewBadge {\n  background: rgba(255, 255, 255, .08) !important;\n  color: #d4d4d8 !important;\n  border-color: rgba(255, 255, 255, .14) !important;\n}\n#edu-titlebar .etb-win button[data-win=\"close\"]:hover {\n  background: #52525b !important;\n  color: #fff !important;\n}\n[data-ds-dark-theme] #edu-titlebar .etb-win button[data-win=\"close\"]:hover {\n  background: #a1a1aa !important;\n  color: #18181b !important;\n}\n.edu-notify-badge {\n  background: #52525b !important;\n  color: #fff !important;\n}\n[data-ds-dark-theme] .edu-notify-badge {\n  background: #d4d4d8 !important;\n  color: #18181b !important;\n}\n.edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-check {\n  border-color: #52525b !important;\n}\n.edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-date {\n  color: #52525b !important;\n}\n.edu-reminder-list>li[data-done=\"true\"] .edu-reminder-check {\n  background: #52525b !important;\n  border-color: #52525b !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-check {\n  border-color: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-priority=\"urgent\"] .edu-reminder-date {\n  color: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-reminder-list>li[data-done=\"true\"] .edu-reminder-check {\n  background: #a1a1aa !important;\n  border-color: #a1a1aa !important;\n}\n.edu-radar .edu-radar-area {\n  fill: rgba(82, 82, 91, .08) !important;\n  stroke: #52525b !important;\n}\n.edu-radar .edu-radar-dot,\n.edu-radar .edu-radar-value {\n  fill: #52525b !important;\n}\n[data-ds-dark-theme] .edu-radar .edu-radar-area {\n  fill: rgba(212, 212, 216, .10) !important;\n  stroke: #a1a1aa !important;\n}\n[data-ds-dark-theme] .edu-radar .edu-radar-dot,\n[data-ds-dark-theme] .edu-radar .edu-radar-value {\n  fill: #d4d4d8 !important;\n}\n.tag.red {\n  background: #f4f4f5 !important;\n  color: #3f3f46 !important;\n}\n[data-ds-dark-theme] .tag.red {\n  background: #2c2c2e !important;\n  color: #d4d4d8 !important;\n}\n.msg-err {\n  background: #f4f4f5 !important;\n  color: #3f3f46 !important;\n}\n[data-ds-dark-theme] .msg-err {\n  background: #2c2c2e !important;\n  color: #d4d4d8 !important;\n}\n.edu-account-avatar {\n  background: #52525b !important;\n  color: #fff !important;\n}\n/* 六维雷达：新六维标签与数值可读性 */\n.edu-radar svg {\n  max-width: 100% !important;\n}\n.edu-radar .edu-radar-label {\n  font-size: 16px !important;\n  font-weight: 500 !important;\n}\n.edu-radar .edu-radar-value {\n  font-size: 16px !important;\n  font-weight: 600 !important;\n}\n[data-ds-dark-theme] .edu-account-avatar {\n  background: #d4d4d8 !important;\n  color: #18181b !important;\n}\n\n/* 原生 dialog：焦点陷阱、Escape 关闭、浏览器顶层渲染 */\n.edu-native-dialog {\n  position: fixed;\n  inset: 0;\n  width: 100vw;\n  height: 100vh;\n  max-width: none;\n  max-height: none;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  color: inherit;\n  overflow: auto;\n}\n.edu-native-dialog::backdrop {\n  background: rgba(17, 18, 20, .2);\n}\n\n/* 2. 会话栏只在自由问答出现 */\n[data-slot=\"sidebar\"] .edu-session-head,\n[data-slot=\"sidebar\"] .edu-ai-children {\n  display: none !important;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .edu-session-head {\n  display: flex !important;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .edu-ai-children {\n  display: flex !important;\n  flex-direction: column;\n}\nbody[data-edu-free-chat=\"1\"] [data-slot=\"sidebar\"] .hHd-Xa_collapsed .edu-ai-children {\n  display: none !important;\n}\n";
 
 		function ensureStyle() {
 			let homework = document.getElementById("edu-homework-question-style");
@@ -2644,7 +2644,6 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			const pad = (value) => String(value).padStart(2, "0");
 			const todayIso = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
 			const weekIso = new Date(now.getTime() + 7 * 86400000).toISOString().slice(0, 10);
-			const dateLabel = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(now);
 			const openItems = items.filter((item) => item.state !== "done");
 			const todayCount = openItems.filter((item) => String(item.due_at || "").slice(0, 10) === todayIso).length;
 			const weekCount = openItems.filter((item) => {
@@ -2788,9 +2787,8 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			return h("div", { className: "edu-notify-center" },
 				h("header", { className: "edu-notify-head" },
 					h("div", null,
-						h("div", { className: "edu-page-kicker" }, "通知中心"),
-						h("h1", null, "待办与通知")),
-					h("div", { className: "edu-notify-date" }, dateLabel)),
+								h("h1", null, "待办与通知")),
+					),
 				h("section", { className: "edu-school-banner", onClick: () => setNoticeOpen(!noticeOpen) },
 					h("span", { className: "edu-school-icon", "aria-hidden": "true" },
 						h("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.7" },
@@ -3502,8 +3500,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 				h("header", { className: "edu-lesson-head" },
 					h("div", { className: "edu-lesson-head-row" },
 						h("div", null,
-							h("div", { className: "edu-page-kicker" }, "备课中心"),
-							h("h1", null, "课件与教案")))),
+										h("h1", null, "课件与教案")))),
 				h("div", { className: "edu-cols edu-lesson-layout" },
 					h("div", { className: "edu-col" },
 						h("div", { className: "edu-card edu-params-card", "data-collapsed": paramsCollapsed ? "true" : "false" },
@@ -6033,8 +6030,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 				h("div", { className: "edu-card edu-comm-card" },
 					h("div", { className: "edu-comm-head" },
 						h("div", null,
-							h("div", { className: "edu-comm-eyebrow" }, "家长沟通"),
-							h("h3", { style: { margin: "2px 0 4px" } }, "和 " + (studentName || "家长") + " 沟通"),
+								h("h3", { style: { margin: "2px 0 4px" } }, "和 " + (studentName || "家长") + " 沟通"),
 							h("p", { className: "edu-meta", style: { margin: 0 } }, "草稿由 parent-communication 技能生成，确认后才会外发")),
 						h("span", { className: "edu-tag" }, studentName || "学生")),
 					h("div", { className: "edu-comm-thread", role: "log", "aria-label": "沟通草稿" },
@@ -6562,12 +6558,10 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 			h("div", { className: "grid2", style: realId ? undefined : { gridTemplateColumns: "1fr" } },
 				h("div", { className: "panel" },
 					h("div", { className: "panel-title" }, "总分得分率"),
-					h("div", { className: "panel-sub" }, "与班级平均对比"),
 					trendChart()),
 				realId
 					? h("div", { className: "panel" },
 						h("div", { className: "panel-title" }, "学情分析"),
-						h("div", { className: "panel-sub" }, "六维学习状态"),
 						h(OverviewRadar, { studentId: realId, studentName: demo.name }))
 					: null),
 			h("div", { className: "panel", style: { marginTop: "16px" } },
@@ -6667,7 +6661,6 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 				h("div", { className: "muted", style: { fontSize: "12px", marginTop: "8px" } }, "红色为不及格（低于满分的 60%）"),
 				h("div", { className: "panel", style: { marginTop: "16px" } },
 					h("div", { className: "panel-title" }, "班级排名变化"),
-					h("div", { className: "panel-sub" }, "越靠上排名越前"),
 					rankChart()),
 				realId ? h("div", { className: "edu-row", style: { marginTop: "12px" } },
 					h("button", { type: "button", className: "btn btn-sm btn-dark", onClick: () => onDiagnosis && onDiagnosis({ id: realId, name: demo.name }) }, "个体成绩诊断")) : null);
@@ -7147,6 +7140,16 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [state, setState] = React.useState({ loading: true, data: null, error: "" });
 			const [busy, setBusy] = React.useState(false);
 			const [message, setMessage] = React.useState("");
+			const dialogRef = React.useRef(null);
+			React.useEffect(() => {
+				const dialog = dialogRef.current;
+				if (!dialog) return undefined;
+				if (!dialog.open) {
+					if (typeof dialog.showModal === "function") dialog.showModal();
+					else dialog.setAttribute("open", "");
+				}
+				return () => { if (dialog.open) dialog.close(); };
+			}, []);
 			React.useEffect(() => {
 				let alive = true;
 				setState({ loading: true, data: null, error: "" });
@@ -7192,7 +7195,13 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const gates = (data && data.gates) || [];
 			const layers = (data && data.layers) || [];
 			return ReactDOM.createPortal(
-				h("div", { className: "edu-dialog-backdrop", onClick: onClose },
+				h("dialog", {
+					ref: dialogRef,
+					className: "edu-native-dialog",
+					onCancel: (event) => { event.preventDefault(); onClose(); },
+					onClick: (event) => { if (event.target === dialogRef.current) onClose(); },
+				},
+					h("div", { className: "edu-dialog-backdrop", style: { position: "static", inset: "auto", background: "transparent", zIndex: "auto" }, onClick: onClose },
 					h("div", { className: "edu-dialog", style: panelStyle, onClick: (event) => event.stopPropagation(), role: "dialog", "aria-label": "班级学情分析" },
 						h("div", { className: "edu-dialog-head" },
 							h("h3", null, "班级学情分析"),
@@ -7228,7 +7237,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							h("div", { className: "edu-row", style: { justifyContent: "flex-end", marginTop: "14px" } },
 								h("button", { className: "edu-btn", onClick: onClose }, "关闭"),
 								h("button", { className: "edu-btn edu-btn-primary", disabled: busy || !data, onClick: generate }, busy ? "生成中…" : "生成班级学情报告")),
-							message ? h("p", { className: "edu-meta", role: "status" }, message) : null))),
+							message ? h("p", { className: "edu-meta", role: "status" }, message) : null)))),
 				document.body);
 		}
 
@@ -7675,8 +7684,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						return h("div", { className: "edu-knowledge" },
 					h("header", { className: "edu-knowledge-head" },
 						h("div", null,
-							h("div", { className: "edu-page-kicker" }, "资料中心"),
-							h("h1", null, "校内与通用资料"))),
+										h("h1", null, "校内与通用资料"))),
 				h("section", { className: "edu-knowledge-searchbar" },
 					h("select", { className: "edu-select edu-knowledge-scope", "aria-label": "资料类型", value: corpus, onChange: (event) => { setCorpus(event.target.value); setHits(null); } },
 						[["all", "全部资料"], ["public", "通用资料"], ["school", "校内资料"], ["own", "个人资料"]].map(([value, label]) =>
@@ -8162,8 +8170,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 			return h("div", { className: "edu-meeting-page" },
 				h("header", { className: "edu-meeting-head" },
-					h("div", { className: "edu-page-kicker" }, "会议记录"),
-					h("h1", null, "会议纪要与待办")),
+						h("h1", null, "会议纪要与待办")),
 				h("div", { className: "edu-meeting-layout" },
 					h("aside", { className: "edu-meeting-side" },
 						h("div", { className: "edu-meeting-tabs", role: "tablist", "aria-label": "会议时间范围" },
@@ -8425,9 +8432,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 			return h("div", { className: "edu-page" },
 				h("div", { className: "edu-page-head" },
-					h("div", { className: "edu-page-kicker" }, "成绩诊断"),
-					h("h1", null, "大考 / 段考诊断"),
-					h("p", { className: "edu-page-subtitle" }, "选择班级与试卷，查看确定性统计，一键生成面向任课老师的诊断报告。排名仅教师端显示，不外发、不评优。")),
+						h("h1", null, "大考 / 段考诊断")),
 				h("div", { className: "edu-body" },
 					h("div", { className: "edu-card" },
 						h("div", { className: "edu-import-row" },
@@ -8502,15 +8507,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 		// ---------- 面板与侧栏 ----------
 
-		const SUBTITLES = {
-			todo: "学校通知与个人待办，按日常、一次性、会议分类",
-			lesson: "从课程参数到教案、课件，再到课程包归档",
-			homework: "作业布置、批改与讲评的一体化工作区",
-			student: "班级学情、学生发展与家校沟通",
-			knowledge: "检索公共、校本与个人资料；上传与共享从右侧进入",
-			meeting: "记录会议、归档纪要，分点生成会议待办",
-		};
-
 		const TABS = [
 			["todo", "通知中心", TodoTab],
 			["lesson", "备课中心", LessonTab],
@@ -8539,7 +8535,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		}
 
 		/** 每个教学页各占一个主面板，侧栏图标直接进去，不再用二级标签切换。 */
-		function page(Component, title, subtitle) {
+		function page(Component, title) {
 			return function EduPage() {
 				return h("div", { className: "edu-page" }, h("div", { className: "edu-body" }, h(Component)));
 			};
@@ -9150,7 +9146,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			ctx.slots.inject("conversation.hero.brand.mark", () => ctx.slots.register({ name: "conversation.hero.brand.mark", id: "edu-hero-mark", priority: 10000 }, BrandMark));
 			for (const [index, [key, label, Component]] of TABS.entries()) {
 				const id = "edu-" + key;
-				ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: id }, page(Component, label, SUBTITLES[key])));
+				ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: id }, page(Component, label)));
 				ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
 					name: "sidebar.panellist",
 					id,
