@@ -6704,6 +6704,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		const [hover, setHover] = React.useState(null);
 		const hoverTimers = React.useRef({ open: 0, swap: 0, close: 0 });
 		const hoverRef = React.useRef({ openSid: "", pendingSid: "", swapSid: "" });
+		const hoverSuppressRef = React.useRef("");
 		const [pickedSeat, setPickedSeat] = React.useState("");
 		const [seatUndo, setSeatUndo] = React.useState(null);
 		const [gradeMessage, setGradeMessage] = React.useState("");
@@ -6801,8 +6802,16 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		};
 
 		const onStageMouseDown = (event) => {
-			if (mode !== "seat" || event.button !== 0) return;
-			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
+			if (event.button !== 0) return;
+			const pressed = event.target && event.target.closest ? event.target.closest(".seat") : null;
+			const pressedSid = pressed && pressed.getAttribute("data-sid");
+			if (mode === "daily" && pressedSid) {
+				hoverSuppressRef.current = pressedSid;
+				hideHover();
+				return;
+			}
+			if (mode !== "seat") return;
+			const target = pressed;
 			if (!target || !target.getAttribute("data-sid")) return;
 			event.preventDefault();
 			setHover(null);
@@ -6850,7 +6859,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				return;
 			}
 			if (mode === "grade") return;
-			if (sid) setOpenSid(sid);
+			if (sid) { hideHover(); setOpenSid(sid); }
 		};
 
 		const clearHoverTimer = (key) => {
@@ -6904,6 +6913,10 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			}
 			const sid = target.getAttribute("data-sid");
 			if (!sid) { scheduleHoverClose(); return; }
+			if (hoverSuppressRef.current) {
+				if (sid === hoverSuppressRef.current) return;
+				hoverSuppressRef.current = "";
+			}
 			const point = hoverPoint(stage, event);
 			const active = hoverRef.current.openSid;
 			if (active === sid) {
@@ -6943,7 +6956,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			hideHover();
 		};
 		const onStageFocus = (event) => {
-			if (mode !== "daily") return;
+			if (mode !== "daily" || hoverSuppressRef.current) return;
 			const stage = stageRef.current;
 			const seat = event.target && event.target.closest ? event.target.closest(".seat") : null;
 			const sid = seat && seat.getAttribute("data-sid");
@@ -7247,7 +7260,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						ref: stageRef,
 						onClick: onStageClick,
 						onMouseMove: onStageMove,
-						onMouseLeave: scheduleHoverClose,
+						onMouseLeave: () => { hoverSuppressRef.current = ""; scheduleHoverClose(); },
 						onMouseDown: onStageMouseDown,
 						onKeyDown: onStageKeyDown,
 						onFocus: onStageFocus,
