@@ -757,7 +757,6 @@ const CLASSROOM_ART = (function () {
         rowS += rect(x + 2, y - 6, L.DW - 4, L.ROW - 4, 10, 'transparent', { 'class': 'hit' });
         rowS += '<g class="desk-g">' + desk(L, x, y);
         if (v.tint) rowS += rect(x, y, L.DW, L.DD, 3, v.tint, { 'class': 'tint' });
-        rowS += deskProps(x, y, L.DW, hash(key + (st ? st.id : '')));
         rowS += '</g>';
         if (st) {
           rowS += txt(cx, y + 12.5, escx(st.name), { 'class': 'lbl', 'text-anchor': 'middle' });
