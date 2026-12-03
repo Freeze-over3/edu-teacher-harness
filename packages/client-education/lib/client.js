@@ -6392,15 +6392,16 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			state.settings.school = "上海市明思实验学校";
 			state.settings.teacher = { ...state.settings.teacher, name: "张老师", subject: "数学" };
 			const real = studentItems || [];
-			state.students = state.students.map((student, index) => {
-				const match = real[index];
-				return {
-					...student,
-					name: (match && match.name) || student.name,
-					no: (match && match.student_no) || student.no,
-					realId: (match && match.id) || "",
-				};
-			});
+			const templates = state.students || [];
+			// 座位上的学生必须来自真实花名册；没有真实学生的座位保持空位，不渲染演示头像。
+			state.students = real.length
+				? real.slice(0, templates.length).map((match, index) => ({
+					...templates[index],
+					name: match.name,
+					no: match.student_no,
+					realId: match.id,
+				}))
+				: [];
 			return state;
 		}
 
