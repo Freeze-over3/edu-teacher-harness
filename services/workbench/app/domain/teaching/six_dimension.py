@@ -388,25 +388,26 @@ def _risk_hits(db: Database, class_id: str, student_id: str, values: list[dict])
 
 def _class_structure(db: Database, class_id: str) -> dict | None:
     rows = db.query(
-        "SELECT score, full_score, exam_on FROM analysis_exams WHERE class_id = ? ORDER BY exam_on DESC",
+        "SELECT student_id, score, full_score, exam_on FROM analysis_exams WHERE class_id = ? ORDER BY exam_on DESC",
         (class_id,),
     )
     if not rows:
         return None
     latest = rows[0]
     latest_on = str(latest["exam_on"])
-    rates = []
+    by_student: dict[str, list[float]] = {}
     for row in rows:
         if str(row["exam_on"]) != latest_on:
             continue
         full = float(row["full_score"] or 0)
         if full > 0:
-            rates.append(float(row["score"]) / full * 100)
+            by_student.setdefault(str(row["student_id"]), []).append(float(row["score"]) / full * 100)
+    rates = [sum(values) / len(values) for values in by_student.values() if values]
     if not rates:
         return None
     mean = sum(rates) / len(rates)
     variance = sum((value - mean) ** 2 for value in rates) / len(rates)
-    return {"exam_on": str(latest["exam_on"]), "count": len(rates), "mean": _score(mean), "std": _score(math.sqrt(variance))}
+    return {"exam_on": latest_on, "count": len(rates), "mean": _score(mean), "std": _score(math.sqrt(variance))}
 
 
 def report(db: Database, class_id: str, student_id: str = "", subject: str = "") -> dict:
