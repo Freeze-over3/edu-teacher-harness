@@ -30,11 +30,11 @@ def test_d5_uses_behavior_facts_not_scale(client):
     ]})
     report = client.get(f"/api/analysis/classes/{class_id}/six-dimension").json()
     d5 = next(item for item in report["dimensions"] if item["key"] == "D5")
-    # D5 value 用行为事实（E/C/P 均值），不是量表合成（72.5）
-    assert d5["value"] == 76.7
-    # 量表分进入 detail 的 survey_reference（教师参考），不下心理评价结论
+    # 有完整标准化量表（α≥0.7）时可用 D5 量表分，同时保留行为事实明细
+    assert d5["value"] == 72.5
+    assert d5["detail"]["behavior_facts"]["E"] is not None
     assert d5["detail"]["survey_reference"]["efficacy"] is not None
-    assert "可观察行为事实" in d5["note"]
+    assert "量表" in d5["note"] or "行为事实" in d5["note"]
 
 
 def test_d6_risk_level_from_snapshots(client):

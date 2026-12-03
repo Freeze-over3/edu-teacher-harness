@@ -201,3 +201,112 @@ student_homework_stats
 - 作业中心页面：待确认
 - 统计接口：`services/workbench/app/domain/teaching/score_statistics.py`
 - 技能：`packages/composition/skills/score-diagnosis/`（只读，不修改）
+
+## 11. 当前已具备的后端能力
+
+作业中心不需要重新实现统计口径，现有后端已经提供：
+
+| 能力 | 函数 / 接口 | 状态 |
+|---|---|---|
+| 班级作业统计 | `score_statistics.class_homework_stats` | 已实现 |
+| 个体作业统计 | `score_statistics.student_homework_stats` | 已实现 |
+| 班级作业统计接口 | `GET /api/analysis/homework-stats` | 已实现 |
+| 个体作业统计接口 | `GET /api/analysis/homework-stats/students/{student_id}` | 已实现 |
+| 订正率降级 | `_correction_rate` | 已实现，无数据显示 null |
+| 错误点聚合 | 作业 `grade` / `questions` JSON | 已实现 |
+
+作业中心只需：
+
+1. 选择班级 / 学科 / 作业范围；
+2. 调统计接口；
+3. 展示确定性统计；
+4. 把统计 JSON 交给 `score-diagnosis` Prompt C/D 成文。
+
+## 12. 执行契约（避免重复计算）
+
+作业中心生成报告时按以下顺序执行：
+
+```text
+用户选择范围
+  → 本地调统计接口
+  → 页面展示提交率 / 正确率 / 知识点 / 订正率
+  → 前端整理固定统计 JSON
+  → 启动带 score-diagnosis 的会话
+  → 模型只按 Prompt C/D 成文
+```
+
+模型 prompt 必须包含：
+
+```text
+以下统计数据已由本机统计层确定性计算完成，是唯一数字来源；
+不得重新计算、不得补数、不得改口径、不得调用工具覆盖。
+```
+
+不要在 prompt 中要求模型重新调用：
+
+```text
+edu_homework_class_stats
+edu_homework_student_stats
+```
+
+否则会出现“模型再算一遍”与统计层不一致的问题。
+
+### 12.1 报告输入字段
+
+班级作业诊断至少传入：
+
+```json
+{
+  "submission": {},
+  "accuracy": {},
+  "knowledge": [],
+  "grades": {},
+  "correction_rate": null
+}
+```
+
+个体作业诊断至少传入：
+
+```json
+{
+  "submission": {},
+  "trend": [],
+  "mean_rate": 0,
+  "weak_points": [],
+  "correction_rate": null
+}
+```
+
+所有 null 保留 null，不能补 0。
+
+### 12.2 与班级育人的边界
+
+| 数据 | 归属 |
+|---|---|
+| 大考/段考班级诊断 | 班级育人 → 成绩诊断 |
+| 大考/段考个体诊断 | 班级育人 → 学生抽屉 → 成绩 |
+| 作业班级诊断 | 作业中心 |
+| 作业个体诊断 | 作业中心 |
+| 六维学情分析 | 班级育人 → 班级学情 / 学生抽屉学情分析 |
+
+作业中心不需要也不应该提供考试诊断入口；考试诊断统一由班级育人承载。
+
+## 13. 作业中心实现清单
+
+- [ ] 增加“作业诊断”入口
+- [ ] 在生成前调用 `/api/analysis/homework-stats`
+- [ ] 页面显示统计结果，而不是只显示按钮
+- [ ] 将固定统计 JSON 放入 prompt
+- [ ] prompt 明确禁止重算
+- [ ] 只输出教师端报告
+- [ ] 报告不出现学生姓名
+- [ ] 缺失数据写“未采集”
+- [ ] 不修改 `score-diagnosis` skill
+- [ ] 与班级育人成绩诊断共享班级/学科上下文
+
+## 14. 后续可对接项
+
+1. 班级作业诊断是否按“全部已确认作业”还是按选中的作业套题统计，需要产品确认。
+2. 作业 ↔ 考试交叉需要和班级育人成绩诊断共享考试统计范围。
+3. 个体作业诊断是否从学生作业明细直接打开，需要权限确认。
+4. 作业诊断报告是否需要保存为本地 Word/HTML，当前先走会话内 Markdown。

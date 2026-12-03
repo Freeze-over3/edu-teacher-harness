@@ -101,6 +101,8 @@ def _retention(rows: list[dict]) -> tuple[float | None, str]:
 
 
 def _gap(db: Database, mastery: dict[str, float], conf: float) -> tuple[float | None, str]:
+    if conf < 0.6:
+        return None, "置信度不足（conf < 0.6），前置缺口 G 不计算"
     graph = db.query("SELECT kp_id, prereq_kp_id FROM analysis_kp_graph")
     if not graph:
         return None, "未配置知识点前置关系（kp_graph），G 未计算"
@@ -109,16 +111,25 @@ def _gap(db: Database, mastery: dict[str, float], conf: float) -> tuple[float | 
         parents.setdefault(str(row["kp_id"]), set()).add(str(row["prereq_kp_id"]))
     if not parents:
         return None, "前置关系为空"
-    unmastered = 0
-    total = 0
-    for kp, prereqs in parents.items():
-        for prereq in prereqs:
-            total += 1
-            if mastery.get(prereq, 0) < 60 or conf < 0.6:
-                unmastered += 1
-    if total == 0:
-        return None, "前置关系为空"
-    return _score(unmastered / total * 100), ""
+
+    def ancestors(kp: str) -> set[str]:
+        found: set[str] = set()
+        stack = list(parents.get(kp, set()))
+        while stack:
+            current = stack.pop()
+            if current in found:
+                continue
+            found.add(current)
+            stack.extend(parents.get(current, set()))
+        return found
+
+    prerequisites: set[str] = set()
+    for kp in mastery:
+        prerequisites |= ancestors(kp)
+    if not prerequisites:
+        return None, "当前知识点没有可追溯的前置关系"
+    unmastered = sum(1 for prereq in prerequisites if mastery.get(prereq, 0) < 60)
+    return _score(unmastered / len(prerequisites) * 100), ""
 
 
 def _student_where(student_id: str) -> tuple[str, tuple]:
@@ -375,6 +386,29 @@ def _risk_hits(db: Database, class_id: str, student_id: str, values: list[dict])
     return hits
 
 
+def _class_structure(db: Database, class_id: str) -> dict | None:
+    rows = db.query(
+        "SELECT score, full_score, exam_on FROM analysis_exams WHERE class_id = ? ORDER BY exam_on DESC",
+        (class_id,),
+    )
+    if not rows:
+        return None
+    latest = rows[0]
+    latest_on = str(latest["exam_on"])
+    rates = []
+    for row in rows:
+        if str(row["exam_on"]) != latest_on:
+            continue
+        full = float(row["full_score"] or 0)
+        if full > 0:
+            rates.append(float(row["score"]) / full * 100)
+    if not rates:
+        return None
+    mean = sum(rates) / len(rates)
+    variance = sum((value - mean) ** 2 for value in rates) / len(rates)
+    return {"exam_on": str(latest["exam_on"]), "count": len(rates), "mean": _score(mean), "std": _score(math.sqrt(variance))}
+
+
 def report(db: Database, class_id: str, student_id: str = "", subject: str = "") -> dict:
     students = {str(row["id"]) for row in db.query("SELECT id FROM class_edu_students WHERE class_id = ? AND deleted_at IS NULL", (class_id,))}
     clause, extra = _student_where(student_id)
@@ -399,11 +433,13 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
     if mastery is None:
         d1 = None
         reasons.append("D1：没有带知识点标签的作答，未计算")
-    elif gap is None:
-        d1 = None
-        reasons.append("D1：缺前置知识关系，" + gap_note)
     else:
-        d1 = _score(0.5 * mastery + 0.3 * retention + 0.2 * (100 - gap))
+        reasons.append("D1：未提供课标课时占比，M̄ 按知识点等权平均")
+        if gap is None:
+            d1 = None
+            reasons.append("D1：缺前置知识关系，" + gap_note)
+        else:
+            d1 = _score(0.5 * mastery + 0.3 * retention + 0.2 * (100 - gap))
     dimensions.append({"key": "D1", "name": "知识掌握", "value": d1, "conf": conf, "detail": {"Mbar": mastery, "R": retention, "G": gap}, "note": retention_note + ("；" + gap_note if gap_note else "")})
 
     bloom: dict[int, list[bool]] = {}
@@ -424,8 +460,12 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
         s = sum(solo) / len(solo) / 4 * 100
         regular = sum(scenario["常规"]) / len(scenario["常规"]) * 100
         novel = sum(scenario["新情境"]) / len(scenario["新情境"]) * 100
-        t = max(0.0, min(100.0, novel / max(regular, 20) * 100))
-        d2 = _score(0.6 * bbar + 0.2 * s + 0.2 * t)
+        if regular < 20:
+            d2 = None
+            reasons.append("D2：常规题正确率 < 20%，迁移比 T 不参与合成，D2 未计算")
+        else:
+            t = max(0.0, min(100.0, novel / regular * 100))
+            d2 = _score(0.6 * bbar + 0.2 * s + 0.2 * t)
     dimensions.append({"key": "D2", "name": "认知与能力", "value": d2, "conf": conf, "detail": {}, "note": ""})
 
     trend = _trend(db, class_id, student_id, subject)
@@ -465,24 +505,24 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
             reasons.append("D4：行为子项不齐，未计算")
     dimensions.append({"key": "D4", "name": "学习行为与投入", "value": d4, "conf": _conf(behavior["count"] if behavior else 0), "detail": behavior or {}, "note": ""})
 
-    # D5 事实维度：AI 只报可观察行为事实（投入/订正/执行），不下心理评价结论；
-    # 量表分仅作 detail 的「教师参考」，不参与 D5 的 value 合成。
+    # D5：有完整标准化量表（各构念 α≥0.7）时计算量表分；
+    # 无量表时不出 D5 分，只把可观察行为事实放进 detail，供教师参考。
     surveys = _surveys(db, class_id, student_id) if not subject else None
-    proxy = _d5_behavior_proxy(db, class_id, student_id) if not subject else None
+    behavior_facts = _behavior(db, class_id, student_id) if not subject else None
     if subject:
         d5 = None
         reasons.append("D5：单科视图不计算")
-    elif proxy is not None:
-        d5 = _score(proxy)
-        reasons.append("D5：采用可观察行为事实（投入/订正/执行），不下心理评价结论")
+    elif surveys and all(surveys.get(key) is not None for key in ("efficacy", "attribution", "mindset", "anxiety")):
+        d5 = _score(0.3 * surveys["efficacy"] + 0.3 * surveys["attribution"] + 0.2 * surveys["mindset"] + 0.2 * (100 - surveys["anxiety"]))
+        reasons.append("D5：使用标准化量表（各构念 α ≥ 0.7），仅作教师参考")
     else:
         d5 = None
-        reasons.append("D5：没有可观察行为事实数据，未计算")
-    detail = {"survey_reference": surveys or None}
-    dimensions.append({"key": "D5", "name": "情意态度", "value": d5, "conf": _conf(behavior["count"] if behavior else 0), "detail": detail, "note": "可观察行为事实；量表分仅作教师参考，不下心理评价结论"})
+        reasons.append("D5：无完整标准化量表，不出 D5 分；仅输出可观察行为事实")
+    detail = {"survey_reference": surveys or None, "behavior_facts": behavior_facts or None}
+    dimensions.append({"key": "D5", "name": "情意态度", "value": d5, "conf": _conf(behavior["count"] if behavior else 0), "detail": detail, "note": "可观察行为事实，非心理测量；无完整标准化量表时不出 D5 分"})
 
     snapshots = [] if subject else db.query("SELECT d1,d2,d3,d4,d5,d6,computed_at,detail FROM analysis_snapshots WHERE class_id = ?" + clause + " ORDER BY computed_at DESC LIMIT 4", (class_id, *extra))
-    values = [dict(row) for row in snapshots if all(row[key] is not None for key in ("d1", "d2", "d3", "d4", "d5", "d6"))]
+    values = [dict(row) for row in snapshots if all(row[key] is not None for key in ("d1", "d2", "d3", "d4", "d5"))]
     risk_hits: list[str] = []
     risk_level = None
     if len(values) < 4:
@@ -518,11 +558,16 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
             "D4/D5/D6 合成公式与风险规则按规格 §4/§5/§6.2 执行",
             "背景变量（睡眠、家庭支持、班级氛围）永不打分",
         ],
+        "class_structure": _class_structure(db, class_id) if not student_id and not subject else None,
+        "knowledge_points": [
+            {"kp": key, "mastery": value}
+            for key, value in sorted(kp_values.items(), key=lambda item: item[1])
+        ],
         "gates": [
             {"key": "attempts", "label": "结构化作答明细", "ok": attempts_n > 0},
             {"key": "valid", "label": "无效作答剔除", "ok": valid_checked},
             {"key": "conf", "label": "有效观测次数满足 conf", "ok": conf >= 0.6},
-            {"key": "d5", "label": "D5 可观察行为事实", "ok": proxy is not None},
-            {"key": "consent", "label": "监护人授权", "ok": False},
+            {"key": "d5", "label": "D5 数据口径（量表 α≥0.7 或行为事实）", "ok": d5 is not None or bool(behavior_facts and any(behavior_facts.get(key) is not None for key in ("E", "C", "P", "M")))},
+            {"key": "consent", "label": "个体数据授权（班级聚合无需）", "ok": not student_id},
         ],
     }

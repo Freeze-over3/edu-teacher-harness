@@ -7169,6 +7169,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						"报告模式：" + mode + "。以下数据已由本机确定性统计后端计算完成，是唯一数字来源；不得重新计算、不得补数、不得改置信度或门禁结论。",
 						"数据来自本机班级六维聚合接口，是班级层级的聚合数据，不含学生个人明细。",
 						"请严格按 k12-student-analysis 的班级报告强制章节输出：一屏结论、班级结构、共性短板、共性 vs 分化、重点关注名单规模（只写人数和占比，不点名）、优势与保护因素、干预建议、局限与待核对项。",
+						"班级结构优先引用 class_structure（人数、均分、标准差）；共性短板和优势引用 knowledge_points；结构分布引用 layers；D6 使用风险等级，不把它写成 0–100 分。",
 						"报告首页首行固定写：「本报告为 AI 辅助分析初稿，须经教师复核确认后方可用于教学决策」。",
 						"数据不足的维度写「数据不足，走定性」或「该数据未采集」，不要补默认分；不要输出单一合成总分；D6 不参与合成；背景变量不打分。",
 						"错因结论标「疑似」，并附教师确认位（同意 / 修正 / 推翻）；每条结论后给「下一步：」可执行动作。",
@@ -8298,7 +8299,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						distribution: stat.distribution,
 						knowledge: stat.knowledge,
 						layers: stat.layers,
-						critical: { count: critical.length, pass: critical.filter((item) => item.kind === "pass").length, excellent: critical.filter((item) => item.kind === "excellent").length },
+						critical: critical.map((item) => ({ student_id: item.student_id, rate: item.rate, kind: item.kind })),
 						quality: stat.quality,
 						rank_distribution: stat.rank_distribution,
 						trend: stat.trend,
@@ -8307,7 +8308,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						"先加载 score-diagnosis 技能。",
 						"为试卷「" + (currentPaper ? currentPaper.name : paperId) + "」生成班级诊断报告。",
 						"以下统计数据已由本机统计层（score_statistics）确定性计算完成，是唯一数字来源。不得重新计算、不得补数、不得改口径、不得用工具结果覆盖。",
-						"按技能 Prompt A 的章节结构输出 Markdown；需重点关注只写人数和分布类别，不输出学生姓名或学号。",
+						"按技能 Prompt A 的章节结构输出 Markdown；需重点关注只写学号（脱敏）和分布类别，不输出学生姓名。",
 						"统计数据：" + JSON.stringify(aggregate),
 					].join("\n");
 					const started = await startSession(prompt, {});

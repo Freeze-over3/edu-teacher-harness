@@ -71,8 +71,9 @@ def test_report_with_data_computes_available_dimensions(client):
     assert by_key["D2"]["value"] is not None
     assert by_key["D3"]["value"] is not None
     assert by_key["D4"]["value"] is not None
-    # 无量表时 D5 采用可观察行为事实（E/C/P 均值），不再返回 None
-    assert by_key["D5"]["value"] is not None
+    # 无量表时 D5 只输出可观察行为事实，不折算成量表分
+    assert by_key["D5"]["value"] is None
+    assert by_key["D5"]["detail"]["behavior_facts"]["E"] is not None
     assert any("可观察行为事实" in reason for reason in report["reasons"])
     assert by_key["D6"]["value"] is None
     assert report["weakest"] is not None
