@@ -399,6 +399,37 @@ def _class_structure(db: Database, class_id: str) -> dict | None:
     return {"exam_on": latest_on, "count": len(rates), "mean": _score(mean), "std": _score(math.sqrt(variance))}
 
 
+def _focus_counts(db: Database, class_id: str) -> dict | None:
+    rows = db.query(
+        "SELECT student_id, score, full_score, exam_on FROM analysis_exams WHERE class_id = ? ORDER BY exam_on DESC",
+        (class_id,),
+    )
+    if not rows:
+        return None
+    latest_on = str(rows[0]["exam_on"])
+    by_student: dict[str, list[float]] = {}
+    for row in rows:
+        if str(row["exam_on"]) != latest_on:
+            continue
+        full = float(row["full_score"] or 0)
+        if full > 0:
+            by_student.setdefault(str(row["student_id"]), []).append(float(row["score"]) / full * 100)
+    rates = [sum(values) / len(values) for values in by_student.values() if values]
+    if not rates:
+        return None
+    pass_near = sum(1 for value in rates if 55 <= value < 60)
+    excellent_near = sum(1 for value in rates if 82 <= value < 85)
+    low = sum(1 for value in rates if value < 40)
+    return {
+        "exam_on": latest_on,
+        "student_count": len(rates),
+        "pass_near": pass_near,
+        "excellent_near": excellent_near,
+        "low": low,
+        "attention_total": pass_near + excellent_near,
+    }
+
+
 def report(db: Database, class_id: str, student_id: str = "", subject: str = "") -> dict:
     students = {str(row["id"]) for row in db.query("SELECT id FROM class_edu_students WHERE class_id = ? AND deleted_at IS NULL", (class_id,))}
     clause, extra = _student_where(student_id)
@@ -549,6 +580,7 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
             "背景变量（睡眠、家庭支持、班级氛围）永不打分",
         ],
         "class_structure": _class_structure(db, class_id) if not student_id and not subject else None,
+        "focus_counts": _focus_counts(db, class_id) if not student_id and not subject else None,
         "knowledge_points": [
             {"kp": key, "mastery": value}
             for key, value in sorted(kp_values.items(), key=lambda item: item[1])
