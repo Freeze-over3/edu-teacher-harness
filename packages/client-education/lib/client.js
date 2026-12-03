@@ -6848,6 +6848,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 		const onStageMove = (event) => {
 			if (dragRef.current) return;
+			if (mode !== "daily") { setHover(null); return; }
 			const stage = stageRef.current;
 			if (!stage) return;
 			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
@@ -7104,7 +7105,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			style: { width: scene.L.W + "px", height: scene.L.H + "px", transform: "translate(" + Math.round(view.x) + "px," + Math.round(view.y) + "px) scale(" + view.s + ")" },
 			dangerouslySetInnerHTML: { __html: scene.svg },
 		});
-		const hoverCard = hover && hoverStudent && !openStudent
+		const hoverCard = mode === "daily" && hover && hoverStudent && !openStudent
 			? h("div", { className: "classroom-hover-card", style: { left: hover.x + "px", top: hover.y + "px" }, onMouseDown: (event) => event.stopPropagation() },
 				h("div", { className: "classroom-hover-name" }, hoverStudent.name),
 				h("div", { className: "classroom-hover-meta" }, [hoverStudent.no, hoverStudent.seat ? "第" + (Number(hoverStudent.seat.split("-")[0]) + 1) + "排" : "未排座"].filter(Boolean).join(" · ")),
