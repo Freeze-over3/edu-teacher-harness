@@ -748,7 +748,7 @@ const CLASSROOM_ART = (function () {
         var x = L.seatX(c2), y = L.seatY(r2), cx = L.headX(c2), cy = L.headY(r2);
         var v = (st && data.views && data.views[st.id]) || {};
         var cls = 'seat' + (st ? ' has' : ' empty') + (v.cls ? ' ' + v.cls : '');
-        rowS += '<g class="' + cls + '" data-seat="' + key + '"' + (st ? ' data-sid="' + st.id + '"' : '') + '>';
+        rowS += '<g class="' + cls + '" data-seat="' + key + '"' + (st ? ' data-sid="' + st.id + '" tabindex="0" role="button" aria-label="' + escx(st.name) + '，打开档案"' : '') + '>';
         rowS += rect(x + 2, y - 6, L.DW - 4, L.ROW - 4, 10, 'transparent', { 'class': 'hit' });
         rowS += '<g class="desk-g">' + desk(L, x, y);
         if (v.tint) rowS += rect(x, y, L.DW, L.DD, 3, v.tint, { 'class': 'tint' });
@@ -6699,6 +6699,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		const [examId, setExamId] = React.useState("");
 		const [openSid, setOpenSid] = React.useState("");
 		const [hover, setHover] = React.useState(null);
+		const hoverTimers = React.useRef({ open: 0, swap: 0, close: 0 });
+		const hoverRef = React.useRef({ openSid: "", pendingSid: "", swapSid: "" });
 		const [pickedSeat, setPickedSeat] = React.useState("");
 		const [seatUndo, setSeatUndo] = React.useState(null);
 		const [gradeMessage, setGradeMessage] = React.useState("");
@@ -6830,9 +6832,10 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 		const onStageClick = (event) => {
 			if (suppressClickRef.current) { suppressClickRef.current = false; return; }
+			if (event.target && event.target.closest && event.target.closest(".classroom-hover-card")) return;
 			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
 			const sid = target && target.getAttribute("data-sid");
-			if (!target) return;
+			if (!target) { hideHover(); return; }
 			const key = target.getAttribute("data-seat") || "";
 			if (mode === "seat") {
 				const student = sid ? seatStudent(sid) : null;
@@ -6847,17 +6850,128 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			if (sid) setOpenSid(sid);
 		};
 
+		const clearHoverTimer = (key) => {
+			if (hoverTimers.current[key]) {
+				clearTimeout(hoverTimers.current[key]);
+				hoverTimers.current[key] = 0;
+			}
+		};
+		const hideHover = () => {
+			clearHoverTimer("open");
+			clearHoverTimer("swap");
+			clearHoverTimer("close");
+			hoverRef.current = { openSid: "", pendingSid: "", swapSid: "" };
+			setHover(null);
+		};
+		const hoverPoint = (stage, event) => {
+			const rect = stage.getBoundingClientRect();
+			return {
+				x: Math.max(8, Math.min(stage.clientWidth - 208, event.clientX - rect.left + 14)),
+				y: Math.max(8, Math.min(stage.clientHeight - 96, event.clientY - rect.top - 10)),
+			};
+		};
+		const showHover = (sid, point) => {
+			clearHoverTimer("open");
+			clearHoverTimer("swap");
+			clearHoverTimer("close");
+			hoverRef.current = { openSid: sid, pendingSid: sid, swapSid: "" };
+			setHover({ sid, x: point.x, y: point.y });
+		};
+		const scheduleHoverClose = () => {
+			if (!hoverRef.current.openSid) {
+				clearHoverTimer("open");
+				hoverRef.current.pendingSid = "";
+				return;
+			}
+			clearHoverTimer("swap");
+			clearHoverTimer("close");
+			hoverTimers.current.close = setTimeout(hideHover, 300);
+		};
 		const onStageMove = (event) => {
 			if (dragRef.current) return;
-			if (mode !== "daily") { setHover(null); return; }
+			if (mode !== "daily") { hideHover(); return; }
 			const stage = stageRef.current;
 			if (!stage) return;
-			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
-			const sid = target && target.getAttribute("data-sid");
-			if (!sid) { setHover(null); return; }
-			const rect = stage.getBoundingClientRect();
-			setHover({ sid, x: event.clientX - rect.left + 14, y: event.clientY - rect.top - 10 });
+			const target = event.target && event.target.closest ? event.target.closest(".seat, .classroom-hover-card") : null;
+			if (!target) { scheduleHoverClose(); return; }
+			if (target.closest(".classroom-hover-card")) {
+				clearHoverTimer("close");
+				clearHoverTimer("swap");
+				return;
+			}
+			const sid = target.getAttribute("data-sid");
+			if (!sid) { scheduleHoverClose(); return; }
+			const point = hoverPoint(stage, event);
+			const active = hoverRef.current.openSid;
+			if (active === sid) {
+				clearHoverTimer("close");
+				clearHoverTimer("swap");
+				return;
+			}
+			clearHoverTimer("close");
+			if (active) {
+				if (hoverRef.current.swapSid === sid) return;
+				clearHoverTimer("swap");
+				hoverRef.current.swapSid = sid;
+				hoverTimers.current.swap = setTimeout(() => {
+					if (hoverRef.current.openSid && hoverRef.current.swapSid === sid) showHover(sid, point);
+				}, 60);
+				return;
+			}
+			if (hoverRef.current.pendingSid === sid) return;
+			clearHoverTimer("open");
+			hoverRef.current.pendingSid = sid;
+			hoverTimers.current.open = setTimeout(() => {
+				if (!hoverRef.current.openSid && hoverRef.current.pendingSid === sid) showHover(sid, point);
+			}, 700);
 		};
+		const onStageKeyDown = (event) => {
+			if (event.key === "Escape" && hoverRef.current.openSid) {
+				event.preventDefault();
+				hideHover();
+				return;
+			}
+			if (mode !== "daily" || (event.key !== "Enter" && event.key !== " ")) return;
+			const seat = event.target && event.target.closest ? event.target.closest(".seat") : null;
+			const sid = seat && seat.getAttribute("data-sid");
+			if (!sid) return;
+			event.preventDefault();
+			setOpenSid(sid);
+			hideHover();
+		};
+		const onStageFocus = (event) => {
+			if (mode !== "daily") return;
+			const stage = stageRef.current;
+			const seat = event.target && event.target.closest ? event.target.closest(".seat") : null;
+			const sid = seat && seat.getAttribute("data-sid");
+			if (!stage || !sid) return;
+			const rect = stage.getBoundingClientRect();
+			const seatRect = seat.getBoundingClientRect();
+			showHover(sid, {
+				x: Math.max(8, Math.min(stage.clientWidth - 208, seatRect.left - rect.left + 14)),
+				y: Math.max(8, Math.min(stage.clientHeight - 96, seatRect.top - rect.top - 10)),
+			});
+		};
+		React.useEffect(() => () => {
+			clearHoverTimer("open");
+			clearHoverTimer("swap");
+			clearHoverTimer("close");
+		}, []);
+		React.useEffect(() => {
+			if (!hover) return undefined;
+			const onOutside = (event) => {
+				const target = event.target;
+				if (target && target.closest && (target.closest(".classroom-hover-card") || target.closest(".seat"))) return;
+				hideHover();
+			};
+			const onEscape = (event) => { if (event.key === "Escape") hideHover(); };
+			document.addEventListener("pointerdown", onOutside, true);
+			document.addEventListener("keydown", onEscape, true);
+			return () => {
+				document.removeEventListener("pointerdown", onOutside, true);
+				document.removeEventListener("keydown", onEscape, true);
+			};
+		}, [hover]);
 
 		const hoverStudent = hover ? seatStudent(hover.sid) : null;
 		const openStudent = (state.students || []).find((student) => student.id === openSid) || null;
@@ -7107,10 +7221,19 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			dangerouslySetInnerHTML: { __html: scene.svg },
 		});
 		const hoverCard = mode === "daily" && hover && hoverStudent && !openStudent
-			? h("div", { className: "classroom-hover-card", style: { left: hover.x + "px", top: hover.y + "px" }, onMouseDown: (event) => event.stopPropagation() },
+			? h("div", {
+				className: "classroom-hover-card",
+				style: { left: hover.x + "px", top: hover.y + "px" },
+				role: "dialog",
+				"aria-label": hoverStudent.name + " 学生卡片",
+				onMouseEnter: () => { clearHoverTimer("close"); clearHoverTimer("swap"); },
+				onMouseLeave: scheduleHoverClose,
+				onKeyDown: (event) => { if (event.key === "Escape") { event.preventDefault(); hideHover(); } },
+				onMouseDown: (event) => event.stopPropagation(),
+			},
 				h("div", { className: "classroom-hover-name" }, hoverStudent.name),
 				h("div", { className: "classroom-hover-meta" }, [hoverStudent.no, hoverStudent.seat ? "第" + (Number(hoverStudent.seat.split("-")[0]) + 1) + "排" : "未排座"].filter(Boolean).join(" · ")),
-				h("button", { className: "btn btn-sm btn-dark", onClick: () => { setOpenSid(hoverStudent.id); setHover(null); } }, "查看档案"))
+				h("button", { className: "btn btn-sm btn-dark", onClick: () => { setOpenSid(hoverStudent.id); hideHover(); } }, "查看档案"))
 			: null;
 
 		return h("div", { className: "app" },
@@ -7121,13 +7244,16 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						ref: stageRef,
 						onClick: onStageClick,
 						onMouseMove: onStageMove,
-						onMouseLeave: () => setHover(null),
+						onMouseLeave: scheduleHoverClose,
 						onMouseDown: onStageMouseDown,
+						onKeyDown: onStageKeyDown,
+						onFocus: onStageFocus,
+						onBlur: (event) => { if (!event.currentTarget.contains(event.relatedTarget)) scheduleHoverClose(); },
 					}, sceneInner, hoverCard),
 					h("div", { className: "dock" },
 						subbar,
 						h("div", { className: "seg" }, CLASSROOM_MODES.map(([key, label]) =>
-							h("button", { key, className: mode === key ? "on" : "", onClick: () => { setMode(key); setOpenSid(""); setHover(null); setPickedSeat(""); } }, label)))),
+							h("button", { key, className: mode === key ? "on" : "", onClick: () => { setMode(key); setOpenSid(""); hideHover(); setPickedSeat(""); } }, label)))),
 					openStudent
 						? h(ClassroomStudentDrawer, { state, sid: openStudent.id, classId, onClose: () => setOpenSid(""), onDiagnosis: setDiagnosisStudent })
 						: null,
@@ -7299,7 +7425,10 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						".stage{position:absolute!important;inset:0!important}",
 						".seg button.on,.dock .seg button.on{background:#171717!important;color:#fff!important}",
 						".dock .seg button{color:#52525b}",
-						".classroom-hover-card{position:absolute;z-index:30;width:190px;padding:12px 14px;border:1px solid #ececea;border-radius:14px;background:#fff;box-shadow:0 18px 44px -18px rgba(0,0,0,.38);pointer-events:auto}",
+						".classroom-hover-card{position:absolute;z-index:30;width:190px;padding:12px 14px;border:1px solid #ececea;border-radius:14px;background:#fff;box-shadow:0 18px 44px -18px rgba(0,0,0,.38);pointer-events:auto;animation:classroom-hover-in 200ms cubic-bezier(.16,1,.3,1) both}",
+						"@keyframes classroom-hover-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}",
+						"@media (prefers-reduced-motion:reduce){.classroom-hover-card{animation:none!important}}",
+						".seat:focus-visible .hit{stroke:#171717;stroke-width:2}",
 						".classroom-hover-name{font-size:14px;font-weight:650;color:#171717}",
 						".classroom-hover-meta{font-size:11.5px;color:#77756f;margin:3px 0 9px}",
 						".classroom-hover-card .btn{height:28px;padding:0 10px;width:100%;background:#171717!important;color:#fff!important;border:0!important;border-radius:8px!important}",
@@ -8912,6 +9041,144 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			document.addEventListener("keydown", (event) => { if (event.key === "Escape") closePopover(); });
 		}
 
+		/** 共享 hover label：把教师工作台内的原生 title 统一成 500ms/400ms 的可控提示。 */
+		function installHoverTips() {
+			if (typeof window === "undefined" || typeof document === "undefined" || window.__eduHoverTipsInstalled) return;
+			window.__eduHoverTipsInstalled = true;
+			const tip = document.createElement("div");
+			if (!tip || typeof tip.setAttribute !== "function" || !tip.style) return;
+			tip.id = "edu-hover-tip";
+			tip.setAttribute("role", "tooltip");
+			tip.style.cssText = "position:fixed;z-index:2147483646;max-width:280px;padding:6px 8px;border-radius:8px;background:#171717;color:#fff;font-size:12px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:0;transform:translateY(2px);pointer-events:none;transition:opacity 60ms ease,transform 60ms ease;";
+			document.body.appendChild(tip);
+			let openTimer = 0;
+			let hideTimer = 0;
+			let touchTimer = 0;
+			let active = null;
+			let pending = null;
+			let lastHide = 0;
+			const isTeacherNode = (node) => {
+				if (!node || node.nodeType !== 1) return false;
+				const cls = typeof node.className === "string" ? node.className : (node.getAttribute("class") || "");
+				return !!node.closest(".edu-page, .edu-notify-center, .edu-cloud-panel, .edu-session-head, .edu-brand, .edu-footer-icon, .edu-cloud-trigger, .edu-preview-modal, [class*='classroom-'], [class*='hw-']") || /(^|\s)(edu-|hw-|classroom-|dr-|modal-|btn)/.test(cls);
+			};
+			const convertTitle = (node) => {
+				if (!node || node.nodeType !== 1 || !node.getAttribute) return;
+				const title = (node.getAttribute("title") || "").trim();
+				if (!title || !isTeacherNode(node)) return;
+				if (!node.getAttribute("data-edu-tip")) node.setAttribute("data-edu-tip", title);
+				node.removeAttribute("title");
+			};
+			const triggerOf = (event) => {
+				let node = event.target;
+				if (node && node.nodeType !== 1) node = node.parentElement;
+				if (!node || !node.closest) return null;
+				const raw = node.closest("[title]");
+				if (raw) convertTitle(raw);
+				return node.closest("[data-edu-tip]");
+			};
+			const place = (node) => {
+				const rect = node.getBoundingClientRect();
+				const width = tip.offsetWidth || 180;
+				const height = tip.offsetHeight || 28;
+				const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.left + rect.width / 2 - width / 2));
+				let top = rect.bottom + 8;
+				if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 8);
+				tip.style.left = Math.round(left) + "px";
+				tip.style.top = Math.round(top) + "px";
+			};
+			const hide = () => {
+				clearTimeout(openTimer);
+				clearTimeout(hideTimer);
+				openTimer = 0;
+				hideTimer = 0;
+				if (active && active.removeAttribute) active.removeAttribute("aria-describedby");
+				active = null;
+				pending = null;
+				lastHide = Date.now();
+				tip.classList.remove("on");
+				tip.style.transitionDuration = "60ms";
+			};
+			const show = (node) => {
+				clearTimeout(openTimer);
+				clearTimeout(hideTimer);
+				openTimer = 0;
+				hideTimer = 0;
+				if (!node || !node.getAttribute("data-edu-tip")) return;
+				const text = node.getAttribute("data-edu-tip");
+				if (active && active !== node && active.removeAttribute) active.removeAttribute("aria-describedby");
+				active = node;
+				pending = null;
+				node.setAttribute("aria-describedby", tip.id);
+				tip.textContent = text;
+				place(node);
+				tip.style.transitionDuration = "140ms";
+				tip.classList.add("on");
+			};
+			const schedule = (node, immediate) => {
+				if (!node || node === active) return;
+				clearTimeout(openTimer);
+				clearTimeout(hideTimer);
+				pending = node;
+				if (immediate || active || Date.now() - lastHide < 400) show(node);
+				else openTimer = setTimeout(() => show(node), 500);
+			};
+			const attach = (root) => {
+				if (!root || !root.querySelectorAll) return;
+				root.querySelectorAll("[title]").forEach(convertTitle);
+			};
+			attach(document);
+			if (typeof MutationObserver === "function") {
+				new MutationObserver((mutations) => {
+					for (const mutation of mutations) {
+						if (mutation.type === "attributes") convertTitle(mutation.target);
+						else attach(mutation.target);
+					}
+				}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["title"] });
+			}
+			document.addEventListener("mouseover", (event) => {
+				const node = triggerOf(event);
+				if (!node) return;
+				if (event.relatedTarget && node.contains(event.relatedTarget)) return;
+				schedule(node, false);
+			}, true);
+			document.addEventListener("mouseout", (event) => {
+				const node = triggerOf(event);
+				if (!node || event.relatedTarget && node.contains(event.relatedTarget)) return;
+				if (node !== active && node !== pending) return;
+				clearTimeout(openTimer);
+				openTimer = 0;
+				pending = null;
+				if (node === active) {
+					clearTimeout(hideTimer);
+					hideTimer = setTimeout(hide, 60);
+				}
+			}, true);
+			document.addEventListener("focusin", (event) => {
+				const node = triggerOf(event);
+				if (node) schedule(node, true);
+			}, true);
+			document.addEventListener("focusout", (event) => {
+				const node = triggerOf(event);
+				if (node && node === active) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 60); }
+			}, true);
+			document.addEventListener("keydown", (event) => {
+				if (event.key === "Escape") hide();
+			}, true);
+			document.addEventListener("mousedown", (event) => {
+				const node = triggerOf(event);
+				if (node && node === active) hide();
+			}, true);
+			document.addEventListener("pointerdown", (event) => {
+				if (event.pointerType !== "touch") return;
+				const node = triggerOf(event);
+				if (!node) return;
+				clearTimeout(touchTimer);
+				touchTimer = setTimeout(() => schedule(node, true), 500);
+			}, true);
+			document.addEventListener("pointerup", () => { clearTimeout(touchTimer); touchTimer = 0; }, true);
+		}
+
 		function installMotion() {
 			if (window.__eduMotionInstalled) return;
 			if (!document || typeof document.addEventListener !== "function") return;
@@ -9104,6 +9371,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				}
 			}, true);
 			ensureStyle();
+			installHoverTips();
 			installMotion();
 			installFileContextMenu(ctx);
 			ensureShellChrome();
