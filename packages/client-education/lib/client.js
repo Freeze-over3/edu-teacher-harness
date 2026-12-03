@@ -6513,7 +6513,8 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
 		})();
 		const records = (state.records || []).filter((record) => record.sid === sid).sort((a, b) => String(a.date) < String(b.date) ? 1 : -1);
 		const parents = demo.parents || [];
-		const tabList = [["overview", "概览"], ["profile", "档案"], ["scores", "成绩"], ["analysis", "学情分析"], ["monthly", "月度点评"]];
+		const tabList = [["overview", "概览"], ["profile", "档案"], ["scores", "成绩"], ["analysis", "学情分析"], ["monthly", "月度点评"]]
+			.filter(([key]) => key !== "analysis" || !!realId);
 
 		const trendChart = () => {
 			if (!trend.some((item) => item.rate !== null)) return h("div", { className: "muted", style: { padding: "24px 0" } }, "暂无成绩");
@@ -6552,15 +6553,17 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose }) {
 					h("div", { className: "k" }, "生日"),
 					h("div", { className: "v", style: { fontSize: "19px" } }, birthday),
 					h("div", { className: "d muted" }, birthdayDays == null ? "未填写" : birthdayDays === 0 ? "就是今天" : birthdayDays + " 天后"))),
-			h("div", { className: "grid2" },
+			h("div", { className: "grid2", style: realId ? undefined : { gridTemplateColumns: "1fr" } },
 				h("div", { className: "panel" },
 					h("div", { className: "panel-title" }, "总分得分率"),
 					h("div", { className: "panel-sub" }, "与班级平均对比"),
 					trendChart()),
-				h("div", { className: "panel" },
-					h("div", { className: "panel-title" }, "学情分析"),
-					h("div", { className: "panel-sub" }, "六维学习状态"),
-					realId ? h(OverviewRadar, { studentId: realId, studentName: demo.name }) : h("div", { className: "muted", style: { padding: "18px 0" } }, "该座位还没有绑定真实学生"))),
+				realId
+					? h("div", { className: "panel" },
+						h("div", { className: "panel-title" }, "学情分析"),
+						h("div", { className: "panel-sub" }, "六维学习状态"),
+						h(OverviewRadar, { studentId: realId, studentName: demo.name }))
+					: null),
 			h("div", { className: "panel", style: { marginTop: "16px" } },
 				h("div", { className: "info-grid" },
 					h("div", { className: "k" }, "学习情况"), h("div", null, demo.study || "未填写"),
