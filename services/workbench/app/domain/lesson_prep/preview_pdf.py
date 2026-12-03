@@ -6,12 +6,20 @@ import hashlib
 import io
 import shutil
 import subprocess
+import threading
 import uuid
 from pathlib import Path
 
 from app.core.errors import BadRequest, AppError
 
 TIMEOUT = 180
+_LOCKS: dict[str, threading.Lock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _key_lock(key: str) -> threading.Lock:
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(key, threading.Lock())
 
 
 def _find_cli(start: Path) -> Path:
@@ -22,17 +30,55 @@ def _find_cli(start: Path) -> Path:
     raise AppError(500, "libreoffice_kit_missing", "找不到内置的 libreoffice-kit")
 
 
-def render_pdf(settings, *, filename: str, body: bytes) -> bytes:
+def _cache_key(body: bytes, cache_key: str | None) -> str:
+    if cache_key:
+        return "k-" + hashlib.sha256(cache_key.encode("utf-8")).hexdigest()
+    return hashlib.sha256(body).hexdigest()
+
+
+def _pdf_cache_path(settings, key: str) -> Path:
+    return settings.files_dir / "previews" / f"{key}.pdf"
+
+
+def _page_cache_path(settings, key: str, page_no: int) -> Path:
+    return settings.files_dir / "previews" / "pages" / key / f"{page_no}.png"
+
+
+def cached_page(settings, *, cache_key: str, page_no: int) -> bytes | None:
+    cached = _page_cache_path(settings, _cache_key(b"", cache_key), page_no)
+    return cached.read_bytes() if cached.is_file() else None
+
+
+def cached_page_count(settings, *, cache_key: str) -> int | None:
+    import fitz
+    cached = _pdf_cache_path(settings, _cache_key(b"", cache_key))
+    if not cached.is_file():
+        return None
+    document = fitz.open(stream=cached.read_bytes(), filetype="pdf")
+    try:
+        return int(document.page_count)
+    finally:
+        document.close()
+
+
+def render_pdf(settings, *, filename: str, body: bytes, cache_key: str | None = None) -> bytes:
     suffix = Path(filename).suffix.lower()
     if suffix not in (".docx", ".pptx"):
         raise BadRequest("只支持预览 .docx 与 .pptx", code="unsupported_preview")
-    digest = hashlib.sha256(body).hexdigest()
+    digest = _cache_key(body, cache_key)
     cache_dir = settings.files_dir / "previews"
     cache_dir.mkdir(parents=True, exist_ok=True)
     cached = cache_dir / f"{digest}.pdf"
     if cached.is_file():
         return cached.read_bytes()
 
+    with _key_lock(digest):
+        if cached.is_file():
+            return cached.read_bytes()
+        return _render_pdf_locked(settings, body=body, suffix=suffix, cached=cached, cache_dir=cache_dir)
+
+
+def _render_pdf_locked(settings, *, body: bytes, suffix: str, cached: Path, cache_dir: Path) -> bytes:
     node = shutil.which("node")
     if not node:
         raise AppError(500, "node_missing", "本机没有 Node.js，无法渲染 PDF 预览")
@@ -61,9 +107,9 @@ def render_pdf(settings, *, filename: str, body: bytes) -> bytes:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def page_count(settings, *, filename: str, body: bytes) -> int:
+def page_count(settings, *, filename: str, body: bytes, cache_key: str | None = None) -> int:
     import fitz
-    payload = render_pdf(settings, filename=filename, body=body)
+    payload = render_pdf(settings, filename=filename, body=body, cache_key=cache_key)
     document = fitz.open(stream=payload, filetype="pdf")
     try:
         return int(document.page_count)
@@ -71,14 +117,14 @@ def page_count(settings, *, filename: str, body: bytes) -> int:
         document.close()
 
 
-def render_page(settings, *, filename: str, body: bytes, page_no: int) -> bytes:
+def render_page(settings, *, filename: str, body: bytes, page_no: int, cache_key: str | None = None) -> bytes:
     import fitz
-    digest = hashlib.sha256(body).hexdigest()
+    digest = _cache_key(body, cache_key)
     page_cache = settings.files_dir / "previews" / "pages" / digest
     cached = page_cache / f"{page_no}.png"
     if cached.is_file():
         return cached.read_bytes()
-    payload = render_pdf(settings, filename=filename, body=body)
+    payload = render_pdf(settings, filename=filename, body=body, cache_key=cache_key)
     document = fitz.open(stream=payload, filetype="pdf")
     try:
         if page_no < 1 or page_no > document.page_count:
@@ -93,4 +139,4 @@ def render_page(settings, *, filename: str, body: bytes, page_no: int) -> bytes:
         document.close()
 
 
-__all__ = ["page_count", "render_page", "render_pdf"]
+__all__ = ["cached_page", "cached_page_count", "page_count", "render_page", "render_pdf"]

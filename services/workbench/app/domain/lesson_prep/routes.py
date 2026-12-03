@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
+import threading
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -18,6 +20,24 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import BadRequest, Conflict
 from app.domain.lesson_prep import files, preview, preview_pdf, service, spec
+
+_PREWARMED: set[str] = set()
+
+
+def _warm_preview(settings: Settings, filename: str, body: bytes) -> None:
+    key = hashlib.sha256(body).hexdigest()
+    if key in _PREWARMED:
+        return
+    _PREWARMED.add(key)
+
+    def run() -> None:
+        try:
+            preview_pdf.render_pdf(settings, filename=filename, body=body)
+        except Exception:
+            pass
+
+    threading.Thread(target=run, name="lesson-preview-warm", daemon=True).start()
+
 
 router = APIRouter(prefix="/api/lesson-plans", tags=["lesson-prep"])
 
@@ -125,8 +145,16 @@ def read_readiness(plan_id: str, db: Database = Depends(get_db)) -> dict:
 def list_files(
     plan_id: str,
     db: Database = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict:
-    return {"items": files.list_files(db, plan_id)}
+    items = files.list_files(db, plan_id)
+    for item in items[:2]:
+        try:
+            record, body = files.read_file(db, settings.files_dir, plan_id=plan_id, file_id=item["id"])
+            _warm_preview(settings, record["filename"], body)
+        except Exception:
+            pass
+    return {"items": items}
 
 
 @router.post("/{plan_id}/files")
@@ -138,7 +166,7 @@ def attach_file(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     if payload.path:
-        return files.attach_path(
+        result = files.attach_path(
             db,
             settings.files_dir,
             settings.workspace_root,
@@ -146,19 +174,26 @@ def attach_file(
             path=payload.path,
             documents_root=settings.documents_dir,
         )
-    if not payload.filename or not payload.content_base64:
-        raise BadRequest("需要 path，或 filename 与 content_base64", code="missing_file")
+    else:
+        if not payload.filename or not payload.content_base64:
+            raise BadRequest("需要 path，或 filename 与 content_base64", code="missing_file")
+        try:
+            content = base64.b64decode(payload.content_base64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise BadRequest("文件内容不是合法的 base64", code="bad_base64") from exc
+        result = files.attach_bytes(
+            db,
+            settings.files_dir,
+            plan_id=plan_id,
+            filename=payload.filename,
+            content=content,
+        )
     try:
-        content = base64.b64decode(payload.content_base64, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise BadRequest("文件内容不是合法的 base64", code="bad_base64") from exc
-    return files.attach_bytes(
-        db,
-        settings.files_dir,
-        plan_id=plan_id,
-        filename=payload.filename,
-        content=content,
-    )
+        record, body = files.read_file(db, settings.files_dir, plan_id=plan_id, file_id=result["id"])
+        _warm_preview(settings, record["filename"], body)
+    except Exception:
+        pass
+    return result
 
 
 @router.patch("/{plan_id}/files/{file_id}/confirm")

@@ -9,8 +9,10 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import secrets
+import threading
 import uuid
 import urllib.error
 import urllib.request
@@ -607,14 +609,18 @@ def list_homework_sets(
     subject = ""
     if settings.center_url:
         allowed=homework_set.desk(db,_homework_roles(db,settings))["items"]
-        return {"items":[paper for paper in allowed if not class_id or paper["class_id"]==class_id][:limit]}
-    if class_id:
-        profile = _center_profile(settings)
-        if _has_identity(db, profile):
-            rows = permissions.assignments(db, profile, class_id)
-            if not any(row["role"] == "head_teacher" for row in rows):
-                subject = next((row["subject"] for row in rows if row["subject"]), "")
-    return {"items": homework_set.list_sets(db, class_id=class_id, limit=limit, subject=subject)}
+        result = {"items":[paper for paper in allowed if not class_id or paper["class_id"]==class_id][:limit]}
+    else:
+        if class_id:
+            profile = _center_profile(settings)
+            if _has_identity(db, profile):
+                rows = permissions.assignments(db, profile, class_id)
+                if not any(row["role"] == "head_teacher" for row in rows):
+                    subject = next((row["subject"] for row in rows if row["subject"]), "")
+        result = {"items": homework_set.list_sets(db, class_id=class_id, limit=limit, subject=subject)}
+    for paper in result["items"][:2]:
+        _warm_homework_preview(settings, paper)
+    return result
 
 
 @router.get("/homework/sets/{set_id}", dependencies=[Depends(_school_paper_scope)])
@@ -1250,6 +1256,50 @@ def homework_export(set_id: str, db: Database = Depends(get_db)) -> Response:
                     headers={"Content-Disposition": "attachment; filename=homework.docx; filename*=UTF-8''" + quote(filename)})
 
 
+_HOMEWORK_PREWARMED: set[str] = set()
+
+
+def _warm_homework_preview(settings: Settings, data: dict) -> None:
+    set_id = str(data.get("id") or "")
+    if not set_id:
+        return
+    class_name = str(data.get("class_name") or "")
+    cache_key = _homework_preview_cache_key(set_id, data, class_name)
+    if cache_key in _HOMEWORK_PREWARMED:
+        return
+    _HOMEWORK_PREWARMED.add(cache_key)
+
+    def run() -> None:
+        try:
+            payload, filename = homework_file.build_docx({
+                "title": "试卷" if data.get("document_kind") == "exam" else "作业预览",
+                "class_name": class_name,
+                "subject": data.get("subject") or "",
+                "scope": data.get("scope") or "",
+                "extra_scope": data.get("extra_scope") or "",
+                "questions": data.get("questions") or [],
+            })
+            preview_pdf.render_pdf(settings, filename=filename, body=payload, cache_key=cache_key)
+        except Exception:
+            pass
+
+    threading.Thread(target=run, name="homework-preview-warm", daemon=True).start()
+
+
+def _homework_preview_cache_key(set_id: str, data: dict, class_name: str) -> str:
+    fingerprint = {
+        "set": set_id,
+        "kind": data.get("document_kind"),
+        "class": class_name,
+        "subject": data.get("subject"),
+        "scope": data.get("scope"),
+        "extra_scope": data.get("extra_scope"),
+        "questions": data.get("questions") or [],
+    }
+    digest = hashlib.sha256(json.dumps(fingerprint, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    return "homework:" + set_id + ":" + digest
+
+
 @router.get("/homework/sets/{set_id}/preview-pages", dependencies=[Depends(_school_paper_scope)])
 def homework_preview_pages(
     set_id: str,
@@ -1258,15 +1308,20 @@ def homework_preview_pages(
 ) -> dict:
     data = homework_set.get_set(db, set_id)
     class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (data["class_id"],))
+    class_name = str(class_row["name"]) if class_row else ""
+    cache_key = _homework_preview_cache_key(set_id, data, class_name)
+    cached = preview_pdf.cached_page_count(settings, cache_key=cache_key)
+    if cached is not None:
+        return {"count": cached}
     payload, filename = homework_file.build_docx({
         "title": "试卷" if data["document_kind"]=="exam" else "作业预览",
-        "class_name": str(class_row["name"]) if class_row else "",
+        "class_name": class_name,
         "subject": data["subject"],
         "scope": data["scope"],
         "extra_scope": data.get("extra_scope") or "",
         "questions": data.get("questions") or [],
     })
-    return {"count": preview_pdf.page_count(settings, filename=filename, body=payload)}
+    return {"count": preview_pdf.page_count(settings, filename=filename, body=payload, cache_key=cache_key)}
 
 
 @router.get("/homework/sets/{set_id}/preview-pages/{page_no}", dependencies=[Depends(_school_paper_scope)])
@@ -1278,15 +1333,20 @@ def homework_preview_page(
 ) -> Response:
     data = homework_set.get_set(db, set_id)
     class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (data["class_id"],))
+    class_name = str(class_row["name"]) if class_row else ""
+    cache_key = _homework_preview_cache_key(set_id, data, class_name)
+    cached = preview_pdf.cached_page(settings, cache_key=cache_key, page_no=page_no)
+    if cached is not None:
+        return Response(content=cached, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
     payload, filename = homework_file.build_docx({
         "title": "试卷" if data["document_kind"]=="exam" else "作业预览",
-        "class_name": str(class_row["name"]) if class_row else "",
+        "class_name": class_name,
         "subject": data["subject"],
         "scope": data["scope"],
         "extra_scope": data.get("extra_scope") or "",
         "questions": data.get("questions") or [],
     })
-    image = preview_pdf.render_page(settings, filename=filename, body=payload, page_no=page_no)
+    image = preview_pdf.render_page(settings, filename=filename, body=payload, page_no=page_no, cache_key=cache_key)
     return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 

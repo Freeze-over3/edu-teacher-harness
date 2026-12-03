@@ -3643,6 +3643,8 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 																h("img", {
 																	src: "/edu/api/lesson-plans/" + selected + "/files/" + preview.file.id + "/pages/" + pageNo,
 																	alt: "第 " + pageNo + " 页",
+																	loading: index < 2 ? "eager" : "lazy",
+																	decoding: "async",
 																	style: { width: "100%", display: "block" },
 																}),
 																h("div", { style: { position: "absolute", top: "8px", right: "8px", background: "rgba(255,255,255,.92)", borderRadius: "6px", padding: "2px 6px" }, onClick: (event) => event.stopPropagation() },
@@ -4284,7 +4286,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 										Array.from({ length: preview.pages || 0 }, (_unused, index) => {
 											const pageNo = index + 1;
 											return h("div", { key: pageNo, style: { margin: "10px auto", maxWidth: "900px", background: "#fff", border: "1px solid rgba(128,128,128,.22)", borderRadius: "8px", overflow: "hidden" } },
-												h("img", { src: "/edu/api/homework/sets/" + preview.id + "/preview-pages/" + pageNo, alt: "第 " + pageNo + " 页", style: { width: "100%", display: "block" } }),
+												h("img", { src: "/edu/api/homework/sets/" + preview.id + "/preview-pages/" + pageNo, alt: "第 " + pageNo + " 页", loading: index < 2 ? "eager" : "lazy", decoding: "async", style: { width: "100%", display: "block" } }),
 												h("div", { className: "edu-meta", style: { textAlign: "center", padding: "4px" } }, "第 " + pageNo + " 页"));
 										})),
 									h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:exportBusy,onClick:()=>buildExport(preview,true)},preview.document_kind==="exam"?"下载 Word 试卷":"下载 Word 作业"),
