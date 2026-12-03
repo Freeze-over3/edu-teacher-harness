@@ -6115,16 +6115,12 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 		}
 
 		const DEMO_DIMENSION_NAMES = ["知识掌握", "认知与能力", "学业表现与趋势", "学习行为与投入", "情意态度", "风险与预警"];
-		function demoSixDimensions(studentId) {
-			const text = String(studentId || "demo");
-			let seed = 0;
-			for (let i = 0; i < text.length; i += 1) seed = (seed * 31 + text.charCodeAt(i)) % 997;
-			return DEMO_DIMENSION_NAMES.map((name, index) => ({ name, value: 56 + ((seed + index * 17) % 31) }));
-		}
-		/** 六维雷达：按 D1–D6 固定顺序显示新六维；缺失维度按 0 画，标签显示“—”，不伪造分数。 */
+
+		/** 六维展示：D1–D5 是可比分数雷达；D6 是风险等级，不画成 0–100 分。 */
 		function RadarChart({ dimensions }) {
 			const raw = Array.isArray(dimensions) ? dimensions : [];
-			const items = DEMO_DIMENSION_NAMES.map((name, index) => {
+			const scoredNames = DEMO_DIMENSION_NAMES.slice(0, 5);
+			const items = scoredNames.map((name, index) => {
 				const key = "D" + (index + 1);
 				const found = raw.find((entry) => String(entry.key || "").toUpperCase() === key)
 					|| raw.find((entry) => entry.name === name)
@@ -6132,16 +6128,21 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 					|| raw[index];
 				return { key, name, value: found ? found.value : null };
 			});
-			if (!items.length || items.every((item) => item.value === null || item.value === undefined)) {
-				return h("div", { className: "edu-radar-empty" }, "还没有可计算的维度数据");
+			const d6 = raw.find((entry) => String(entry.key || "").toUpperCase() === "D6")
+				|| raw.find((entry) => entry.name === "风险与预警");
+			const riskLevel = d6 && d6.detail && d6.detail.risk_level ? String(d6.detail.risk_level) : "未计算";
+			const riskHits = d6 && d6.detail && Array.isArray(d6.detail.risk) ? d6.detail.risk : [];
+			const hasScored = items.some((item) => item.value !== null && item.value !== undefined);
+			if (!hasScored) {
+				return h("div", { className: "edu-radar-empty" }, "还没有可计算的 D1–D5 量化数据");
 			}
 			const width = 760;
 			const height = 540;
 			const cx = 380;
 			const cy = 250;
 			const radius = 160;
-			const labelDistance = 78;
-			const angle = (index) => -Math.PI / 2 + (index * Math.PI) / 3;
+			const labelDistance = 82;
+			const angle = (index) => -Math.PI / 2 + (index * Math.PI * 2) / 5;
 			const point = (index, ratio) => {
 				const a = angle(index);
 				return [cx + Math.cos(a) * radius * ratio, cy + Math.sin(a) * radius * ratio];
@@ -6150,7 +6151,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			const values = items.map((item) => (item.value === null || item.value === undefined ? 0 : Math.max(0, Math.min(100, Number(item.value)))));
 			const area = items.map((_item, index) => point(index, values[index] / 100).join(",")).join(" ");
 			return h("div", { className: "edu-radar" },
-				h("svg", { viewBox: "0 0 " + width + " " + height, role: "img", "aria-label": "六维学情雷达图" },
+				h("svg", { viewBox: "0 0 " + width + " " + height, role: "img", "aria-label": "D1-D5 学情雷达图" },
 					[0.2, 0.4, 0.6, 0.8, 1].map((ratio) => h("polygon", { key: "g" + ratio, className: "edu-radar-grid", points: polygon(ratio) })),
 					items.map((_item, index) => {
 						const [x, y] = point(index, 1);
@@ -6159,7 +6160,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 					h("polygon", { className: "edu-radar-area", points: area }),
 					items.map((_item, index) => {
 						const [x, y] = point(index, values[index] / 100);
-						return h("circle", { key: "d" + index, className: "edu-radar-dot", cx: x, cy: y, r: 2.6 });
+						return h("circle", { key: "d" + index, className: "edu-radar-dot", cx: x, cy: y, r: 3.2 });
 					}),
 					items.map((item, index) => {
 						const a = angle(index);
@@ -6170,7 +6171,11 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 						return h("g", { key: "l" + index },
 							h("text", { className: "edu-radar-label", x: lx, y: ly - 2, textAnchor: anchor }, item.name),
 							h("text", { className: "edu-radar-value", x: lx, y: ly + 18, textAnchor: anchor }, valueText));
-					})));
+					})),
+				h("div", { className: "edu-radar-risk", style: { display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "center", gap: "8px", fontSize: "14px", marginTop: "-4px" } },
+					h("span", { style: { color: "var(--edu-muted, #6b7280)" } }, "D6 风险与预警"),
+					h("b", null, riskLevel),
+					riskHits.length ? h("small", { style: { color: "var(--edu-muted, #6b7280)" } }, riskHits.join("；")) : null));
 		}
 
 		function SixDimensionCard({ classId, studentId, studentName }) {
@@ -6186,8 +6191,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 				try {
 					const data = await api("GET", "/edu/api/analysis/students/" + studentId + "/six-dimension");
 					const dims = (data && data.dimensions) || [];
-					if (!dims.some((item) => item.value !== null && item.value !== undefined)) data.dimensions = demoSixDimensions(studentId);
-					setReport(data);
+										setReport(data);
 					try { const current = await api("GET", "/edu/api/analysis/students/" + studentId + "/target"); if (current.target_score !== null) setTarget(String(current.target_score)); }
 					catch (ignored) { /* 没有目标值时留空 */ }
 				} catch (failure) { setMessage(failure.message); }
@@ -6363,7 +6367,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 				return () => { alive = false; };
 			}, [studentId]);
 			const dimensions = (report && report.dimensions) || [];
-			const shown = dimensions.some((item) => item.value !== null && item.value !== undefined) ? dimensions : demoSixDimensions(studentId);
+			const shown = dimensions;
 			return h("div", { className: "edu-iframe-analysis" },
 				h(RadarChart, { dimensions: shown }));
 		}
@@ -7203,12 +7207,16 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 									h("div", { className: "edu-stat" }, h("b", null, gates.length && gates.every((gate) => gate.ok) ? "六维量化" : "独立定性"), h("span", null, "报告模式"))),
 								dimensions.length ? h("div", { className: "edu-table-wrap", style: { marginTop: "12px" } },
 									h("table", { className: "edu-table" },
-										h("thead", null, h("tr", null, h("th", null, "维度"), h("th", null, "得分"), h("th", null, "置信度"), h("th", null, "说明"))),
-										h("tbody", null, dimensions.map((item) => h("tr", { key: item.key },
-											h("td", null, item.name),
-											h("td", null, item.value == null ? "数据不足" : String(Math.round(Number(item.value) * 10) / 10)),
-											h("td", null, item.conf == null ? "—" : String(item.conf)),
-											h("td", null, item.note || "—")))))) : null,
+										h("thead", null, h("tr", null, h("th", null, "维度"), h("th", null, "得分 / 等级"), h("th", null, "置信度"), h("th", null, "说明"))),
+										h("tbody", null, dimensions.map((item) => {
+											const risk = item.detail && item.detail.risk_level ? String(item.detail.risk_level) : "";
+											const riskHits = item.detail && Array.isArray(item.detail.risk) ? item.detail.risk.join("；") : "";
+											return h("tr", { key: item.key },
+												h("td", null, item.name),
+												h("td", null, item.key === "D6" ? (risk ? "风险等级：" + risk : "未计算") : (item.value == null ? "数据不足" : String(Math.round(Number(item.value) * 10) / 10))),
+												h("td", null, item.conf == null ? "—" : String(item.conf)),
+												h("td", null, riskHits || item.note || "—"));
+										})))) : null,
 								layers.length ? h("div", { style: { marginTop: "12px" } },
 									h("div", { className: "edu-meta", style: { marginBottom: "6px" } }, "结构分布"),
 									h("div", { className: "edu-row", style: { gap: "8px" } }, layers.map((item) => h("span", { key: item.key, className: "edu-tag" }, item.name + " " + item.student_count + " 人 · " + item.share + "%")))) : null,
