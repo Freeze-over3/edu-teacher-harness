@@ -748,7 +748,7 @@ const CLASSROOM_ART = (function () {
         var x = L.seatX(c2), y = L.seatY(r2), cx = L.headX(c2), cy = L.headY(r2);
         var v = (st && data.views && data.views[st.id]) || {};
         var cls = 'seat' + (st ? ' has' : ' empty') + (v.cls ? ' ' + v.cls : '');
-        rowS += '<g class="' + cls + '" data-seat="' + key + '"' + (st ? ' data-sid="' + st.id + '" tabindex="0" role="button" aria-label="' + escx(st.name) + '，打开档案"' : '') + '>';
+        rowS += '<g class="' + cls + '" data-seat="' + key + '"' + (st ? ' data-sid="' + st.id + '"' : '') + '>';
         rowS += rect(x + 2, y - 6, L.DW - 4, L.ROW - 4, 10, 'transparent', { 'class': 'hit' });
         rowS += '<g class="desk-g">' + desk(L, x, y);
         if (v.tint) rowS += rect(x, y, L.DW, L.DD, 3, v.tint, { 'class': 'tint' });
@@ -3701,28 +3701,66 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 		// ---------- 作业 ----------
 
 
-		function Combo({ id, value, onChange, options, placeholder }) {
+		function Combo({ id, value, onChange, options, placeholder, ariaLabel }) {
 			const list = options || [];
 			const searchable = list.length > 10;
 			const current = list.find((item) => String(item.value) === String(value));
 			const [text, setText] = React.useState(current ? current.label : "");
 			const [open, setOpen] = React.useState(false);
 			const [typed, setTyped] = React.useState(false);
+			const [activeIndex, setActiveIndex] = React.useState(-1);
 			const signature = list.map((item) => String(item.value)).join("|");
 			React.useEffect(() => { setText(current ? current.label : ""); setTyped(false); }, [value, signature]);
 			const filtered = searchable && typed
 				? list.filter((item) => !text || item.label.includes(text) || String(item.value) === text)
 				: list;
-			const choose = (item) => { setText(item.label); setTyped(false); setOpen(false); onChange(String(item.value)); };
+			React.useEffect(() => {
+				if (!open) { setActiveIndex(-1); return; }
+				const selected = filtered.findIndex((item) => String(item.value) === String(value));
+				setActiveIndex(selected >= 0 ? selected : 0);
+			}, [open, signature, text, value]);
+			const choose = (item) => { setText(item.label); setTyped(false); setOpen(false); setActiveIndex(-1); onChange(String(item.value)); };
+			const onKeyDown = (event) => {
+				if (event.key === "ArrowDown") {
+					event.preventDefault();
+					if (!open) { setOpen(true); return; }
+					setActiveIndex((index) => Math.min(filtered.length - 1, Math.max(0, index + 1)));
+					return;
+				}
+				if (event.key === "ArrowUp") {
+					event.preventDefault();
+					if (!open) { setOpen(true); return; }
+					setActiveIndex((index) => Math.max(0, index - 1));
+					return;
+				}
+				if (event.key === "Enter") {
+					if (!open) return;
+					event.preventDefault();
+					const item = filtered[activeIndex];
+					if (item) choose(item);
+					return;
+				}
+				if (event.key === "Escape") {
+					if (open) { event.preventDefault(); setOpen(false); }
+				}
+			};
+			const optionId = (index) => id + "-option-" + index;
 			return h("div", { className: "edu-combo" },
 				h("input", {
 					id, className: "edu-input", value: text,
 					placeholder: searchable ? (placeholder || "输入或选择") : "请选择",
 					readOnly: !searchable,
+					role: "combobox",
+					"aria-label": ariaLabel || undefined,
+					"aria-expanded": open ? "true" : "false",
+					"aria-controls": id + "-listbox",
+					"aria-autocomplete": searchable ? "list" : "none",
+					"aria-activedescendant": open && filtered[activeIndex] ? optionId(activeIndex) : undefined,
 					style: searchable ? null : { cursor: "pointer", caretColor: "transparent" },
 					onFocus: () => { setTyped(false); setOpen(true); },
 					onClick: () => setOpen(true),
 					onBlur: () => setTimeout(() => setOpen(false), 140),
+					onKeyDown,
 					onChange: (event) => {
 						if (!searchable) return;
 						setText(event.target.value);
@@ -3733,10 +3771,20 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 					},
 				}),
 				open && filtered.length
-					? h("div", { className: "edu-combo-list" },
-						filtered.slice(0, 100).map((item) =>
-							h("button", { type: "button", key: item.value, className: "edu-combo-item", "data-active": String(item.value) === String(value) ? "true" : "false", onMouseDown: (event) => { event.preventDefault(); choose(item); } }, item.label)))
-					: null);
+					? h("div", { className: "edu-combo-list", id: id + "-listbox", role: "listbox" },
+						filtered.slice(0, 100).map((item, index) =>
+							h("button", {
+								type: "button", key: item.value, id: optionId(index),
+								className: "edu-combo-item",
+								role: "option",
+								"aria-selected": String(item.value) === String(value) ? "true" : "false",
+								"data-active": index === activeIndex || String(item.value) === String(value) ? "true" : "false",
+								onMouseEnter: () => setActiveIndex(index),
+								onMouseDown: (event) => { event.preventDefault(); choose(item); },
+							}, item.label)))
+					: open && searchable
+						? h("div", { className: "edu-combo-list", id: id + "-listbox", role: "status" }, "无匹配结果")
+						: null);
 		}
 
 		async function homeworkUploadFile(file) {
@@ -6676,6 +6724,24 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 		else if (tab === "analysis") body = realId ? h(SixDimensionCard, { classId, studentId: realId, studentName: demo.name }) : h("div", { className: "panel" }, h("div", { className: "empty" }, "该座位还没有绑定真实学生"));
 		else if (tab === "monthly") body = h(MonthlyReviewPanel, { classId, studentName: demo.name });
 
+		const onTabKeyDown = (event) => {
+			const keys = tabList.map(([key]) => key);
+			const current = keys.indexOf(tab);
+			let next = current;
+			if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (current + 1) % keys.length;
+			else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (current - 1 + keys.length) % keys.length;
+			else if (event.key === "Home") next = 0;
+			else if (event.key === "End") next = keys.length - 1;
+			else return;
+			event.preventDefault();
+			const group = event.currentTarget.parentElement;
+			setTab(keys[next]);
+			requestAnimationFrame(() => {
+				const tabs = group ? group.querySelectorAll('[role="tab"]') : [];
+				if (tabs[next]) tabs[next].focus();
+			});
+		};
+
 		return h(React.Fragment, null,
 			h("div", { className: "mask", onClick: onClose }),
 			h("div", { className: "drawer", role: "dialog" },
@@ -6688,8 +6754,17 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 						h("button", { className: "btn btn-sm btn-light", disabled: !realId, onClick: () => setParentOpen(true) }, "家长沟通"),
 						h("button", { className: "btn btn-sm btn-dark", onClick: () => setTab("profile") }, "编辑档案"),
 						h("button", { className: "modal-x", "aria-label": "关闭", onClick: onClose }, "×"))),
-				h("div", { className: "tabs" }, tabList.map(([key, label]) => h("button", { key, className: tab === key ? "on" : "", onClick: () => setTab(key) }, label))),
-				h("div", { className: "drawer-body" }, body)),
+				h("div", { className: "tabs", role: "tablist", "aria-label": "学生档案" }, tabList.map(([key, label]) => h("button", {
+					key, type: "button", role: "tab",
+					id: "stu-tab-" + key,
+					"aria-selected": tab === key ? "true" : "false",
+					"aria-controls": "stu-tabpanel",
+					tabIndex: tab === key ? 0 : -1,
+					className: tab === key ? "on" : "",
+					onClick: () => setTab(key),
+					onKeyDown: onTabKeyDown,
+				}, label))),
+				h("div", { className: "drawer-body", id: "stu-tabpanel", role: "tabpanel", "aria-labelledby": "stu-tab-" + tab, tabIndex: 0 }, body)),
 			parentOpen && realId ? h("div", { className: "mask", style: { zIndex: 80 }, onClick: () => setParentOpen(false) },
 				h("div", { className: "drawer", style: { zIndex: 81, width: "min(620px,92vw)", right: "auto", left: "50%", transform: "translateX(-50%)", top: "6vh", height: "88vh", borderRadius: "20px" }, onClick: (event) => event.stopPropagation() },
 					h("div", { className: "dr-hero" }, h("div", { className: "dr-name" }, "家长沟通 · " + (demo.name || "")), h("button", { className: "modal-x", onClick: () => setParentOpen(false) }, "×")),
@@ -6702,9 +6777,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		const [examId, setExamId] = React.useState("");
 		const [openSid, setOpenSid] = React.useState("");
 		const [hover, setHover] = React.useState(null);
-		const hoverTimers = React.useRef({ open: 0, swap: 0, close: 0 });
-		const hoverRef = React.useRef({ openSid: "", pendingSid: "", swapSid: "" });
-		const hoverSuppressRef = React.useRef("");
 		const [pickedSeat, setPickedSeat] = React.useState("");
 		const [seatUndo, setSeatUndo] = React.useState(null);
 		const [gradeMessage, setGradeMessage] = React.useState("");
@@ -6802,16 +6874,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		};
 
 		const onStageMouseDown = (event) => {
-			if (event.button !== 0) return;
-			const pressed = event.target && event.target.closest ? event.target.closest(".seat") : null;
-			const pressedSid = pressed && pressed.getAttribute("data-sid");
-			if (mode === "daily" && pressedSid) {
-				hoverSuppressRef.current = pressedSid;
-				hideHover();
-				return;
-			}
-			if (mode !== "seat") return;
-			const target = pressed;
+			if (mode !== "seat" || event.button !== 0) return;
+			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
 			if (!target || !target.getAttribute("data-sid")) return;
 			event.preventDefault();
 			setHover(null);
@@ -6844,10 +6908,9 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 		const onStageClick = (event) => {
 			if (suppressClickRef.current) { suppressClickRef.current = false; return; }
-			if (event.target && event.target.closest && event.target.closest(".classroom-hover-card")) return;
 			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
 			const sid = target && target.getAttribute("data-sid");
-			if (!target) { hideHover(); return; }
+			if (!target) return;
 			const key = target.getAttribute("data-seat") || "";
 			if (mode === "seat") {
 				const student = sid ? seatStudent(sid) : null;
@@ -6859,135 +6922,20 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				return;
 			}
 			if (mode === "grade") return;
-			if (sid) { hideHover(); setOpenSid(sid); }
+			if (sid) setOpenSid(sid);
 		};
 
-		const clearHoverTimer = (key) => {
-			if (hoverTimers.current[key]) {
-				clearTimeout(hoverTimers.current[key]);
-				hoverTimers.current[key] = 0;
-			}
-		};
-		const hideHover = () => {
-			clearHoverTimer("open");
-			clearHoverTimer("swap");
-			clearHoverTimer("close");
-			hoverRef.current = { openSid: "", pendingSid: "", swapSid: "" };
-			setHover(null);
-		};
-		const hoverPoint = (stage, event) => {
-			const rect = stage.getBoundingClientRect();
-			return {
-				x: Math.max(8, Math.min(stage.clientWidth - 208, event.clientX - rect.left + 14)),
-				y: Math.max(8, Math.min(stage.clientHeight - 96, event.clientY - rect.top - 10)),
-			};
-		};
-		const showHover = (sid, point) => {
-			clearHoverTimer("open");
-			clearHoverTimer("swap");
-			clearHoverTimer("close");
-			hoverRef.current = { openSid: sid, pendingSid: sid, swapSid: "" };
-			setHover({ sid, x: point.x, y: point.y });
-		};
-		const scheduleHoverClose = () => {
-			if (!hoverRef.current.openSid) {
-				clearHoverTimer("open");
-				hoverRef.current.pendingSid = "";
-				return;
-			}
-			clearHoverTimer("swap");
-			clearHoverTimer("close");
-			hoverTimers.current.close = setTimeout(hideHover, HOVER_TIMING.cardClose);
-		};
 		const onStageMove = (event) => {
 			if (dragRef.current) return;
-			if (mode !== "daily") { hideHover(); return; }
+			if (mode !== "daily") { setHover(null); return; }
 			const stage = stageRef.current;
 			if (!stage) return;
-			const target = event.target && event.target.closest ? event.target.closest(".seat, .classroom-hover-card") : null;
-			if (!target) { scheduleHoverClose(); return; }
-			if (target.closest(".classroom-hover-card")) {
-				clearHoverTimer("close");
-				clearHoverTimer("swap");
-				return;
-			}
-			const sid = target.getAttribute("data-sid");
-			if (!sid) { scheduleHoverClose(); return; }
-			if (hoverSuppressRef.current) {
-				if (sid === hoverSuppressRef.current) return;
-				hoverSuppressRef.current = "";
-			}
-			const point = hoverPoint(stage, event);
-			const active = hoverRef.current.openSid;
-			if (active === sid) {
-				clearHoverTimer("close");
-				clearHoverTimer("swap");
-				return;
-			}
-			clearHoverTimer("close");
-			if (active) {
-				if (hoverRef.current.swapSid === sid) return;
-				clearHoverTimer("swap");
-				hoverRef.current.swapSid = sid;
-				hoverTimers.current.swap = setTimeout(() => {
-					if (hoverRef.current.openSid && hoverRef.current.swapSid === sid) showHover(sid, point);
-				}, HOVER_TIMING.swap);
-				return;
-			}
-			if (hoverRef.current.pendingSid === sid) return;
-			clearHoverTimer("open");
-			hoverRef.current.pendingSid = sid;
-			hoverTimers.current.open = setTimeout(() => {
-				if (!hoverRef.current.openSid && hoverRef.current.pendingSid === sid) showHover(sid, point);
-			}, HOVER_TIMING.cardOpen);
-		};
-		const onStageKeyDown = (event) => {
-			if (event.key === "Escape" && hoverRef.current.openSid) {
-				event.preventDefault();
-				hideHover();
-				return;
-			}
-			if (mode !== "daily" || (event.key !== "Enter" && event.key !== " ")) return;
-			const seat = event.target && event.target.closest ? event.target.closest(".seat") : null;
-			const sid = seat && seat.getAttribute("data-sid");
-			if (!sid) return;
-			event.preventDefault();
-			setOpenSid(sid);
-			hideHover();
-		};
-		const onStageFocus = (event) => {
-			if (mode !== "daily" || hoverSuppressRef.current) return;
-			const stage = stageRef.current;
-			const seat = event.target && event.target.closest ? event.target.closest(".seat") : null;
-			const sid = seat && seat.getAttribute("data-sid");
-			if (!stage || !sid) return;
+			const target = event.target && event.target.closest ? event.target.closest(".seat") : null;
+			const sid = target && target.getAttribute("data-sid");
+			if (!sid) { setHover(null); return; }
 			const rect = stage.getBoundingClientRect();
-			const seatRect = seat.getBoundingClientRect();
-			showHover(sid, {
-				x: Math.max(8, Math.min(stage.clientWidth - 208, seatRect.left - rect.left + 14)),
-				y: Math.max(8, Math.min(stage.clientHeight - 96, seatRect.top - rect.top - 10)),
-			});
+			setHover({ sid, x: event.clientX - rect.left + 14, y: event.clientY - rect.top - 10 });
 		};
-		React.useEffect(() => () => {
-			clearHoverTimer("open");
-			clearHoverTimer("swap");
-			clearHoverTimer("close");
-		}, []);
-		React.useEffect(() => {
-			if (!hover) return undefined;
-			const onOutside = (event) => {
-				const target = event.target;
-				if (target && target.closest && (target.closest(".classroom-hover-card") || target.closest(".seat"))) return;
-				hideHover();
-			};
-			const onEscape = (event) => { if (event.key === "Escape") hideHover(); };
-			document.addEventListener("pointerdown", onOutside, true);
-			document.addEventListener("keydown", onEscape, true);
-			return () => {
-				document.removeEventListener("pointerdown", onOutside, true);
-				document.removeEventListener("keydown", onEscape, true);
-			};
-		}, [hover]);
 
 		const hoverStudent = hover ? seatStudent(hover.sid) : null;
 		const openStudent = (state.students || []).find((student) => student.id === openSid) || null;
@@ -7210,6 +7158,24 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
 		};
 
+		const setClassroomMode = (key) => { setMode(key); setOpenSid(""); setHover(null); setPickedSeat(""); };
+		const onModeKeyDown = (event) => {
+			const keys = CLASSROOM_MODES.map(([key]) => key);
+			const current = keys.indexOf(mode);
+			let next = current;
+			if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (current + 1) % keys.length;
+			else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (current - 1 + keys.length) % keys.length;
+			else if (event.key === "Home") next = 0;
+			else if (event.key === "End") next = keys.length - 1;
+			else return;
+			event.preventDefault();
+			const group = event.currentTarget.parentElement;
+			setClassroomMode(keys[next]);
+			requestAnimationFrame(() => {
+				const buttons = group ? group.querySelectorAll("button") : [];
+				if (buttons[next]) buttons[next].focus();
+			});
+		};
 		const subbar = mode === "grade"
 			? h("div", { className: "subbar" },
 				h("select", { className: "sel", value: examId, onChange: (event) => setExamId(event.target.value) },
@@ -7237,19 +7203,10 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			dangerouslySetInnerHTML: { __html: scene.svg },
 		});
 		const hoverCard = mode === "daily" && hover && hoverStudent && !openStudent
-			? h("div", {
-				className: "classroom-hover-card",
-				style: { left: hover.x + "px", top: hover.y + "px" },
-				role: "dialog",
-				"aria-label": hoverStudent.name + " 学生卡片",
-				onMouseEnter: () => { clearHoverTimer("close"); clearHoverTimer("swap"); },
-				onMouseLeave: scheduleHoverClose,
-				onKeyDown: (event) => { if (event.key === "Escape") { event.preventDefault(); hideHover(); } },
-				onMouseDown: (event) => event.stopPropagation(),
-			},
+			? h("div", { className: "classroom-hover-card", style: { left: hover.x + "px", top: hover.y + "px" }, onMouseDown: (event) => event.stopPropagation() },
 				h("div", { className: "classroom-hover-name" }, hoverStudent.name),
 				h("div", { className: "classroom-hover-meta" }, [hoverStudent.no, hoverStudent.seat ? "第" + (Number(hoverStudent.seat.split("-")[0]) + 1) + "排" : "未排座"].filter(Boolean).join(" · ")),
-				h("button", { className: "btn btn-sm btn-dark", onClick: () => { setOpenSid(hoverStudent.id); hideHover(); } }, "查看档案"))
+				h("button", { className: "btn btn-sm btn-dark", onClick: () => { setOpenSid(hoverStudent.id); setHover(null); } }, "查看档案"))
 			: null;
 
 		return h("div", { className: "app" },
@@ -7260,16 +7217,20 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						ref: stageRef,
 						onClick: onStageClick,
 						onMouseMove: onStageMove,
-						onMouseLeave: () => { hoverSuppressRef.current = ""; scheduleHoverClose(); },
+						onMouseLeave: () => setHover(null),
 						onMouseDown: onStageMouseDown,
-						onKeyDown: onStageKeyDown,
-						onFocus: onStageFocus,
-						onBlur: (event) => { if (!event.currentTarget.contains(event.relatedTarget)) scheduleHoverClose(); },
 					}, sceneInner, hoverCard),
 					h("div", { className: "dock" },
 						subbar,
-						h("div", { className: "seg" }, CLASSROOM_MODES.map(([key, label]) =>
-							h("button", { key, className: mode === key ? "on" : "", onClick: () => { setMode(key); setOpenSid(""); hideHover(); setPickedSeat(""); } }, label)))),
+						h("div", { className: "seg", role: "group", "aria-label": "班级视图" }, CLASSROOM_MODES.map(([key, label]) =>
+							h("button", {
+								key, type: "button",
+								className: mode === key ? "on" : "",
+								"aria-pressed": mode === key ? "true" : "false",
+								"data-active": mode === key ? "true" : "false",
+								onClick: () => setClassroomMode(key),
+								onKeyDown: onModeKeyDown,
+							}, label)))),
 					openStudent
 						? h(ClassroomStudentDrawer, { state, sid: openStudent.id, classId, onClose: () => setOpenSid(""), onDiagnosis: setDiagnosisStudent })
 						: null,
@@ -7441,10 +7402,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						".stage{position:absolute!important;inset:0!important}",
 						".seg button.on,.dock .seg button.on{background:#171717!important;color:#fff!important}",
 						".dock .seg button{color:#52525b}",
-						".classroom-hover-card{position:absolute;z-index:30;width:190px;padding:12px 14px;border:1px solid #ececea;border-radius:14px;background:#fff;box-shadow:0 18px 44px -18px rgba(0,0,0,.38);pointer-events:auto;animation:classroom-hover-in 200ms cubic-bezier(.16,1,.3,1) both}",
-						"@keyframes classroom-hover-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}",
-						"@media (prefers-reduced-motion:reduce){.classroom-hover-card{animation:none!important}}",
-						".seat:focus-visible .hit{stroke:#171717;stroke-width:2}",
+						".classroom-hover-card{position:absolute;z-index:30;width:190px;padding:12px 14px;border:1px solid #ececea;border-radius:14px;background:#fff;box-shadow:0 18px 44px -18px rgba(0,0,0,.38);pointer-events:auto}",
 						".classroom-hover-name{font-size:14px;font-weight:650;color:#171717}",
 						".classroom-hover-meta{font-size:11.5px;color:#77756f;margin:3px 0 9px}",
 						".classroom-hover-card .btn{height:28px;padding:0 10px;width:100%;background:#171717!important;color:#fff!important;border:0!important;border-radius:8px!important}",
@@ -8583,10 +8541,11 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						h("div", { className: "edu-import-row" },
 							h("div", { style: { flex: "1 1 220px" } },
 								h("div", { className: "edu-meta", style: { marginBottom: "4px" } }, "班级"),
-								h(Combo, { id: "score-class", value: classId, onChange: setClassId, options: classes.map((c) => ({ value: String(c.id), label: c.name })), placeholder: "选择班级" })),
+								h("select", { id: "score-class", className: "edu-select", "aria-label": "班级", value: classId, onChange: (event) => setClassId(event.target.value) },
+									classes.map((c) => h("option", { key: c.id, value: String(c.id) }, c.name)))),
 							h("div", { style: { flex: "1 1 300px" } },
 								h("div", { className: "edu-meta", style: { marginBottom: "4px" } }, "试卷"),
-								h(Combo, { id: "score-paper", value: paperId, onChange: setPaperId, options: (papers.items || []).map((p) => ({ value: String(p.id), label: paperLabel(p) })), placeholder: papers.loading ? "读取中…" : (papers.error || "选择试卷") })),
+								h(Combo, { id: "score-paper", value: paperId, onChange: setPaperId, ariaLabel: "试卷", options: (papers.items || []).map((p) => ({ value: String(p.id), label: paperLabel(p) })), placeholder: papers.loading ? "读取中…" : (papers.error || "选择试卷") })),
 							h("div", { style: { display: "flex", alignItems: "flex-end" } },
 								h("button", { className: "edu-btn edu-btn-primary", onClick: () => setImportOpen(true), disabled: !classId }, "＋ 导入试卷")))),
 					stat ? h("div", null,
