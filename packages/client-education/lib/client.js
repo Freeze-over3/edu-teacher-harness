@@ -2254,6 +2254,8 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 
 		const HOVER_TIMING = Object.freeze({ labelOpen: 500, labelSkip: 400, labelClose: 60, cardOpen: 700, cardClose: 300, previewOpen: 900, previewClose: 400, swap: 60 });
 
+		const CO_CREATE_CSS = ".edu-cocreate{display:flex;flex-direction:column;gap:14px;max-width:1280px;margin:0 auto;padding:24px 32px 40px;box-sizing:border-box}\n.edu-cocreate-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}\n.edu-cocreate-head h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}\n.edu-cocreate-layout{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(0,1.35fr);gap:16px;align-items:start}\n.edu-cocreate-chat{position:sticky;top:12px;min-width:0}\n.edu-cocreate-chat-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding:2px 0}\n.edu-cocreate-msg{padding:8px 10px;border-radius:10px;background:#f5f5f4;font-size:12.5px;line-height:1.5}\n.edu-cocreate-msg.is-teacher{background:#171717;color:#fff;margin-left:24px}\n.edu-cocreate-msg-role{font-size:10.5px;opacity:.6;margin-bottom:3px}\n.edu-cocreate-msg-text{white-space:pre-wrap;overflow-wrap:anywhere}\n.edu-cocreate-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}\n.edu-cocreate-tabs button{border:1px solid #dededb;background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}\n.edu-cocreate-tabs button.on{background:#171717;color:#fff;border-color:#171717}\n.edu-cocreate-sections{display:flex;gap:6px;overflow:auto;padding-bottom:4px}\n.edu-cocreate-section{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;min-width:82px;padding:7px 8px;border:1px solid #e4e4e1;border-radius:9px;background:#fff;text-align:left;cursor:pointer;font-size:11px;color:#5c5c5a}\n.edu-cocreate-section.on{border-color:#171717;box-shadow:inset 0 0 0 1px #171717}\n.edu-cocreate-section.done{background:#f5f5f4;color:#171717}\n.edu-cocreate-section b{font-size:12px;color:#171717}\n.edu-cocreate-section small{font-size:10px;color:#8b8a85}\n.edu-cocreate-question{padding:10px 0;border-top:1px solid #eee}\n.edu-cocreate-answer{margin-top:6px;padding:7px 9px;background:#f5f5f4;border-radius:8px;font-size:12px;white-space:pre-wrap}\n.edu-cocreate-block{padding:9px 10px;border:1px solid #e8e8e5;border-radius:10px;margin:8px 0;background:#fff}\n.edu-cocreate-block>div:first-child{font-size:13px;line-height:1.6}\n.edu-cocreate-evidence{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}\n.edu-cocreate-evidence .edu-tag{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.edu-cocreate-analysis{margin-top:8px;padding:9px 10px;border-left:2px solid #171717;background:#fafafa;font-size:12px;line-height:1.6}\n.edu-cocreate-analysis p{margin:0 0 4px}\n.edu-cocreate-check{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:7px 0;border-top:1px solid #eee;font-size:12px}\n.edu-cocreate-check b{min-width:72px}.edu-cocreate-check span{font-size:11px;padding:1px 5px;border-radius:5px;background:#f0f0ed}\n.edu-cocreate-check.fail span{background:#171717;color:#fff}.edu-cocreate-check small{display:block;width:100%;color:#6b6b68;font-size:11px}\n@media(max-width:1000px){.edu-cocreate-layout{grid-template-columns:1fr}.edu-cocreate-chat{position:static}}\n@media(prefers-reduced-motion:reduce){.edu-cocreate *{transition:none!important}}\n";
+
 		function ensureStyle() {
 			let homework = document.getElementById("edu-homework-question-style");
 			if (!homework) {
@@ -2265,7 +2267,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			if (document.getElementById(STYLE_ID)) return;
 			const style = document.createElement("style");
 			style.id = STYLE_ID;
-			style.textContent = CSS + "\n" + UI_OVERRIDE_CSS;
+			style.textContent = CSS + "\n" + UI_OVERRIDE_CSS + "\n" + CO_CREATE_CSS;
 			document.head.appendChild(style);
 		}
 
@@ -8611,9 +8613,243 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 		// ---------- 面板与侧栏 ----------
 
+
+		// ---------- 备课共创：预设 + 逐节问答 + 看板 + 体检 ----------
+		const CO_CREATE_COURSE_TYPES = ["字词积累", "古诗词", "文言文", "叙事类现代文", "说明类现代文", "议论类现代文", "写作课", "名著阅读", "口语交际", "综合性学习", "单元整合", "试卷讲评", "写字书法"];
+		const CO_CREATE_SECTION_STATUS = { auto: "自动", locked: "未开始", asking: "提问中", drafting: "待出稿", reviewing: "待评改", confirmed: "已定稿", skipped: "已跳过" };
+		const CO_CREATE_LESSON_STATUS = { collecting: "收集预设", drafting: "逐节共创", checking: "体检", generating: "生成中", done: "已生成", archived: "已归档" };
+
+		function LessonCocreateTab() {
+			const [profile] = useApi("/edu/api/profile");
+			const [recent, refreshRecent] = useApi("/edu/api/lesson-cocreate");
+			const [state, setState] = React.useState(null);
+			const [error, setError] = React.useState("");
+			const [busy, setBusy] = React.useState(false);
+			const [boardTab, setBoardTab] = React.useState("board");
+			const [selected, setSelected] = React.useState(3);
+			const [answerText, setAnswerText] = React.useState("");
+			const [feedbackText, setFeedbackText] = React.useState("");
+			const [analysis, setAnalysis] = React.useState(null);
+			const [rationale, setRationale] = React.useState("");
+			const [skipReason, setSkipReason] = React.useState("");
+			const [reflection, setReflection] = React.useState("");
+			const [override, setOverride] = React.useState(false);
+			const [overrideReason, setOverrideReason] = React.useState("");
+			const [setup, setSetup] = React.useState({ topic: "", grade: "八年级", subject: "语文", duration_min: 45, lesson_type: "新授", course_type: "叙事类现代文", mode: "standard", layer: 1 });
+
+			React.useEffect(() => {
+				const data = profile.data || {};
+				const subjects = data.subjects || [];
+				const grades = data.grades || (data.grade ? [data.grade] : []);
+				setSetup((current) => ({
+					...current,
+					grade: current.grade || grades[0] || "八年级",
+					subject: current.subject || subjects[0] || "语文",
+					teacher_name: (data.teacher && data.teacher.name) || data.teacher_name || "",
+					school: (data.school && data.school.name) || data.school_name || "",
+				}));
+			}, [profile.data]);
+
+			const load = async (lessonId) => {
+				setError(""); setBusy(true);
+				try {
+					const next = await api("GET", "/edu/api/lesson-cocreate/" + encodeURIComponent(lessonId));
+					setState(next);
+					setSelected(Number(next.meta && next.meta.current_section) || 3);
+					setAnalysis(null);
+				} catch (failure) { setError(failure.message || "读取备课记录失败"); }
+				finally { setBusy(false); }
+			};
+
+			const create = async () => {
+				setError(""); setBusy(true);
+				try {
+					const next = await api("POST", "/edu/api/lesson-cocreate", { ...setup, class_name: setup.class_name || "" });
+					setState(next);
+					setSelected(Number(next.meta && next.meta.current_section) || 3);
+					setBoardTab("board");
+					refreshRecent();
+				} catch (failure) { setError(failure.message || "创建备课失败"); }
+				finally { setBusy(false); }
+			};
+
+			const call = async (method, path, body = {}) => {
+				if (!state) return null;
+				setError(""); setBusy(true);
+				try {
+					const next = await api(method, "/edu/api/lesson-cocreate/" + encodeURIComponent(state.id) + path, { ...body, expected_revision: state.revision });
+					setState(next);
+					return next;
+				} catch (failure) { setError(failure.message || "操作失败"); return null; }
+				finally { setBusy(false); }
+			};
+
+			const answer = async (questionId, text) => {
+				const value = String(text || "").trim();
+				if (!value) { setError("先写一个回答，或点一个选项"); return; }
+				const next = await call("POST", "/answers", { question_id: questionId, answer: value });
+				if (next) { setAnswerText(""); setAnalysis(null); }
+			};
+			const draft = async () => { if (state) await call("POST", "/sections/" + selected + "/draft"); };
+			const feedback = async (action = "revise") => {
+				if (!state) return;
+				const result = await call("POST", "/sections/" + selected + "/feedback", { text: feedbackText, action });
+				if (result) { setAnalysis(result.analysis || null); setFeedbackText(""); }
+			};
+			const confirm = async () => { await call("POST", "/sections/" + selected + "/confirm", { rationale }); };
+			const skip = async () => { await call("POST", "/sections/" + selected + "/skip", { reason: skipReason || "教师选择跳过" }); };
+			const advance = async () => {
+				const next = await call("POST", "/advance");
+				if (next) setSelected(Number(next.meta.current_section) || selected);
+			};
+			const runCheck = async () => { await call("POST", "/check"); };
+			const generate = async () => {
+				const next = await call("POST", "/generate", { override, override_reason: overrideReason });
+				if (next && next.output) setBoardTab("style");
+			};
+			const saveReflection = async () => { await call("POST", "/reflection", { text: reflection }); };
+			const archive = async () => { await call("POST", "/archive"); };
+
+			if (!state) {
+				return h("div", { className: "edu-cocreate" },
+					h("div", { className: "edu-card" },
+						h("h3", null, "开始备课共创"),
+						h("p", { className: "edu-meta" }, "先填预设；进入看板后每节只问 1–3 个问题，初稿、依据和体检都在同一屏。"),
+						h("div", { className: "edu-row", style: { marginTop: "10px" } },
+							h("label", { className: "edu-field", style: { flex: "1 1 220px" } }, h("span", null, "课题"),
+								h("input", { className: "edu-input", value: setup.topic, placeholder: "如：背影", onChange: (event) => setSetup({ ...setup, topic: event.target.value }) })),
+							h("label", { className: "edu-field", style: { flex: "0 1 110px" } }, h("span", null, "年级"),
+								h("input", { className: "edu-input", value: setup.grade, onChange: (event) => setSetup({ ...setup, grade: event.target.value }) })),
+							h("label", { className: "edu-field", style: { flex: "0 1 100px" } }, h("span", null, "学科"),
+								h("input", { className: "edu-input", value: setup.subject, onChange: (event) => setSetup({ ...setup, subject: event.target.value }) })),
+							h("label", { className: "edu-field", style: { flex: "0 1 90px" } }, h("span", null, "课时"),
+								h("input", { className: "edu-input", type: "number", min: 20, max: 90, value: setup.duration_min, onChange: (event) => setSetup({ ...setup, duration_min: Number(event.target.value) || 45 }) }))),
+						h("div", { className: "edu-row", style: { marginTop: "10px" } },
+							h("label", { className: "edu-field", style: { flex: "1 1 180px" } }, h("span", null, "课型"),
+								h("select", { className: "edu-select", value: setup.course_type, onChange: (event) => setSetup({ ...setup, course_type: event.target.value }) },
+									CO_CREATE_COURSE_TYPES.map((item) => h("option", { key: item, value: item }, item)))),
+							h("label", { className: "edu-field", style: { flex: "0 1 130px" } }, h("span", null, "模式"),
+								h("select", { className: "edu-select", value: setup.mode, onChange: (event) => setSetup({ ...setup, mode: event.target.value }) },
+									h("option", { value: "standard" }, "标准共创"), h("option", { value: "quick" }, "快速模式"))),
+							h("label", { className: "edu-field", style: { flex: "0 1 130px" } }, h("span", null, "指导层级"),
+								h("select", { className: "edu-select", value: setup.layer, onChange: (event) => setSetup({ ...setup, layer: Number(event.target.value) }) },
+									[1, 2, 3, 4].map((item) => h("option", { key: item, value: item }, "L" + item))))),
+						h(ErrorLine, { error: error }),
+						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "12px" }, disabled: busy, onClick: create }, busy ? "创建中…" : "进入备课共创")),
+					recent.data && recent.data.items && recent.data.items.length ? h("div", { className: "edu-card", style: { marginTop: "14px" } },
+						h("h3", null, "最近备课"),
+						h("ul", { className: "edu-list" }, recent.data.items.map((item) => h("li", { key: item.id, className: "edu-item", style: { cursor: "pointer" }, onClick: () => load(item.id) },
+							h("div", null, item.topic || "未命名课题", h("span", { className: "edu-tag" }, item.status)),
+							h("div", { className: "edu-meta" }, [item.grade, item.subject, item.updated_at].filter(Boolean).join(" · ")))))) : null);
+			}
+
+			const sections = state.sections || [];
+			const section = sections.find((item) => Number(item.id) === Number(selected)) || sections[0] || {};
+			const presetCount = (state.presets || []).filter((item) => item.value && item.value !== "待确认" && item.value !== "待定课题").length;
+			const confirmedCount = sections.filter((item) => item.status === "confirmed").length;
+			const currentSection = sections.find((item) => Number(item.id) === Number(state.meta.current_section)) || section;
+			const checks = state.checks || [];
+			const failedChecks = checks.filter((item) => item.status === "fail");
+			const blockEvidence = (block) => (block.evidence_ids || []).map((id) => (section.evidence || []).find((item) => item.id === id)).filter(Boolean);
+
+			const chat = h("div", { className: "edu-card edu-cocreate-chat" },
+				h("h3", null, "对话"),
+				h("div", { className: "edu-cocreate-chat-list" }, (state.chat || []).map((message) => h("div", { key: message.id, className: "edu-cocreate-msg " + (message.role === "teacher" ? "is-teacher" : "is-ai") },
+					h("div", { className: "edu-cocreate-msg-role" }, message.role === "teacher" ? "教师" : "AI"),
+					h("div", { className: "edu-cocreate-msg-text" }, message.type === "analysis" ? "已给出分析。" : message.text)))),
+				h("p", { className: "edu-meta", style: { marginTop: "8px" } }, "一次只问一个问题；AI 不自动进入下一节。"));
+
+			const board = h("div", null,
+				h("div", { className: "edu-cocreate-tabs" },
+					[["presets", "预设与回答"], ["board", "备课看板"], ["style", "风格与归档"]].map(([key, label]) =>
+						h("button", { key, type: "button", className: boardTab === key ? "on" : "", onClick: () => setBoardTab(key) }, label))),
+				boardTab === "presets" ? h("div", { className: "edu-card" },
+					h("h3", null, "预设与回答 · " + presetCount + "/17"),
+					h("ul", { className: "edu-list" }, (state.presets || []).map((preset) => h("li", { key: preset.key, className: "edu-item", style: { cursor: "default" } },
+						h("div", null, preset.label, h("span", { className: "edu-tag" }, preset.locked || preset.source === "auto" ? "自动" : preset.source === "teacher" ? "教师" : "待填")),
+						h("div", { className: "edu-meta" }, preset.value))))) : null,
+				boardTab === "board" ? h("div", null,
+					h("div", { className: "edu-cocreate-sections" }, sections.map((item) => h("button", {
+						key: item.id, type: "button", className: "edu-cocreate-section" + (Number(item.id) === Number(selected) ? " on" : "") + (item.status === "confirmed" ? " done" : ""),
+						onClick: () => setSelected(Number(item.id)),
+					}, h("b", null, String(item.id).padStart(2, "0")), h("span", null, item.name), h("small", null, CO_CREATE_SECTION_STATUS[item.status] || item.status)))),
+					h("div", { className: "edu-card", style: { marginTop: "12px" } },
+						h("div", { className: "edu-row", style: { justifyContent: "space-between" } },
+							h("h3", null, section.name || "当前节"),
+							h("span", { className: "edu-tag" }, CO_CREATE_SECTION_STATUS[section.status] || section.status)),
+						section.questions && section.questions.length ? h("div", null, section.questions.map((question) => h("div", { key: question.id, className: "edu-cocreate-question" },
+							h("div", null, question.text),
+							question.answer ? h("div", { className: "edu-cocreate-answer" }, "答：" + question.answer.text) : h("div", null,
+								h("div", { className: "edu-row", style: { marginTop: "6px" } }, (question.options || []).map((option) => h("button", { key: option.id, className: "edu-btn edu-btn-sm", onClick: () => answer(question.id, option.text) }, option.text))),
+								h("div", { className: "edu-row", style: { marginTop: "6px" } },
+									h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "或者写自己的判断", value: answerText, onChange: (event) => setAnswerText(event.target.value) }),
+									h("button", { className: "edu-btn edu-btn-sm", onClick: () => answer(question.id, answerText) }, "提交回答")))))) : h("p", { className: "edu-meta" }, section.status === "locked" ? "这一节还没进入；先完成并进入上一节。" : "这一节没有待回答问题。"),
+						h("div", { className: "edu-row", style: { marginTop: "10px" } },
+							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !section.questions || !section.questions.some((item) => item.answer), onClick: draft }, "生成初稿"),
+							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => call("POST", "/check") }, "跑体检"),
+							section.status === "confirmed" || section.status === "skipped" ? h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: advance }, "进入下一节") : null,
+							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: skip }, "跳过这节")),
+						section.draft && section.draft.blocks ? h("div", { style: { marginTop: "12px" } },
+							h("div", { className: "edu-meta" }, "初稿 v" + section.draft.version),
+							section.draft.blocks.map((block) => h("div", { key: block.id, className: "edu-cocreate-block" },
+								h("div", null, block.text),
+								h("div", { className: "edu-cocreate-evidence" }, blockEvidence(block).length ? blockEvidence(block).map((item) => h("span", { key: item.id, className: "edu-tag" }, "依据：" + (item.quote || item.type))) : h("span", { className: "edu-meta" }, "常规教法（AI 推断，可改）"))))) : null,
+						section.draft ? h("div", { style: { marginTop: "12px" } },
+							h("div", { className: "edu-row" },
+								h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "哪里不对？写一句反馈", value: feedbackText, onChange: (event) => setFeedbackText(event.target.value) }),
+								h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => feedback("revise") }, "提交反馈"),
+								h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => feedback("ignore") }, "忽略并记录")),
+							analysis ? h("div", { className: "edu-cocreate-analysis" },
+								h("p", null, analysis.understood),
+								h("p", null, "我认为好的：" + (analysis.good || []).join("；")),
+								h("p", null, "风险：" + (analysis.risk || []).join("；")),
+								h("p", null, "可选改法：" + (analysis.options || []).map((item) => item.text + "（收益：" + item.benefit + "；代价：" + item.cost + "）").join("；"))) : null,
+							h("div", { className: "edu-row", style: { marginTop: "8px" } },
+								h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "本节的取舍理由（定稿必填）", value: rationale, onChange: (event) => setRationale(event.target.value) }),
+								h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !rationale.trim(), onClick: confirm }, "定稿"))) : null,
+						h("div", { style: { marginTop: "12px" } },
+							h("h4", null, "体检"),
+							checks.length ? checks.map((check) => h("div", { key: check.rule, className: "edu-cocreate-check " + check.status },
+								h("b", null, check.rule + " " + check.title), h("span", null, check.status === "pass" ? "通过" : "未过"),
+								check.status === "fail" ? h("small", null, check.message + "；替换：" + check.fix) : null)) : h("p", { className: "edu-meta" }, "定稿后自动跑；也可以手动跑体检。")))
+				) : null,
+				boardTab === "style" ? h("div", null,
+					h("div", { className: "edu-card" },
+						h("h3", null, "课后反思与归档"),
+						h("p", { className: "edu-meta" }, "反思不写不能归档。"),
+						h("textarea", { className: "edu-input", style: { width: "100%", minHeight: "90px" }, value: reflection || ((state.reflection || {}).text || ""), placeholder: "哪段真动脑？哪段讲多了？明天先改哪？", onChange: (event) => setReflection(event.target.value) }),
+						h("div", { className: "edu-row", style: { marginTop: "8px" } },
+							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: saveReflection }, "保存反思"),
+							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !(state.reflection || {}).written, onClick: archive }, "归档到风格")),
+						state.output ? h("div", { style: { marginTop: "12px" } },
+							h("p", null, "已生成：" + state.output.filename),
+							h("a", { className: "edu-btn edu-btn-sm", href: state.output.download_url || ("/edu/api/lesson-cocreate/" + state.id + "/file"), download: true }, "下载教案 .docx")) : null,
+						h("label", { className: "edu-meta", style: { display: "block", marginTop: "10px" } },
+							h("input", { type: "checkbox", checked: override, onChange: (event) => setOverride(event.target.checked) }), " 带着未通过项导出草稿"),
+						override ? h("input", { className: "edu-input", style: { width: "100%", marginTop: "6px" }, placeholder: "覆盖原因", value: overrideReason, onChange: (event) => setOverrideReason(event.target.value) }) : null,
+						h("button", { className: "edu-btn edu-btn-sm", style: { marginTop: "8px" }, disabled: busy || (failedChecks.length > 0 && !override), onClick: generate }, failedChecks.length ? "导出草稿" : "生成教案 .docx")))
+					: null);
+
+			const header = h("div", { className: "edu-cocreate-head" },
+				h("div", null,
+					h("h1", null, state.meta.topic),
+					h("div", { className: "edu-meta" }, [state.meta.grade, state.meta.subject, state.meta.duration_min + " 分钟", state.meta.course_type, "L" + state.meta.layer, state.meta.mode === "quick" ? "快速模式" : "标准共创"].filter(Boolean).join(" · "))),
+				h("div", { className: "edu-row", style: { gap: "8px" } },
+					h("span", { className: "edu-tag" }, "已预设 " + presetCount + "/17"),
+					h("span", { className: "edu-tag" }, "已定稿 " + confirmedCount + "/7"),
+					h("span", { className: "edu-tag" }, CO_CREATE_LESSON_STATUS[state.status] || state.status),
+					h("button", { className: "edu-btn edu-btn-sm", onClick: () => { setState(null); refreshRecent(); } }, "换一份")));
+
+			return h("div", { className: "edu-cocreate" },
+				header,
+				h(ErrorLine, { error: error }),
+				h("div", { className: "edu-cocreate-layout" }, chat, board));
+		}
+
 		const TABS = [
 			["todo", "通知中心", TodoTab],
 			["lesson", "备课中心", LessonTab],
+			["cocreate", "备课共创", LessonCocreateTab],
 			["homework", "作业中心", HomeworkTab],
 			["student", "班级育人", StudentTab],
 			["knowledge", "资料中心", KnowledgeTab],
@@ -8673,7 +8909,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 		const ICONS = {
 			todo: icon("todo"), lesson: icon("lesson"), homework: icon("homework"),
-			student: icon("student"), knowledge: icon("knowledge"), meeting: icon("meeting"),
+			student: icon("student"), knowledge: icon("knowledge"), meeting: icon("meeting"), cocreate: icon("lesson"),
 			score: icon("score"),
 			settings: icon("settings"),
 		}

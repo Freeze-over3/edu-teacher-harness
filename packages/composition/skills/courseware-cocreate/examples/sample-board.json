@@ -1,0 +1,408 @@
+{
+  "version": "0.2",
+  "session_id": "demo-9jiaji",
+  "board_revision": 12,
+  "lesson": {
+    "grade": "一年级",
+    "subject": "数学",
+    "title": "9加几",
+    "textbook": "沪教版（页码待核对）",
+    "duration_min": 40,
+    "lesson_type": "新授课",
+    "product": "both"
+  },
+  "round": 6,
+  "status": "reviewing",
+  "teaching_inferences": [],
+  "cards": [
+    {
+      "id": "intake",
+      "title": "学情锚点",
+      "order": 1,
+      "decision_status": "answered",
+      "generation_status": "ready",
+      "confirmation_status": "confirmed",
+      "teacher_source": "teacher",
+      "last_answer": {
+        "answer_id": "a1",
+        "option_id": "A",
+        "text": "会 10 的组成，但 9 加几还要掰手指；7 个孩子卡在点数，几个坐不住。"
+      },
+      "summary": "41 人，约 7 人依赖点数；注意力约 10 分钟；两极分化初显。",
+      "detail": [
+        "全班 41 人，7 人依赖点数",
+        "连续专注约 10 分钟",
+        "每 5–6 分钟换一次活动形式"
+      ],
+      "duration_min": null,
+      "evidence": ["教师第 1 轮陈述"],
+      "blocks": ["note"],
+      "depends_on": [],
+      "constraints": ["time", "target"],
+      "updated_revision": 2
+    },
+    {
+      "id": "objective",
+      "title": "学习目标",
+      "order": 2,
+      "decision_status": "answered",
+      "generation_status": "ready",
+      "confirmation_status": "confirmed",
+      "teacher_source": "teacher",
+      "last_answer": {
+        "answer_id": "a2",
+        "option_id": null,
+        "text": "能边摆边说凑十，也要能算对，别光会说。"
+      },
+      "summary": "能边摆边说「9 和 1 凑成 10」；能独立算对 2 道并说出凑十那一步。",
+      "detail": [
+        "目标 1：边摆圆片边说凑十，再算出得数",
+        "目标 2：独立算对 2 道 9 加几并说过程",
+        "练习页只要求说一句，不再要求摆"
+      ],
+      "duration_min": null,
+      "evidence": ["教师第 2 轮补充「也要能算对」"],
+      "blocks": ["objective"],
+      "depends_on": ["intake"],
+      "constraints": ["target"],
+      "updated_revision": 3
+    },
+    {
+      "id": "keypoint",
+      "title": "重难点",
+      "order": 3,
+      "decision_status": "answered",
+      "generation_status": "ready",
+      "confirmation_status": "confirmed",
+      "teacher_source": "teacher",
+      "last_answer": {
+        "answer_id": "a3",
+        "option_id": null,
+        "text": "学生不是不会凑十，是把 4 分成 2 和 2，分完就卡住。"
+      },
+      "summary": "难点是把第二个加数拆成 1 和几；突破靠先摆后写，并用「2 和 2」错例对照。",
+      "detail": [
+        "拆数错会连带凑十失败",
+        "用「4 分成 2 和 2」的错例当堂对照",
+        "导入就出现「4 可以怎么分」"
+      ],
+      "duration_min": null,
+      "evidence": ["教师第 3 轮先说，AI 对照后一致"],
+      "blocks": ["note"],
+      "depends_on": ["intake", "objective"],
+      "constraints": ["target"],
+      "updated_revision": 4
+    },
+    {
+      "id": "opening",
+      "title": "导入",
+      "order": 4,
+      "decision_status": "answered",
+      "generation_status": "ready",
+      "confirmation_status": "confirmed",
+      "teacher_source": "teacher",
+      "last_answer": {
+        "answer_id": "a4",
+        "option_id": "A",
+        "text": "十格盒装 9 个球，问再放几个就满十；用圆片，借得到十格盒。"
+      },
+      "summary": "十格盒放 9 个红球，问「再放几个就满十」，学生放 1 个、剩 3 个。",
+      "detail": [
+        "学生：十格盒 + 9 红球 + 4 黄球",
+        "教师：问「再放几个就满十」",
+        "判据：说出「9 和 1 凑成 10，还剩 3 个」",
+        "用时 5 分钟"
+      ],
+      "duration_min": 5,
+      "evidence": ["教师第 4 轮核心活动选择"],
+      "blocks": ["activity", "material"],
+      "depends_on": ["intake", "objective", "keypoint"],
+      "constraints": ["material", "time"],
+      "updated_revision": 6
+    },
+    {
+      "id": "inquiry",
+      "title": "核心探究",
+      "order": 5,
+      "decision_status": "answered",
+      "generation_status": "ready",
+      "confirmation_status": "confirmed",
+      "teacher_source": "teacher",
+      "last_answer": {
+        "answer_id": "a4",
+        "option_id": "A",
+        "text": "先摆圆片再写算式，让学生边说边搬。"
+      },
+      "summary": "9 红 + 4 黄圆片，搬 1 个进十格盒，边说边写 9+4=9+1+3=13。",
+      "detail": [
+        "学生：搬 1 个黄片进盒，说「凑成 10」",
+        "教师：追问「盒里几？外面还剩几？」",
+        "展示「4 分成 2 和 2」错例",
+        "用时 6 分钟"
+      ],
+      "duration_min": 6,
+      "evidence": ["与导入同一轮决定，材料约束同享"],
+      "blocks": ["activity", "material"],
+      "depends_on": ["objective", "keypoint", "opening"],
+      "constraints": ["material", "time"],
+      "updated_revision": 6
+    },
+    {
+      "id": "example",
+      "title": "例题",
+      "order": 6,
+      "decision_status": "answered",
+      "generation_status": "ready",
+      "confirmation_status": "confirmed",
+      "teacher_source": "teacher",
+      "last_answer": {
+        "answer_id": "a5",
+        "option_id": "A",
+        "text": "讲 9+5，讲完让学生说一遍再给算式。"
+      },
+      "summary": "例题 9+5：先让学生说分法，再出算式；答案单独一页。",
+      "detail": [
+        "9+5：5 分成 1 和 4 → 9+1=10 → 10+4=14",
+        "学生先说分法，教师再写算式",
+        "答案页与题干页分开",
+        "用时 8 分钟"
+      ],
+      "duration_min": 8,
+      "evidence": ["教师第 5 轮内容取舍"],
+      "blocks": ["example"],
+      "depends_on": ["objective", "inquiry"],
+      "constraints": ["time"],
+      "updated_revision": 8
+    },
+    {
+      "id": "practice",
+      "title": "练习与分层",
+      "order": 7,
+      "decision_status": "answered",
+      "generation_status": "ready",
+      "confirmation_status": "confirmed",
+      "teacher_source": "teacher",
+      "last_answer": {
+        "answer_id": "a5",
+        "option_id": null,
+        "text": "必做 3 道，加一道 8+4 给快的孩子。"
+      },
+      "summary": "必做 9+5、9+8、9+6；挑战 8+4；全对者不重复讲评。",
+      "detail": [
+        "必做 3 道：9+5、9+8、9+6",
+        "挑战 1 道：8+4（给快的孩子）",
+        "用时 10 分钟"
+      ],
+      "duration_min": 10,
+      "evidence": ["教师第 5 轮追加"],
+      "blocks": ["practice"],
+      "depends_on": ["example"],
+      "constraints": ["time"],
+      "updated_revision": 8
+    },
+    {
+      "id": "check",
+      "title": "评价与反馈",
+      "order": 8,
+      "decision_status": "answered",
+      "generation_status": "ready",
+      "confirmation_status": "confirmed",
+      "teacher_source": "teacher",
+      "last_answer": {
+        "answer_id": "a6",
+        "option_id": null,
+        "text": "出口条 3 道，能算对 2 道就算过，再口头说一句过程。"
+      },
+      "summary": "出口条 3 题（9+3、9+9、9+4），独立算对 2 道并说一句过程即通过。",
+      "detail": [
+        "出口条：9+3、9+9、9+4",
+        "判据：独立算对 2 道 + 口头说凑十",
+        "用时 6 分钟"
+      ],
+      "duration_min": 6,
+      "evidence": ["教师第 6 轮评价判据"],
+      "blocks": ["check"],
+      "depends_on": ["objective", "practice"],
+      "constraints": ["target"],
+      "updated_revision": 10
+    },
+    {
+      "id": "contingency",
+      "title": "预案与收尾",
+      "order": 9,
+      "decision_status": "unanswered",
+      "generation_status": "ready",
+      "confirmation_status": "pending",
+      "teacher_source": "ai_default",
+      "last_answer": null,
+      "summary": "仍点数则退回实物复习 10 的组成；时间不够先砍挑战题；板书留凑十分解。",
+      "detail": [
+        "仍点数：退回实物，复习 10 的组成",
+        "时间不够：砍 8+4 挑战题",
+        "板书：9+4 → 9+1+3 → 13",
+        "用时 3 分钟"
+      ],
+      "duration_min": 3,
+      "evidence": ["AI 按学情提案，尚未经教师确认"],
+      "blocks": ["fallback", "note"],
+      "depends_on": ["intake", "check"],
+      "constraints": ["time"],
+      "updated_revision": 11
+    }
+  ],
+  "slide_plan": [
+    {
+      "slide_id": "s01",
+      "source_card_ids": ["objective"],
+      "title": "封面：9加几",
+      "student_content": "一年级 数学｜9加几｜我能把 9 和 1 凑成 10，再算出得数。",
+      "teacher_notes": ["开场 1 分钟，读一遍目标"],
+      "answer_reveal": null,
+      "minutes": 1,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s02",
+      "source_card_ids": ["opening"],
+      "title": "十格盒里有几个",
+      "student_content": "十格盒里放了 9 个红球，还有 4 个黄球。再放几个就满十？",
+      "teacher_notes": ["先让学生指认 10 个格子", "不急着说答案"],
+      "answer_reveal": null,
+      "minutes": 4,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s03",
+      "source_card_ids": ["opening"],
+      "title": "放 1 个，剩 3 个",
+      "student_content": "放 1 个黄球进去，十格盒满了。外面还剩 3 个黄球。",
+      "teacher_notes": ["请学生说出「9 和 1 凑成 10，还剩 3 个」"],
+      "answer_reveal": "9 + 4 = 9 + 1 + 3",
+      "minutes": 2,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s04",
+      "source_card_ids": ["inquiry"],
+      "title": "摆一摆，凑成十",
+      "student_content": "9 个红圆片、4 个黄圆片。搬 1 个黄片进十格盒，边摆边说。",
+      "teacher_notes": ["让学生先摆后写", "请一个学生说过程"],
+      "answer_reveal": null,
+      "minutes": 4,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s05",
+      "source_card_ids": ["inquiry", "keypoint"],
+      "title": "4 分成 1 和 3",
+      "student_content": "4 可以分成 1 和 3。分成 2 和 2 会怎样？",
+      "teacher_notes": ["展示 2 和 2 的错例，让学生发现凑不成 10"],
+      "answer_reveal": "9 + 4 = 9 + 1 + 3 = 13",
+      "minutes": 3,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s06",
+      "source_card_ids": ["example"],
+      "title": "例题：9+5",
+      "student_content": "9 加 5，先把 5 分成 1 和 4，再算。",
+      "teacher_notes": ["学生先说分法，教师不写算式"],
+      "answer_reveal": null,
+      "minutes": 5,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s07",
+      "source_card_ids": ["example"],
+      "title": "9+5 怎么算",
+      "student_content": "9 + 1 = 10，10 + 4 = 14，所以 9 + 5 = 14。",
+      "teacher_notes": ["对照学生的说法，再写算式"],
+      "answer_reveal": "9 + 5 = 9 + 1 + 4 = 14",
+      "minutes": 3,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s08",
+      "source_card_ids": ["practice"],
+      "title": "练一练",
+      "student_content": "9+5 =    9+8 =    9+6 =",
+      "teacher_notes": ["独立完成，不翻书"],
+      "answer_reveal": null,
+      "minutes": 4,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s09",
+      "source_card_ids": ["practice"],
+      "title": "讲评三道",
+      "student_content": "9+5=14  9+8=17  9+6=15。哪一道最容易分错？",
+      "teacher_notes": ["只讲错的，全对的学生做挑战题"],
+      "answer_reveal": "9+5=14；9+8=17；9+6=15",
+      "minutes": 3,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s10",
+      "source_card_ids": ["practice"],
+      "title": "挑战：8+4",
+      "student_content": "8 加 4，你能用凑十的方法算吗？",
+      "teacher_notes": ["给已经全对的学生", "时间不够可删"],
+      "answer_reveal": "8 + 4 = 8 + 2 + 2 = 12",
+      "minutes": 2,
+      "status": "ready",
+      "manual_overrides": null,
+      "updated_revision": 9
+    },
+    {
+      "slide_id": "s11",
+      "source_card_ids": ["check"],
+      "title": "出口条",
+      "student_content": "9+3 =    9+9 =    9+4 =",
+      "teacher_notes": ["收上来批", "能算对 2 道并说一句过程即通过"],
+      "answer_reveal": "9+3=12；9+9=18；9+4=13",
+      "minutes": 6,
+      "status": "confirmed",
+      "manual_overrides": null,
+      "updated_revision": 10
+    },
+    {
+      "slide_id": "s12",
+      "source_card_ids": ["contingency"],
+      "title": "今天我们学会了",
+      "student_content": "9 和 1 凑成 10，再把剩下的加上去。9 + 4 = 9 + 1 + 3 = 13。",
+      "teacher_notes": ["板书保留凑十的分解线", "预案：仍点数就退回实物"],
+      "answer_reveal": null,
+      "minutes": 3,
+      "status": "draft",
+      "manual_overrides": null,
+      "updated_revision": 11
+    }
+  ],
+  "artifacts": [],
+  "checklist": {
+    "objective_activity_check": true,
+    "duration_match": true,
+    "intake_addressed": true,
+    "answers_verifiable": true,
+    "materials_available": true,
+    "undecided_within_limit": true
+  }
+}

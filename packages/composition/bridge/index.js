@@ -56,6 +56,13 @@ export const LOCAL_RULES = [
   { method: 'GET', pattern: /^\/api\/audit$/ },
   { method: 'POST', pattern: /^\/api\/audit\/flush$/ },
 
+  { method: 'GET', pattern: /^\/api\/lesson-cocreate$/ },
+  { method: 'POST', pattern: /^\/api\/lesson-cocreate$/ },
+  { method: 'GET', pattern: new RegExp(`^/api/lesson-cocreate/${ID}$`) },
+  { method: 'PATCH', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/presets$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/(answers|advance|reflection|check|generate|archive)$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/sections/\\d+/(draft|feedback|confirm|skip)$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/file$`) },
   { method: 'GET', pattern: /^\/api\/lesson-plans$/ },
   { method: 'POST', pattern: /^\/api\/lesson-plans$/ },
   { method: 'GET', pattern: /^\/api\/lesson-plans\/spec$/ },

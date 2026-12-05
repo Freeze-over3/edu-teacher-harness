@@ -1,0 +1,973 @@
+<!doctype html>
+<!--
+  形态稿：对话 + 看板。单文件、无依赖、写死演示数据（《9加几》），不接真实模型。
+  直接打开即可点选项走完六问；?ff=4 快进到第 5 问；?ff=6&gen=1 看生成完成的页面视图。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>备课对话 · 9加几</title>
+<style>
+  :root{
+    --ink:#18181b; --muted:#52525b; --faint:#71717a; --line:#e4e4e7; --line-2:#f0f0f1;
+    --paper:#fff; --soft:#f4f4f5; --canvas:#fafafa;
+    --ok:#15803d; --ok-bg:#f0fdf4; --warn:#b45309; --warn-bg:#fffbeb;
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--canvas); color:var(--ink);
+    font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;color:inherit}
+  .app{max-width:1440px;margin:0 auto;padding:18px 22px 22px;height:100%;display:flex;flex-direction:column;min-height:0}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{display:flex;align-items:center;gap:18px;padding:0 4px 14px;flex-wrap:wrap}
+  .lesson h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em}
+  .lesson p{margin:2px 0 0;font-size:11.5px;color:var(--faint)}
+  .metrics{margin-left:auto;display:flex;gap:16px;align-items:center}
+  .metric{display:flex;align-items:baseline;gap:5px;font-size:11.5px;color:var(--faint)}
+  .metric b{font-size:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .metric.warn b{color:var(--warn)}
+  .tabs{display:flex;background:var(--soft);border-radius:10px;padding:3px}
+  .tab{border:0;background:transparent;padding:6px 12px;border-radius:8px;font-size:12px;color:var(--muted);cursor:pointer}
+  .tab.active{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+
+  /* ---------- 布局 ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:16px;flex:1;min-height:0}
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .panel-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line-2);flex:0 0 auto}
+  .panel-head .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  .panel-head .t{font-size:12.5px;font-weight:500}
+  .panel-head .sub{font-size:11px;color:var(--faint)}
+  .panel-head .right{margin-left:auto;display:flex;gap:6px}
+
+  /* ---------- 对话 ---------- */
+  .chat-scroll{flex:1;min-height:0;overflow:auto;padding:20px 20px 10px}
+  .msg{display:flex;gap:10px;margin-bottom:16px;align-items:flex-start}
+  .msg.teacher{flex-direction:row-reverse}
+  .avatar{flex:0 0 28px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:600;background:var(--ink);color:#fff}
+  .teacher .avatar{background:var(--soft);color:var(--muted)}
+  .bubble{max-width:min(88%,620px);border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--paper);font-size:13px;line-height:1.68}
+  .teacher .bubble{background:var(--ink);border-color:var(--ink);color:#fff}
+  .who{font-size:10.5px;color:var(--faint);margin-bottom:6px;letter-spacing:.02em}
+  .teacher .who{color:#a1a1aa}
+
+  .heard{border-left:2px solid var(--line);padding:2px 0 2px 10px;color:var(--muted);font-size:12.5px;margin:2px 0 10px}
+  .think{list-style:none;margin:8px 0 10px;padding:0}
+  .think li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line-2);font-size:12.5px}
+  .think li:last-child{border-bottom:0}
+  .think .i{color:#a1a1aa;font-size:10.5px;padding-top:3px;min-width:10px}
+  .think .no{margin-left:auto;opacity:0;border:1px solid var(--line);background:var(--paper);border-radius:6px;font-size:10.5px;color:var(--faint);padding:1px 6px;cursor:pointer;transition:opacity .15s}
+  .think li:hover .no{opacity:1}
+  .think li.rejected{opacity:.45}
+  .think li.rejected .txt{text-decoration:line-through}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+  .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--canvas);border-radius:8px;padding:3px 8px;font-size:11px;color:var(--muted)}
+  .chip b{font-weight:500;color:var(--ink)}
+  .chip .d{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+  .chip .d.draft{background:#a1a1aa}
+  .chip .d.stale{background:var(--warn)}
+
+  .q{margin-top:10px;padding-top:12px;border-top:1px solid var(--line-2)}
+  .q .qt{font-size:13px;font-weight:600;margin-bottom:2px}
+  .q .qh{font-size:11px;color:var(--faint);margin-bottom:8px}
+  .opts{display:grid;gap:8px}
+  .opt{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:9px 11px;cursor:pointer;transition:border-color .16s,background .16s,transform .1s}
+  .opt:hover{border-color:#a1a1aa;background:var(--canvas)}
+  .opt:active{transform:scale(.994)}
+  .opt[disabled]{opacity:.5;cursor:default}
+  .opt .k{flex:0 0 20px;width:20px;height:20px;border-radius:6px;background:var(--soft);display:grid;place-items:center;font-size:10.5px;color:var(--muted)}
+  .opt .bd{flex:1;min-width:0}
+  .opt .t{font-size:12.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .opt .m{font-size:11px;color:var(--faint);margin-top:2px}
+  .star{color:var(--warn);font-size:10.5px}
+  .opt .go{color:var(--faint);font-size:11px;opacity:0;transition:opacity .15s;align-self:center}
+  .opt:hover .go{opacity:1}
+
+  .sys{display:flex;justify-content:center;margin:2px 0 14px}
+  .sys span{font-size:11px;color:var(--faint);background:var(--soft);border-radius:999px;padding:4px 10px}
+
+  .typing{display:flex;gap:4px;padding:4px 2px}
+  .typing i{width:5px;height:5px;border-radius:50%;background:#c4c4c8;animation:bounce 1.1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}
+  .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-3px);opacity:1}}
+
+  .composer{flex:0 0 auto;border-top:1px solid var(--line-2);padding:10px 14px 12px;background:var(--paper)}
+  .quick{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .quick button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 10px;font-size:11px;color:var(--muted);cursor:pointer}
+  .quick button:hover{background:var(--soft)}
+  .send-row{display:flex;gap:8px;align-items:center}
+  .send-row input{flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;background:var(--paper);outline:none}
+  .send-row input:focus{border-color:#a1a1aa;box-shadow:0 0 0 3px rgba(24,24,27,.05)}
+  .send{border:0;background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-size:12px;cursor:pointer}
+  .send[disabled]{opacity:.35;cursor:default}
+  .hint{font-size:10.5px;color:var(--faint);margin-left:2px}
+
+  /* ---------- 看板 ---------- */
+  .board-body{flex:1;min-height:0;overflow:auto;padding:14px}
+  .progress{display:grid;gap:7px;margin-bottom:12px}
+  .pbar{height:7px;border-radius:999px;background:var(--soft);overflow:hidden;display:flex}
+  .pbar i{height:100%;transition:width .5s cubic-bezier(.16,1,.3,1)}
+  .pbar .g{background:var(--ink)}
+  .pbar .r{background:var(--warn)}
+  .pmeta{display:flex;gap:12px;font-size:10.5px;color:var(--faint)}
+  .pmeta b{color:var(--ink);font-weight:600}
+
+  .cards{display:grid;gap:7px}
+  .card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper);cursor:pointer;transition:border-color .2s,background .2s,box-shadow .2s}
+  .card:hover{border-color:#c4c4c8}
+  .card[data-state="empty"]{opacity:.55}
+  .card[data-state="asking"]{border-color:var(--ink);box-shadow:0 0 0 3px rgba(24,24,27,.05)}
+  .card[data-state="stale"]{border-color:#fcd34d;background:var(--warn-bg)}
+  .card[data-state="ready"]{background:var(--paper)}
+  .card .r1{display:flex;align-items:center;gap:7px;font-size:12px}
+  .card .n{color:#a1a1aa;font-size:10px;min-width:16px;font-variant-numeric:tabular-nums}
+  .card .nm{font-weight:500}
+  .card .st{margin-left:auto;font-size:10px;color:var(--faint);display:flex;align-items:center;gap:4px}
+  .card .st i{width:6px;height:6px;border-radius:50%;background:#d4d4d8;display:inline-block}
+  .card[data-state="ready"] .st i{background:var(--ok)}
+  .card[data-state="asking"] .st i{background:var(--ink);animation:pulse 1.4s infinite}
+  .card[data-state="stale"] .st i{background:var(--warn)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(24,24,27,.22)}100%{box-shadow:0 0 0 6px transparent}}
+  .card .sum{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .meta{display:flex;gap:8px;margin-top:5px;font-size:10px;color:#a1a1aa}
+  .card .detail{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line-2);font-size:11px;color:var(--muted)}
+  .card .detail div{display:flex;gap:6px;padding:1px 0}
+  .card .detail div::before{content:"·";color:#a1a1aa}
+  .card.open .sum{-webkit-line-clamp:unset}
+  .card.open .detail{display:block}
+  .card.flash{animation:flash .9s ease}
+  @keyframes flash{0%{background:#eef2ff}100%{background:var(--paper)}}
+
+  .skeleton-note{font-size:10.5px;color:var(--faint);margin:10px 2px 0}
+
+  /* 页面视图 */
+  .pages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .thumb{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--paper);cursor:pointer;transition:border-color .2s,opacity .2s}
+  .thumb .cv{aspect-ratio:16/9;background:var(--canvas);border-bottom:1px solid var(--line-2);padding:9px;display:flex;flex-direction:column;gap:4px}
+  .thumb .ln{height:4px;border-radius:2px;background:var(--line)}
+  .thumb .ln.t{width:58%;height:6px;background:#d4d4d8}
+  .thumb .cap{display:flex;justify-content:space-between;gap:6px;padding:5px 7px;font-size:10px;color:var(--muted)}
+  .thumb .dots{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:76%}
+  .thumb .dots i{aspect-ratio:1;border-radius:50%;background:#e4e4e7}
+  .thumb .dots i.on{background:#c4c4c8}
+  .thumb .eq{font-size:10px;color:#a1a1aa;letter-spacing:.03em}
+  .thumb .eqs{font-size:9px;color:#a1a1aa;letter-spacing:.03em}
+  .thumb[data-state="draft"]{opacity:.55}
+  .thumb[data-state="stale"]{border-color:#fcd34d}
+  .thumb[data-state="ready"]{border-color:#bbf7d0}
+  .thumb[data-state="ready"] .cv{background:var(--ok-bg)}
+  .thumb:hover{border-color:#a1a1aa}
+  .page-hint{margin:10px 2px 0;font-size:10.5px;color:var(--faint);line-height:1.6}
+  .genbar{display:flex;align-items:center;gap:8px;margin:12px 2px 0;font-size:11px;color:var(--muted)}
+  .genbar .bar{flex:1;height:5px;border-radius:999px;background:var(--soft);overflow:hidden}
+  .genbar .bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .35s}
+
+  /* 汇总卡 */
+  .summary{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--canvas);margin-top:10px}
+  .summary h4{margin:0 0 8px;font-size:12.5px}
+  .summary .row{display:flex;gap:8px;font-size:11.5px;padding:3px 0;color:var(--muted)}
+  .summary .row b{color:var(--ink);font-weight:500;min-width:44px}
+  .summary .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:7px 12px;font-size:12px;cursor:pointer}
+  .btn:hover{background:var(--soft)}
+  .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .btn.primary:hover{opacity:.9}
+  .btn[disabled]{opacity:.4;cursor:default}
+
+  /* 浮层 */
+  .overlay{position:fixed;inset:0;background:rgba(24,24,27,.34);display:none;place-items:center;padding:30px;z-index:20}
+  .overlay.on{display:grid}
+  .preview{width:min(960px,100%);max-height:88vh;overflow:auto;background:var(--paper);border-radius:16px;padding:18px 20px 22px}
+  .preview h3{margin:0 0 4px;font-size:14px}
+  .preview .meta{font-size:11px;color:var(--faint);margin-bottom:12px}
+  .preview .canvas{aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;background:var(--canvas);padding:28px;display:flex;flex-direction:column;gap:10px}
+  .preview .canvas .h{height:14px;width:46%;border-radius:4px;background:#d4d4d8}
+  .preview .canvas .l{height:6px;border-radius:3px;background:var(--line)}
+  .preview .canvas .box{margin-top:auto;height:34%;border:1px dashed var(--line);border-radius:8px;display:grid;place-items:center;font-size:11px;color:var(--faint)}
+  .preview .notes{margin-top:12px;font-size:11.5px;color:var(--muted);line-height:1.7}
+  .preview .close{float:right;border:0;background:var(--soft);border-radius:8px;padding:5px 9px;font-size:11px;cursor:pointer}
+
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,10px);background:var(--ink);color:#fff;border-radius:10px;padding:8px 14px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  /* 窄屏 */
+  .board-toggle{display:none}
+  @media (max-width:1080px){
+    .app{height:auto;min-height:100%;padding:12px}
+    .layout{grid-template-columns:1fr;height:auto}
+    .panel.chat{height:calc(100vh - 118px)}
+    .panel.board{display:none}
+    .panel.board.open{display:flex;position:fixed;inset:auto 0 0 0;height:62vh;border-radius:18px 18px 0 0;z-index:15;box-shadow:0 -10px 30px rgba(0,0,0,.12)}
+    .board-toggle{display:inline-flex}
+    .metrics{width:100%;order:3;justify-content:space-between}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="lesson">
+      <h1>9加几 <span style="color:var(--faint);font-weight:400;font-size:12px">一年级数学 · 40 分钟 · 新授课</span></h1>
+      <p>沪教版 · 第 1 课时 · 与教师共同备课</p>
+    </div>
+    <div class="metrics">
+      <div class="metric">已答 <b id="mAnswered">0</b><span>/9</span></div>
+      <div class="metric">已生成 <b id="mGenerated">0</b></div>
+      <div class="metric warn">需复查 <b id="mStale">0</b></div>
+      <button class="tab board-toggle" id="boardToggle">看板</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel chat">
+      <div class="panel-head">
+        <span class="dot"></span>
+        <span class="t">备课对话</span>
+        <span class="sub">一问一答 · 卡片与页面随回答更新</span>
+        <span class="right">
+          <button class="tab" id="replay">重播</button>
+        </span>
+      </div>
+      <div class="chat-scroll" id="chat" aria-live="polite"></div>
+      <div class="composer">
+        <div class="quick">
+          <button data-quick="you">你定</button>
+          <button data-quick="skip">跳过这张</button>
+          <button data-quick="back">回到上一张</button>
+          <span class="hint" id="composerHint">可以点上面的选项，也可以直接打字</span>
+        </div>
+        <div class="send-row">
+          <input id="input" placeholder="说说你的判断，或直接写你的做法…" autocomplete="off" />
+          <button class="send" id="send" disabled>发送</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel board" id="boardPanel">
+      <div class="panel-head">
+        <div class="tabs">
+          <button class="tab active" data-view="cards">课程骨架</button>
+          <button class="tab" data-view="pages">课件页面</button>
+        </div>
+        <span class="sub" id="boardSub">9 张卡 · 按课堂顺序</span>
+      </div>
+      <div class="board-body">
+        <div id="cardsView">
+          <div class="progress">
+            <div class="pbar"><i class="g" id="barGen" style="width:0%"></i><i class="r" id="barRev" style="width:0%"></i></div>
+            <div class="pmeta">
+              <span>已答 <b id="pAnswered">0</b>/9</span>
+              <span>已生成 <b id="pGenerated">0</b></span>
+              <span>需复查 <b id="pStale">0</b></span>
+              <span>AI 代定 <b id="pAi">0</b></span>
+            </div>
+          </div>
+          <div class="cards" id="cards"></div>
+          <div class="skeleton-note">点卡片展开「学生看到 / 教师动作 / 判据」</div>
+        </div>
+
+        <div id="pagesView" hidden>
+          <div class="pages" id="pages"></div>
+          <div class="genbar" id="genbar" hidden>
+            <span id="genLabel">生成中</span>
+            <div class="bar"><i id="genFill"></i></div>
+            <span id="genCount">0/12</span>
+          </div>
+          <p class="page-hint" id="pageHint">汇总后先出页面清单，教师逐页确认再渲染。当前为示意图。</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="preview">
+    <button class="close" id="closePreview">关闭</button>
+    <h3 id="pvTitle">页面预览</h3>
+    <p class="meta" id="pvMeta"></p>
+    <div class="canvas" id="pvCanvas">
+      <div class="h"></div>
+      <div class="l" style="width:82%"></div>
+      <div class="l" style="width:68%"></div>
+      <div class="box">学生在这一页看到的内容</div>
+    </div>
+    <div class="notes" id="pvNotes"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (s) => document.querySelector(s);
+  const chat = $('#chat');
+  const cardsEl = $('#cards');
+  const pagesEl = $('#pages');
+  const toastEl = $('#toast');
+
+  const CARDS = [
+    { id:'intake', n:1, title:'学情锚点', dur:null, detail:['41 人，约 7 人依赖点数','注意力约 10 分钟','每 5–6 分钟换一次活动'] },
+    { id:'objective', n:2, title:'学习目标', dur:null, detail:['边说边摆，再算出得数','独立算对 2 道并说一句过程'] },
+    { id:'keypoint', n:3, title:'重难点', dur:null, detail:['难点：把 4 分成 1 和 3','突破：先摆后写 + 2 和 2 错例'] },
+    { id:'opening', n:4, title:'导入', dur:5, detail:['十格盒：9 红 + 4 黄','问：再放几个就满十','判据：说出 9+1 和剩 3'] },
+    { id:'inquiry', n:5, title:'核心探究', dur:6, detail:['搬 1 个黄片进盒','边说边写 9+4=13','展示 2 和 2 错例'] },
+    { id:'example', n:6, title:'例题', dur:8, detail:['9+5：先分后算','答案页与题干分开'] },
+    { id:'practice', n:7, title:'练习与分层', dur:10, detail:['必做 9+5、9+8、9+6','挑战 8+4'] },
+    { id:'check', n:8, title:'评价与反馈', dur:6, detail:['出口条 3 题','算对 2 道 + 口头说过程'] },
+    { id:'contingency', n:9, title:'预案与收尾', dur:3, detail:['仍点数：退回实物','时间不够：砍挑战题'] }
+  ];
+
+  const PAGES = [
+    { n:1, title:'封面·9加几', min:1, src:'objective' },
+    { n:2, title:'十格盒里有几个', min:4, src:'opening' },
+    { n:3, title:'放 1 个，剩 3 个', min:2, src:'opening' },
+    { n:4, title:'摆一摆，凑成十', min:4, src:'inquiry' },
+    { n:5, title:'4 分成 1 和 3', min:3, src:'inquiry' },
+    { n:6, title:'例题 9+5', min:5, src:'example' },
+    { n:7, title:'9+5 怎么算', min:3, src:'example' },
+    { n:8, title:'练一练', min:4, src:'practice' },
+    { n:9, title:'讲评三道', min:3, src:'practice' },
+    { n:10, title:'挑战 8+4', min:2, src:'practice' },
+    { n:11, title:'出口条', min:6, src:'check' },
+    { n:12, title:'今天我们学会了', min:3, src:'contingency' }
+  ];
+
+  const state = {
+    cards: {}, // id -> {status, summary, source, dur}
+    pages: {}, // n -> status
+    answered: 0,
+    generated: 0,
+    stale: 0,
+    step: 0,
+    awaiting: null,
+    generating: false,
+    instant: false
+  };
+  for (const c of CARDS) state.cards[c.id] = { status:'empty', summary:'', source:null, dur:c.dur };
+  for (const p of PAGES) state.pages[p.n] = 'draft';
+
+  const wait = (ms) => state.instant ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toastEl.classList.remove('on'), 1800);
+  }
+
+  function scrollChat() {
+    chat.scrollTop = chat.scrollHeight;
+    requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; });
+  }
+
+  function renderMetrics() {
+    const a = state.answered, g = state.generated, s = state.stale;
+    $('#mAnswered').textContent = a;
+    $('#mGenerated').textContent = g;
+    $('#mStale').textContent = s;
+    $('#pAnswered').textContent = a;
+    $('#pGenerated').textContent = g;
+    $('#pStale').textContent = s;
+    $('#pAi').textContent = CARDS.filter(c => state.cards[c.id].source === 'ai').length;
+    const total = 9;
+    $('#barGen').style.width = (g / total * 100) + '%';
+    $('#barRev').style.width = (s / total * 100) + '%';
+  }
+
+  function renderCards() {
+    cardsEl.innerHTML = CARDS.map(c => {
+      const s = state.cards[c.id];
+      const label = s.status === 'ready' ? '已生成'
+        : s.status === 'asking' ? '本轮'
+        : s.status === 'stale' ? '需复查'
+        : s.status === 'draft' ? '生成中'
+        : '待开始';
+      return `
+        <article class="card" data-id="${c.id}" data-state="${s.status}" tabindex="0">
+          <div class="r1">
+            <span class="n">${String(c.n).padStart(2,'0')}</span>
+            <span class="nm">${c.title}</span>
+            <span class="st"><i></i>${label}</span>
+          </div>
+          <div class="sum">${s.summary || '待定'}</div>
+          <div class="meta">${[s.dur ? s.dur + ' 分钟' : '', s.source === 'ai' ? '<span class="badge ai">AI 代定</span>' : ''].filter(Boolean).join(' ')}</div>
+          <div class="detail">${c.detail.map(d => `<div>${d}</div>`).join('')}</div>
+        </article>`;
+    }).join('');
+  }
+
+  function setCard(id, patch) {
+    Object.assign(state.cards[id], patch);
+    state.answered = CARDS.filter(c => state.cards[c.id].summary && state.cards[c.id].source === 'teacher').length;
+    state.generated = CARDS.filter(c => ['ready','stale'].includes(state.cards[c.id].status)).length;
+    state.stale = CARDS.filter(c => state.cards[c.id].status === 'stale').length;
+    renderCards(); renderMetrics();
+    const el = cardsEl.querySelector(`[data-id="${id}"]`);
+    if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900); }
+  }
+
+  function renderPages() {
+    pagesEl.innerHTML = PAGES.map(p => {
+      const st = state.pages[p.n];
+      const motif =
+        (p.src === 'opening' || p.src === 'inquiry')
+          ? '<div class="dots">' + Array.from({ length: 10 }, (_, i) => '<i class="' + (i < 9 ? 'on' : '') + '"></i>').join('') + '</div><div class="eq">9 + 4 = ?</div>'
+          : p.src === 'example'
+            ? '<div class="eq">9 + 5 = ?</div><div class="ln" style="width:42%"></div>'
+            : (p.src === 'practice' || p.src === 'check')
+              ? '<div class="eqs">9+5=　9+8=　9+6=</div><div class="ln" style="width:70%"></div>'
+              : '<div class="ln t"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:56%"></div>';
+      return `
+        <button class="thumb" data-page="${p.n}" data-state="${st}" aria-label="第 ${p.n} 页 ${p.title}">
+          <div class="cv">${motif}</div>
+          <div class="cap"><span>${p.n}. ${p.title}</span><span>${p.min}′</span></div>
+        </button>`;
+    }).join('');
+  }
+
+  /* ---------- 消息 ---------- */
+  function createMessage(side, who) {
+    const msg = document.createElement('div');
+    msg.className = 'msg ' + side;
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = side === 'ai' ? '教' : '师';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (who) {
+      const w = document.createElement('div');
+      w.className = 'who';
+      w.textContent = who;
+      bubble.appendChild(w);
+    }
+    msg.append(avatar, bubble);
+    chat.appendChild(msg);
+    scrollChat();
+    return bubble;
+  }
+
+  function addSystem(text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'sys';
+    const span = document.createElement('span');
+    span.textContent = text;
+    wrap.appendChild(span);
+    chat.appendChild(wrap);
+    scrollChat();
+  }
+
+  function addTeacher(text, tag) {
+    const bubble = createMessage('teacher', '你');
+    if (tag) {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.style.cssText = 'border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:#fff';
+      chip.textContent = tag;
+      bubble.appendChild(chip);
+    }
+    if (text) {
+      const p = document.createElement('div');
+      p.textContent = text;
+      p.style.marginTop = tag ? '6px' : '0';
+      bubble.appendChild(p);
+    }
+    scrollChat();
+  }
+
+  function typing() {
+    const msg = document.createElement('div');
+    msg.className = 'msg ai';
+    msg.innerHTML = `<div class="avatar">教</div><div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>`;
+    chat.appendChild(msg);
+    scrollChat();
+    return msg;
+  }
+
+  function thinkList(items) {
+    const ul = document.createElement('ul');
+    ul.className = 'think';
+    items.forEach((text, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="i">${i + 1}</span><span class="txt">${text}</span><button class="no" type="button">不对</button>`;
+      li.querySelector('.no').addEventListener('click', () => {
+        li.classList.toggle('rejected');
+        toast('已记下，会重算受影响的卡');
+      });
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function chipRow(items) {
+    const row = document.createElement('div');
+    row.className = 'chips';
+    row.innerHTML = items.map(it => `<span class="chip"><i class="d ${it.state || ''}"></i><b>${it.title}</b>${it.meta || ''}</span>`).join('');
+    return row;
+  }
+
+  function optionList(opts, onPick) {
+    const wrap = document.createElement('div');
+    wrap.className = 'opts';
+    opts.forEach(o => {
+      const b = document.createElement('button');
+      b.className = 'opt';
+      b.type = 'button';
+      b.innerHTML = `
+        <span class="k">${o.k}</span>
+        <span class="bd">
+          <span class="t">${o.text}${o.rec ? '<span class="star">★ 建议</span>' : ''}</span>
+          <span class="m">${o.meta || ''}</span>
+        </span>
+        <span class="go">选这个</span>`;
+      b.addEventListener('click', () => { if (!b.disabled) onPick(o); });
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
+  /* ---------- 单轮 ---------- */
+  async function showAI(step) {
+    const t = typing();
+    await wait(state.instant ? 0 : 420);
+    t.remove();
+    const bubble = createMessage('ai', step.who || '备课助手');
+    for (const id of step.cardIds || []) {
+      if (state.cards[id] && state.cards[id].status === 'empty') setCard(id, { status:'asking' });
+    }
+
+    if (step.heard) {
+      const d = document.createElement('div');
+      d.className = 'heard';
+      d.innerHTML = step.heard;
+      bubble.appendChild(d);
+      scrollChat();
+      await wait(state.instant ? 0 : 260);
+    }
+    if (step.think) {
+      bubble.appendChild(thinkList(step.think));
+      scrollChat();
+      await wait(state.instant ? 0 : 380);
+    }
+    if (step.chips) {
+      bubble.appendChild(chipRow(step.chips));
+      scrollChat();
+      await wait(state.instant ? 0 : 200);
+    }
+    if (step.extra) {
+      const d = document.createElement('div');
+      d.innerHTML = step.extra;
+      bubble.appendChild(d);
+      scrollChat();
+      await wait(state.instant ? 0 : 220);
+    }
+    if (step.question) {
+      const q = document.createElement('div');
+      q.className = 'q';
+      q.innerHTML = `<div class="qt">${step.question.text}</div><div class="qh">${step.question.hint || ''}</div>`;
+      bubble.appendChild(q);
+      state.currentQuestion = q;
+      if (step.question.opts) {
+        q.appendChild(optionList(step.question.opts, (o) => answer({ kind:'option', opt:o })));
+      } else {
+        state.openInput = true;
+        $('#composerHint').textContent = '先说你看到的，AI 再给判断';
+        $('#input').placeholder = '说说你的判断…';
+      }
+      scrollChat();
+      state.awaiting = step;
+      $('#send').disabled = !state.openInput;
+    }
+  }
+
+  async function answer(ans, advance = true) {
+    if (!state.awaiting) return;
+    const step = state.awaiting;
+    state.awaiting = null;
+    state.openInput = false;
+    if (state.currentQuestion) {
+      state.currentQuestion.querySelectorAll('.opt').forEach(b => { b.disabled = true; });
+      state.currentQuestion = null;
+    }
+    $('#send').disabled = true;
+    $('#composerHint').textContent = '可以点上面的选项，也可以直接打字';
+    $('#input').placeholder = '说说你的判断，或直接写你的做法…';
+
+    if (ans.kind === 'option') {
+      addTeacher(ans.opt.text, ans.opt.k + (ans.opt.rec ? ' · 建议项' : ''));
+    } else {
+      addTeacher(ans.text, '');
+    }
+
+    await step.onAnswer(ans);
+
+    if (!advance) return;
+    const idx = STEPS.indexOf(step);
+    if (idx >= 0 && idx + 1 < STEPS.length) {
+      await wait(state.instant ? 0 : 520);
+      state.step = idx + 1;
+      await showAI(STEPS[idx + 1]);
+    }
+  }
+
+  async function markGenerating(ids, summaries, source) {
+    for (const id of ids) {
+      setCard(id, { status:'draft', summary:summaries[id], source: source || 'teacher' });
+    }
+    await wait(state.instant ? 0 : 650);
+    for (const id of ids) setCard(id, { status:'ready' });
+  }
+
+  /* ---------- 六轮内容 ---------- */
+  const STEPS = [
+    {
+      who: '备课助手 · 开始',
+      cardIds: ['intake'],
+      extra: `
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 4px">
+          ${CARDS.map(c => `<span class="chip"><i class="d"></i><b>${c.n}</b>${c.title}</span>`).join('')}
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:8px">九张卡按课堂顺序排在右边，默认只问你 6 个问题；其余我起草，汇总时你一起审。回答后卡片和受影响的页面会当场更新。</div>`,
+      question: {
+        text: 'Q1｜这个班现在处在哪一步？',
+        hint: '事实型：不设推荐，选项并列',
+        opts: [
+          { k:'A', text:'会 10 的组成，但 9 加几还要掰手指', meta:'多数一年级班' },
+          { k:'B', text:'会背口诀，说不清怎么凑成 10', meta:'常见但更靠后' },
+          { k:'C', text:'能直接报得数，缺的是说过程', meta:'少数' },
+          { k:'D', text:'我来说说班里情况', meta:'直接打字' }
+        ]
+      },
+      async onAnswer(ans) {
+        const text = ans.kind === 'option' ? ans.opt.text : ans.text;
+        await markGenerating(['intake'], {
+          intake: text.includes('掰手指') ? '41 人，约 7 人依赖点数；注意力约 10 分钟。' : '按年级一般水平推断：约三分之一依赖点数。'
+        });
+        addSystem('学情卡已生成 · 影响 0 页');
+      }
+    },
+    {
+      who: '备课助手 · 第 2/6 问',
+      cardIds: ['objective'],
+      heard: '听到：7 个孩子还掰手指，几个坐不住，能专心 10 分钟。',
+      think: [
+        '7 人掰手指不是不会，是没建立「凑十」这个动作 → 做成手上的动作，不是口诀。',
+        '注意力只有 10 分钟 → 每 5–6 分钟换一次形式。',
+        '这会限制讲授时长，例题不能连讲两道。'
+      ],
+      chips: [{ title:'学情卡', meta:' 已生成 · 41 人 / 7 人点数', state:'' }],
+      question: {
+        text: 'Q2｜下课时，你希望看到学生做出什么？',
+        hint: '判断型：先说你的，AI 再补判断',
+        opts: null
+      },
+      async onAnswer(ans) {
+        await markGenerating(['objective'], {
+          objective: '能边摆边说「9 和 1 凑成 10」；能独立算对 2 道并说一句过程。'
+        });
+        addSystem('目标卡已生成 · 影响 1 页');
+      }
+    },
+    {
+      who: '备课助手 · 第 3/6 问',
+      cardIds: ['keypoint'],
+      heard: '听到：你把「算对」放在「说过程」前面。',
+      think: [
+        '我和你想的不一样：算错多半是拆数错，没有说过程会反复错同一处。',
+        '折中：探究页边说边摆，练习页只要求算对 + 说一句。',
+        '目标拆成两条，出口条只留 3 题。'
+      ],
+      chips: [{ title:'目标卡', meta:' 已生成 · 2 条目标', state:'' }],
+      question: {
+        text: 'Q3｜你觉得学生最可能卡在哪一步？',
+        hint: '判断型：先说你看到的',
+        opts: null
+      },
+      async onAnswer(ans) {
+        await markGenerating(['keypoint'], {
+          keypoint: '难点：把 4 分成 1 和 3；突破靠先摆后写 + 「2 和 2」错例。'
+        });
+        addSystem('重难点卡已生成 · 影响 2 页');
+      }
+    },
+    {
+      who: '备课助手 · 第 4/6 问',
+      cardIds: ['opening','inquiry'],
+      heard: '听到：不是不会凑十，是「4 分成 2 和 2」之后就卡住。',
+      think: [
+        '我原以为卡在凑十，你纠正得对 → 导入就出现「4 可以怎么分」。',
+        '拆错会连带凑十失败 → 「2 和 2」的错例值得当堂展示。',
+        '这会占 1 分钟：导入 5 分钟、探究 6 分钟。'
+      ],
+      chips: [{ title:'重难点卡', meta:' 已生成 · 拆数', state:'' }],
+      question: {
+        text: 'Q4｜从哪儿进、学生先做什么？',
+        hint: '取向型：一个回答同时定导入和探究',
+        opts: [
+          { k:'A', text:'十格盒装 9 个球，问「放几个就满十」', meta:'5 分钟 · 需要借器材', rec:true },
+          { k:'B', text:'分小棒，先捆成 10', meta:'7 分钟 · 动作慢，适合手部弱的孩子' },
+          { k:'C', text:'复习 9+1，再看 9+4 多 3', meta:'3 分钟 · 跳过「为什么凑十」' }
+        ]
+      },
+      async onAnswer(ans) {
+        const pick = ans.kind === 'option' ? ans.opt.k : 'A';
+        if (pick === 'C') {
+          await markGenerating(['opening','inquiry'], {
+            opening: '复习 9+1，再看 9+4 多出的 3；3 分钟。',
+            inquiry: '直接看算式说过程；4 分钟。'
+          });
+          addSystem('导入、探究卡已生成 · 影响 4 页');
+          return;
+        }
+        await markGenerating(['opening','inquiry'], {
+          opening: '十格盒放 9 红球 + 4 黄球；问「再放几个就满十」。5 分钟。',
+          inquiry: '搬 1 个黄片进盒，边说边写 9+4=9+1+3=13。6 分钟。'
+        });
+        addSystem('导入、探究卡已生成 · 影响 4 页');
+
+        // 教师改口：材料变化只回滚受影响的卡
+        await wait(state.instant ? 0 : 900);
+        addTeacher('等等，器材室说十格盒被借走了，改用小棒。', '改主意');
+        setCard('opening', { status:'stale' });
+        setCard('inquiry', { status:'stale' });
+        addSystem('material 约束变化 · 2 张卡、4 页需复查');
+        await wait(state.instant ? 0 : 800);
+        const b = createMessage('ai', '备课助手 · 改口');
+        b.insertAdjacentHTML('beforeend', `
+          <div class="heard">影响：只是材料变了，目标、重难点不用重答。</div>
+          <ul class="think">
+            <li><span class="i">1</span><span class="txt">导入改小棒：9 根 + 4 根，先捆成一捆。</span></li>
+            <li><span class="i">2</span><span class="txt">探究同步换小棒；错例改成「2 和 2 捆不成一捆」。</span></li>
+          </ul>
+          <div class="chips"><span class="chip"><i class="d"></i><b>导入、探究</b> 已更新 · 不用重答</span></div>`);
+        await wait(state.instant ? 0 : 600);
+        setCard('opening', { status:'ready', summary:'9 根 + 4 根小棒，先捆成一捆；5 分钟。' });
+        setCard('inquiry', { status:'ready', summary:'小棒操作，边说边写；错例「2 和 2 捆不成一捆」。6 分钟。' });
+      }
+    },
+    {
+      who: '备课助手 · 第 5/6 问',
+      cardIds: ['example','practice'],
+      heard: '听到：目标、重难点、导入、探究都定了；器材换成小棒后，探究卡重算过。',
+      question: {
+        text: 'Q5｜例题和练习怎么取舍？',
+        hint: '取向型：一个回答同时定例题和练习',
+        opts: [
+          { k:'A', text:'例题 9+5 精讲，必做 3 道 + 挑战 8+4', meta:'10 分钟练习 · 贴合两极分化', rec:true },
+          { k:'B', text:'例题讲 9+5、9+7，必做 2 道', meta:'讲得多练得少 · 后进生跟不上' },
+          { k:'C', text:'只讲 9+5，练习 5 道全做', meta:'练得多讲得少 · 快的孩子会闲' }
+        ]
+      },
+      async onAnswer(ans) {
+        const pick = ans.kind === 'option' ? ans.opt.k : 'A';
+        await markGenerating(['example','practice'], {
+          example: pick === 'B' ? '例题 9+5、9+7，先分后算；10 分钟。' : '例题 9+5，先让学生说分法，再出算式。8 分钟。',
+          practice: pick === 'C' ? '练习 5 道全做；10 分钟。' : '必做 9+5、9+8、9+6；挑战 8+4。10 分钟。'
+        });
+        addSystem('例题、练习卡已生成 · 影响 5 页');
+      }
+    },
+    {
+      who: '备课助手 · 第 6/6 问',
+      cardIds: ['check'],
+      heard: '听到：出口条能算对两道就算过。',
+      think: [
+        '只对 2 道可能是碰巧 → 加一句「说一句凑十过程」，防止蒙对。',
+        '出口条 3 题覆盖 9+3、9+9、9+4 三种进位。'
+      ],
+      question: {
+        text: 'Q6｜怎么算学会？先说你平时怎么判断。',
+        hint: '判断型：先说你看到的',
+        opts: null
+      },
+      async onAnswer(ans) {
+        await markGenerating(['check'], {
+          check: '出口条 9+3、9+9、9+4；独立算对 2 道 + 口头说一句过程。6 分钟。'
+        });
+        setCard('contingency', { status:'ready', summary:'仍点数：退回实物；时间不够：砍挑战题。3 分钟。', source:'ai' });
+        addSystem('评价卡已生成 · 预案卡 AI 提案，未确认');
+        await wait(state.instant ? 0 : 500);
+        summaryBubble();
+      }
+    }
+  ];
+
+  function summaryBubble() {
+    const bubble = createMessage('ai', '备课助手 · 汇总');
+    bubble.insertAdjacentHTML('beforeend', `
+      <div class="heard">九张卡已定；一条待确认（预案）。</div>
+      <div class="summary" style="background:#fff">
+        <h4>目标—活动—评价</h4>
+        <div class="row"><b>目标 1</b><span>边说边摆 → 探究、例题 → 出口条口头说过程</span></div>
+        <div class="row"><b>目标 2</b><span>算对 → 练习 → 出口条对 2 道</span></div>
+        <div class="row"><b>时间</b><span>5+6+8+10+6+3 = 38 分钟（课时 40，±10% 内）</span></div>
+        <div class="row"><b>页面</b><span>12 页 · 40 分钟 · 先清单后渲染</span></div>
+        <div class="acts">
+          <button class="btn" data-act="pages">查看页面清单</button>
+          <button class="btn primary" data-act="generate">开始生成</button>
+        </div>
+      </div>`);
+    bubble.querySelector('[data-act="pages"]').addEventListener('click', () => switchView('pages'));
+    bubble.querySelector('[data-act="generate"]').addEventListener('click', startGeneration);
+    scrollChat();
+  }
+
+  function switchView(view) {
+    document.querySelectorAll('.panel.board .tab[data-view]').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+    $('#cardsView').hidden = view !== 'cards';
+    $('#pagesView').hidden = view !== 'pages';
+    $('#boardSub').textContent = view === 'cards' ? '9 张卡 · 按课堂顺序' : '12 页 · 先清单后渲染';
+    if (view === 'pages') renderPages();
+  }
+
+  async function startGeneration() {
+    if (state.generating) return;
+    state.generating = true;
+    switchView('pages');
+    $('#genbar').hidden = false;
+    $('#pageHint').textContent = '正在生成：开场与主要活动 → 例题与练习 → 讲评与出口条';
+    const order = PAGES.map(p => p.n);
+    for (let i = 0; i < order.length; i++) {
+      state.pages[order[i]] = 'ready';
+      renderPages();
+      $('#genFill').style.width = ((i + 1) / order.length * 100) + '%';
+      $('#genCount').textContent = (i + 1) + '/' + order.length;
+      if (i === 4) addSystem('第 5/12 页完成 · 开场与主要活动');
+      await wait(state.instant ? 0 : 260);
+    }
+    $('#genLabel').textContent = '已生成';
+    $('#pageHint').textContent = '12 页已生成。可以逐页检查，或回到对话继续改卡片（改了会标需复查）。';
+    addSystem('课件已生成 · 12 页 · 绑定看板版本 r12');
+    toast('已生成 12 页，可逐页检查');
+  }
+
+  function openPreview(n) {
+    const p = PAGES.find(x => x.n === n);
+    $('#pvTitle').textContent = '第 ' + p.n + ' 页 · ' + p.title;
+    $('#pvMeta').textContent = p.min + ' 分钟 · 来源：' + (CARDS.find(c => c.id === p.src) || {}).title;
+    $('#pvNotes').textContent = '学生看到：' + (p.n === 2 ? '十格盒里 9 个红球、外面 4 个黄球；问题「再放几个就满十」。' : '本页内容由对应卡片推出，教师可改。');
+    $('#overlay').classList.add('on');
+  }
+
+  /* ---------- 交互 ---------- */
+  $('#cards').addEventListener('click', (e) => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    card.classList.toggle('open');
+  });
+  $('#cards').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = e.target.closest('.card');
+    if (card) { e.preventDefault(); card.classList.toggle('open'); }
+  });
+
+  pagesEl.addEventListener('click', (e) => {
+    const t = e.target.closest('.thumb');
+    if (t) openPreview(Number(t.dataset.page));
+  });
+  $('#closePreview').addEventListener('click', () => $('#overlay').classList.remove('on'));
+  $('#overlay').addEventListener('click', (e) => { if (e.target === $('#overlay')) $('#overlay').classList.remove('on'); });
+
+  document.querySelectorAll('.panel.board .tab[data-view]').forEach(t => {
+    t.addEventListener('click', () => switchView(t.dataset.view));
+  });
+
+  const input = $('#input');
+  const send = $('#send');
+  input.addEventListener('input', () => { send.disabled = !state.openInput || !input.value.trim(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+  });
+  function submit() {
+    if (!state.openInput || !input.value.trim()) return;
+    const text = input.value.trim();
+    input.value = '';
+    send.disabled = true;
+    answer({ kind:'text', text });
+  }
+  send.addEventListener('click', submit);
+
+  document.querySelectorAll('[data-quick]').forEach(b => {
+    b.addEventListener('click', () => {
+      const q = b.dataset.quick;
+      if (q === 'you') {
+        if (state.awaiting && state.awaiting.question && state.awaiting.question.opts) {
+          const rec = state.awaiting.question.opts.find(o => o.rec) || state.awaiting.question.opts[0];
+          answer({ kind:'option', opt: rec });
+        } else toast('判断型问题先说说你的看法');
+      } else if (q === 'skip') {
+        toast('已跳过，汇总时会列出');
+      } else {
+        toast('演示里不回到上一张');
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (/^[1-9]$/.test(e.key) && state.awaiting && state.awaiting.question && state.awaiting.question.opts) {
+      const idx = Number(e.key) - 1;
+      const opt = state.awaiting.question.opts[idx];
+      if (opt) answer({ kind:'option', opt });
+    }
+  });
+
+  $('#replay').addEventListener('click', () => location.reload());
+  $('#boardToggle').addEventListener('click', () => $('#boardPanel').classList.toggle('open'));
+
+  /* ---------- 初始化 ---------- */
+  function reset() {
+    state.answered = 0; state.generated = 0; state.stale = 0;
+    for (const c of CARDS) state.cards[c.id] = { status:'empty', summary:'', source:null, dur:c.dur };
+    for (const p of PAGES) state.pages[p.n] = 'draft';
+    chat.innerHTML = '';
+    renderCards(); renderMetrics(); renderPages();
+    state.awaiting = null; state.openInput = false;
+    $('#send').disabled = true;
+    $('#composerHint').textContent = '可以点上面的选项，也可以直接打字';
+  }
+
+  async function boot() {
+    const params = new URLSearchParams(location.search);
+    const ff = Math.max(0, Math.min(6, Number(params.get('ff') || 0)));
+    state.instant = params.get('instant') === '1' || ff > 0;
+    reset();
+    renderCards();
+
+    if (!ff) {
+      showAI(STEPS[0]);
+      return;
+    }
+    // 快速回放到第 ff 问：前面的问题按默认答案走
+    const canned = {
+      1: '能自己算对就行，过程没那么重要',
+      2: '不是凑十，是 4 分成 2 和 2 就卡住',
+      5: '出口条算对两道就算过'
+    };
+    for (let i = 0; i < ff; i++) {
+      const step = STEPS[i];
+      await showAI(step);
+      const opt = step.question && step.question.opts ? (step.question.opts.find(o => o.rec) || step.question.opts[0]) : null;
+      if (opt) await answer({ kind:'option', opt }, false);
+      else await answer({ kind:'text', text: canned[i] || '你定' }, false);
+    }
+    if (ff < STEPS.length) await showAI(STEPS[ff]);
+    if (params.get('gen') === '1') await startGeneration();  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

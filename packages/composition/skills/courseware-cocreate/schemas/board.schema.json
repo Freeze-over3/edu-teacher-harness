@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://edu-harness.local/schemas/board.schema.json",
+  "title": "备课看板会话状态 v0.2",
+  "description": "问答共创课件的一轮快照。v0.2 起把「决策 / 生成 / 确认」拆成三个状态，增加可追踪的教学判断、页面清单与成品记录；任何修改成功后 board_revision 递增。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "board_revision", "lesson", "round", "status", "cards"],
+  "properties": {
+    "version": { "type": "string", "const": "0.2" },
+    "session_id": { "type": "string", "minLength": 1 },
+    "board_revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "看板版本号。每次卡片、页面、状态修改成功后递增；客户端丢弃旧 revision 的响应。"
+    },
+    "lesson": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grade", "subject", "title", "duration_min", "lesson_type"],
+      "properties": {
+        "grade": { "type": "string", "minLength": 1 },
+        "subject": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "textbook": { "type": "string" },
+        "duration_min": { "type": "integer", "minimum": 10, "maximum": 180 },
+        "lesson_type": {
+          "type": "string",
+          "enum": ["新授课", "复习课", "练习课", "讲评课", "公开课", "微课"]
+        },
+        "product": { "type": "string", "enum": ["pptx", "html", "both", "docx"], "default": "both" }
+      }
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 18,
+      "description": "当前轮次。首轮为 1；进入汇总或生成后不再增加。上限为卡数 + 3。"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["collecting", "reviewing", "generating", "done", "failed"],
+      "description": "collecting：问答中；reviewing：汇总确认中；generating：成品生成中；done：至少一个当前 revision 的成品成功；failed：无法交付。"
+    },
+    "cards": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 15,
+      "items": { "$ref": "#/$defs/card" }
+    },
+    "teaching_inferences": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "本轮展示给教师的教学判断摘要，每条可追到教师答案或明确标为 AI 推断；不是模型原始思维链。",
+      "items": { "$ref": "#/$defs/inference" }
+    },
+    "current_question": { "$ref": "#/$defs/question" },
+    "slide_plan": {
+      "type": "array",
+      "maxItems": 40,
+      "description": "页面清单。汇总阶段由卡片生成，教师可逐页否决或改写；渲染完成后逐页标 ready。",
+      "items": { "$ref": "#/$defs/slide" }
+    },
+    "artifacts": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "成品记录。status=done 时至少一项 succeeded 且 board_revision 与看板一致。",
+      "items": { "$ref": "#/$defs/artifact" }
+    },
+    "checklist": { "$ref": "#/$defs/checklist" }
+  },
+  "$defs": {
+    "cardId": {
+      "type": "string",
+      "enum": [
+        "intake", "objective", "keypoint", "opening", "inquiry", "example",
+        "practice", "check", "contingency", "material", "tiering", "boardwork",
+        "homework", "crosscurricular"
+      ]
+    },
+    "blockType": {
+      "type": "string",
+      "enum": ["objective", "activity", "example", "practice", "material", "check", "fallback", "note"]
+    },
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "order", "decision_status", "generation_status", "confirmation_status", "teacher_source"],
+      "properties": {
+        "id": { "$ref": "#/$defs/cardId" },
+        "title": { "type": "string", "maxLength": 8 },
+        "order": { "type": "integer", "minimum": 1, "description": "课堂顺序，不是提问顺序。" },
+        "decision_status": {
+          "type": "string",
+          "enum": ["unanswered", "answered"],
+          "description": "教师是否已经对这个决策给出答案。"
+        },
+        "generation_status": {
+          "type": "string",
+          "enum": ["idle", "drafting", "ready", "failed"],
+          "description": "卡片正文是否已经生成。answered 不等于 ready。"
+        },
+        "confirmation_status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "stale"],
+          "description": "教师是否确认过这版内容；上游改动后变 stale。"
+        },
+        "teacher_source": {
+          "type": "string",
+          "enum": ["teacher", "ai_default", "teacher_edited", "skipped"],
+          "description": "内容来源。skipped 不计入已答，也不得算完成。"
+        },
+        "last_answer": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["answer_id", "text"],
+          "properties": {
+            "answer_id": { "type": "string", "minLength": 1 },
+            "option_id": { "type": ["string", "null"] },
+            "text": { "type": "string", "minLength": 1 }
+          }
+        },
+        "summary": { "type": ["string", "null"], "maxLength": 80 },
+        "detail": {
+          "type": "array",
+          "maxItems": 6,
+          "items": { "type": "string", "maxLength": 100 }
+        },
+        "duration_min": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+        "evidence": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "课标条目、教材页码、学情描述、检索 chunk_id；没有写「待核对」。"
+        },
+        "blocks": { "type": "array", "items": { "$ref": "#/$defs/blockType" } },
+        "depends_on": { "type": "array", "items": { "$ref": "#/$defs/cardId" } },
+        "constraints": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["time", "material", "target", "evidence"] },
+          "description": "共享约束标签。约束变化时，带同一标签的卡片一律标 stale。"
+        },
+        "updated_revision": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "inference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "judgment", "impact", "source_type"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "basis_answer_id": { "type": ["string", "null"] },
+        "basis_quote": { "type": "string", "maxLength": 60 },
+        "judgment": { "type": "string", "maxLength": 60 },
+        "impact": { "type": "string", "maxLength": 60 },
+        "source_type": {
+          "type": "string",
+          "enum": ["teacher_fact", "ai_inference", "retrieved_fact", "needs_verification"]
+        },
+        "challengeable": { "type": "boolean", "const": true }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "card_ids", "text", "options"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "card_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/cardId" },
+          "description": "这一个问题会影响到的卡片，可以是一张或多张。"
+        },
+        "text": { "type": "string", "maxLength": 90 },
+        "kind": {
+          "type": "string",
+          "enum": ["fact", "orientation", "judgment"],
+          "description": "fact 事实型不给推荐；orientation 取向型标推荐并写代价；judgment 判断型先请教师说，AI 再给对照。"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "text"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-D]$" },
+              "text": { "type": "string", "maxLength": 50 },
+              "recommended": { "type": "boolean", "default": false },
+              "duration_min": { "type": ["integer", "null"], "minimum": 0 },
+              "gain": { "type": "string", "maxLength": 60 },
+              "cost": { "type": "string", "maxLength": 60 }
+            }
+          }
+        },
+        "allow_custom": { "type": "boolean", "default": true },
+        "allow_skip": { "type": "boolean", "default": true },
+        "allow_defer": { "type": "boolean", "default": true }
+      }
+    },
+    "slide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slide_id", "source_card_ids", "title", "student_content", "minutes", "status"],
+      "properties": {
+        "slide_id": { "type": "string", "minLength": 1 },
+        "source_card_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/cardId" }
+        },
+        "title": { "type": "string", "maxLength": 20 },
+        "student_content": { "type": "string", "maxLength": 200 },
+        "teacher_notes": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 100 } },
+        "answer_reveal": { "type": ["string", "null"], "maxLength": 120 },
+        "minutes": { "type": "integer", "minimum": 0, "maximum": 90 },
+        "status": { "type": "string", "enum": ["draft", "ready", "stale", "confirmed"] },
+        "manual_overrides": { "type": ["object", "null"] },
+        "updated_revision": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "status", "board_revision"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["pptx", "html"] },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "running", "succeeded", "failed", "stale", "cancelled"]
+        },
+        "uri": { "type": ["string", "null"] },
+        "board_revision": { "type": "integer", "minimum": 0 },
+        "render_check": { "type": ["object", "null"] },
+        "error": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "type": "string" },
+            "message": { "type": "string" },
+            "retryable": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "checklist": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "汇总页的六项一致性检查；null 表示还没跑到。",
+      "properties": {
+        "objective_activity_check": { "type": ["boolean", "null"] },
+        "duration_match": { "type": ["boolean", "null"] },
+        "intake_addressed": { "type": ["boolean", "null"] },
+        "answers_verifiable": { "type": ["boolean", "null"] },
+        "materials_available": { "type": ["boolean", "null"] },
+        "undecided_within_limit": { "type": ["boolean", "null"] }
+      }
+    }
+  }
+}
