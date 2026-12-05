@@ -8633,7 +8633,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [busy, setBusy] = React.useState(false);
 			const [boardTab, setBoardTab] = React.useState("board");
 			const [selected, setSelected] = React.useState(3);
-			const [answerText, setAnswerText] = React.useState("");
+			const [answerDrafts, setAnswerDrafts] = React.useState({});
 			const [feedbackText, setFeedbackText] = React.useState("");
 			const [analysis, setAnalysis] = React.useState(null);
 			const [rationale, setRationale] = React.useState("");
@@ -8644,6 +8644,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [editingBlock, setEditingBlock] = React.useState("");
 			const [editingText, setEditingText] = React.useState("");
 			const [useAi, setUseAi] = React.useState(true);
+			const [presetDraft, setPresetDraft] = React.useState({});
 			const [setup, setSetup] = React.useState({ topic: "", grade: "八年级", subject: "语文", duration_min: 45, lesson_type: "新授", course_type: "叙事类现代文", mode: "standard", layer: 1, class_id: "", class_name: "", template_id: "" });
 			const [templateName, setTemplateName] = React.useState("");
 			const [uploading, setUploading] = React.useState(false);
@@ -8730,9 +8731,14 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				const value = String(text || "").trim();
 				if (!value) { setError("先写一个回答，或点一个选项"); return; }
 				const next = await call("POST", "/answers", { question_id: questionId, answer: value });
-				if (next) { setAnswerText(""); setAnalysis(null); }
+				if (next) { setAnswerDrafts((current) => { const copy = { ...current }; delete copy[questionId]; return copy; }); setAnalysis(null); }
 			};
 			const draft = async () => { if (state) await call("POST", "/sections/" + selected + "/draft", { use_ai: useAi }); };
+			const savePreset = async (key) => {
+				const value = presetDraft[key] ?? "";
+				const next = await call("PATCH", "/presets", { key, value });
+				if (next) setPresetDraft((current) => { const copy = { ...current }; delete copy[key]; return copy; });
+			};
 			const saveBlock = async (blockId) => {
 				if (!editingText.trim()) { setError("改动不能为空"); return; }
 				const next = await call("PATCH", "/sections/" + selected + "/draft", { blocks: [{ id: blockId, text: editingText }] });
@@ -8823,8 +8829,10 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				boardTab === "presets" ? h("div", { className: "edu-card" },
 					h("h3", null, "预设与回答 · " + presetCount + "/17"),
 					h("ul", { className: "edu-list" }, (state.presets || []).map((preset) => h("li", { key: preset.key, className: "edu-item", style: { cursor: "default" } },
-						h("div", null, preset.label, h("span", { className: "edu-tag" }, preset.locked || preset.source === "auto" ? "自动" : preset.source === "teacher" ? "教师" : "待填")),
-						h("div", { className: "edu-meta" }, preset.value))))) : null,
+						h("div", null, preset.label, h("span", { className: "edu-tag" }, preset.locked ? "自动" : preset.source === "teacher" ? "教师" : "待填")),
+						preset.locked ? h("div", { className: "edu-meta" }, preset.value) : h("div", { className: "edu-row" },
+							h("input", { className: "edu-input", style: { flex: "1 1 220px" }, value: presetDraft[preset.key] ?? preset.value, onChange: (event) => setPresetDraft({ ...presetDraft, [preset.key]: event.target.value }) }),
+							h("button", { className: "edu-btn edu-btn-sm", onClick: () => savePreset(preset.key) }, "保存预设")))))) : null,
 				boardTab === "board" ? h("div", null,
 					h("div", { className: "edu-cocreate-sections" }, sections.map((item) => h("button", {
 						key: item.id, type: "button", className: "edu-cocreate-section" + (Number(item.id) === Number(selected) ? " on" : "") + (item.status === "confirmed" ? " done" : ""),
@@ -8839,8 +8847,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							question.answer ? h("div", { className: "edu-cocreate-answer" }, "答：" + question.answer.text) : h("div", null,
 								h("div", { className: "edu-row", style: { marginTop: "6px" } }, (question.options || []).map((option) => h("button", { key: option.id, className: "edu-btn edu-btn-sm", onClick: () => answer(question.id, option.text) }, option.text))),
 								h("div", { className: "edu-row", style: { marginTop: "6px" } },
-									h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "或者写自己的判断", value: answerText, onChange: (event) => setAnswerText(event.target.value) }),
-									h("button", { className: "edu-btn edu-btn-sm", onClick: () => answer(question.id, answerText) }, "提交回答")))))) : h("p", { className: "edu-meta" }, section.status === "locked" ? "这一节还没进入；先完成并进入上一节。" : "这一节没有待回答问题。"),
+									h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "或者写自己的判断", value: answerDrafts[question.id] || "", onChange: (event) => setAnswerDrafts({ ...answerDrafts, [question.id]: event.target.value }) }),
+									h("button", { className: "edu-btn edu-btn-sm", onClick: () => answer(question.id, answerDrafts[question.id] || "") }, "提交回答")))))) : h("p", { className: "edu-meta" }, section.status === "locked" ? "这一节还没进入；先完成并进入上一节。" : "这一节没有待回答问题。"),
 						h("div", { className: "edu-row", style: { marginTop: "10px" } },
 							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !section.questions || !section.questions.some((item) => item.answer), onClick: draft }, "生成初稿"),
 							h("label", { className: "edu-meta" }, h("input", { type: "checkbox", checked: useAi, onChange: (event) => setUseAi(event.target.checked) }), " AI 初稿/分析"),
