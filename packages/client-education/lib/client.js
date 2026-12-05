@@ -2894,8 +2894,8 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 
 		function lessonPrompt(form) {
 			return [
-				"先加载 lesson-prep、k12-lesson-plan-generator 与 k12-student-analysis 技能，再开始检索与生成；制作课件时加载 shanghai-primary-courseware 技能。",
-				"请为我备一节课，并提交课程包与两份成品文件。",
+				"先加载 courseware-cocreate 技能；需要一键出整套时再加载 lesson-prep、k12-lesson-plan-generator 与 k12-student-analysis；制作课件时加载 shanghai-primary-courseware 技能。",
+				"请为我备一节课，并提交课程包与教案成品文件（课件按需）。",
 				"参数：学制=" + (form.stage || "六三学制") + "；年级=" + form.grade + "；学科=" + form.subject + "；课时=" + form.duration + "分钟；教材版本=" + form.textbook + "；课型=" + form.lessonType + "；课题=" + (form.topic || "由你根据教材与学情拟定"),
 				"步骤：0) 先调用 edu_search_knowledge 检索公共库、校本资料与个人资料，命中的内容作为依据引用，不要编造来源；1) 调用 edu_lesson_plan_spec 获取结构规范；2) 生成符合规范的课程包并调用 edu_save_lesson_plan 提交，**整套流程只允许调用一次 edu_save_lesson_plan**；如果已经拿到 plan_id，后面一律复用它，绝不要再新建课程包；3) 提交后用 jobs 工具同时启动两个后台任务，并行生成两份文件：一个用 office-docx 写教案 .docx，一个用 office-pptx 写课件 .pptx（Python 用 EDU_PYTHON），等待两个任务都结束；4) 分别用 edu_attach_lesson_file 把两份文件登记到 plan_id；5) 用 present 交付；6) 用一句话总结。不要创建子会话，也不要重复提交课程包。",
 				"若学制=五四学制（上海），按上海五四学制编排年级与内容（六年级为预备班），教材优先按沪教版相应册次处理。",
