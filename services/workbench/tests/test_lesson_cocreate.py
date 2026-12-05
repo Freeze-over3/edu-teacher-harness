@@ -120,3 +120,42 @@ def test_docx_template_preserves_layout_and_fills_tables(client):
     assert round(rendered.sections[0].top_margin.cm, 1) == 2.2
     assert rendered.tables[0].rows[0].cells[1].text == "模板课"
     assert "（请填写）" not in rendered.tables[1].rows[0].cells[1].text
+
+
+def test_docx_template_replaces_sample_lesson_content(client):
+    import base64
+    import io
+
+    from docx import Document
+
+    template = Document()
+    template.add_paragraph("《旧课》教学设计")
+    template.add_paragraph("旧教材 旧年级 40分钟")
+    table = template.add_table(rows=3, cols=2)
+    table.style = "Table Grid"
+    table.rows[0].cells[0].text = "课题"
+    table.rows[0].cells[1].text = "旧课题"
+    table.rows[1].cells[0].text = "内容分析"
+    table.rows[1].cells[1].text = "旧模板里的内容分析，不应出现在生成结果里。"
+    table.rows[2].cells[0].text = "教学过程"
+    table.rows[2].cells[1].text = "旧模板里的教学过程，不应出现在生成结果里。"
+    buffer = io.BytesIO()
+    template.save(buffer)
+
+    uploaded = client.post("/api/lesson-cocreate/templates", json={
+        "filename": "旧课模板.docx",
+        "content_base64": base64.b64encode(buffer.getvalue()).decode(),
+    })
+    template_id = uploaded.json()["id"]
+    state = client.post("/api/lesson-cocreate", json={"topic": "新课", "template_id": template_id}).json()
+    generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={
+        "override": True, "override_reason": "模板内容替换测试",
+    })
+    assert generated.status_code == 200, generated.text
+    rendered = Document(generated.json()["output"]["path"])
+    text = "\n".join(paragraph.text for paragraph in rendered.paragraphs)
+    table_text = "\n".join(cell.text for table in rendered.tables for row in table.rows for cell in row.cells)
+    assert "《新课》教学设计" in text
+    assert "旧课" not in text
+    assert "旧模板里的" not in table_text
+    assert rendered.tables[0].rows[0].cells[1].text.strip() == "新课"

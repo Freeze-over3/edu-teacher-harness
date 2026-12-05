@@ -775,18 +775,20 @@ def _cell_set_text(cell, contents: list[str]) -> None:
 def _value_for_basic_label(state: dict, label: str) -> str:
     text = _heading_key(label)
     meta = state["meta"]
-    direct = [
-        ("课题", meta.get("topic") or ""),
-        ("班级", meta.get("class_name") or ""),
-        ("年级", meta.get("grade") or ""),
-        ("学科", meta.get("subject") or ""),
-        ("课时", ("%s 分钟" % meta.get("duration_min")) if meta.get("duration_min") else ""),
-        ("教师", meta.get("teacher_name") or ""),
-        ("课型", meta.get("course_type") or ""),
-    ]
-    for key, value in direct:
-        if key in text:
-            return str(value)
+    if text in ("课题", "课题名称"):
+        return str(meta.get("topic") or "")
+    if text in ("班级", "年级班级"):
+        return str(meta.get("class_name") or "")
+    if text == "年级":
+        return str(meta.get("grade") or "")
+    if text == "学科":
+        return str(meta.get("subject") or "")
+    if text in ("课时", "课时长度"):
+        return ("%s 分钟" % meta.get("duration_min")) if meta.get("duration_min") else ""
+    if text in ("教师", "授课教师"):
+        return str(meta.get("teacher_name") or "")
+    if text == "课型":
+        return str(meta.get("course_type") or "")
     for preset in state.get("presets") or []:
         if _heading_key(preset.get("label") or "") == text:
             return str(preset.get("value") or "")
@@ -913,6 +915,205 @@ def _fill_template_document(template_path: Path, state: dict, failed: list[dict]
     return document
 
 
+
+_TEMPLATE_SECTION_ALIASES = [
+    ("教材与学情分析", 3), ("内容分析", 3), ("教材分析", 3), ("学情分析", 3),
+    ("教学重难点", 5), ("教学重点", 5), ("教学难点", 5),
+    ("课标依据", 2), ("教学目标", 4), ("教学过程", 6), ("教学环节", 6),
+    ("评价关注点", 7), ("评价设计", 7), ("板书设计", 8), ("作业设计", 9),
+    ("教学反思", 10), ("参考来源", 11),
+]
+
+
+def _unique_row_cells(row):
+    seen = set()
+    cells = []
+    for cell in row.cells:
+        key = id(cell._tc)
+        if key in seen:
+            continue
+        seen.add(key)
+        cells.append(cell)
+    return cells
+
+
+def _template_section_id(value: str):
+    key = _heading_key(value)
+    if not key:
+        return None
+    for name, sid in _TEMPLATE_SECTION_ALIASES:
+        if _heading_key(name) in key:
+            return sid
+    return None
+
+
+def _template_row_content(state: dict, label: str, sid: int) -> list[str]:
+    content = _section_content(state, sid)
+    if sid == 3 and len(content) > 1:
+        half = max(1, len(content) // 2)
+        if "内容" in label or "教材" in label:
+            return content[:half]
+        if "学情" in label:
+            return content[half:]
+    if sid == 5 and len(content) > 1:
+        half = max(1, len(content) // 2)
+        if "重点" in label:
+            return content[:half]
+        if "难点" in label:
+            return content[half:]
+    return content
+
+
+def _clear_cell(cell) -> None:
+    for paragraph in cell.paragraphs:
+        paragraph.text = ""
+
+
+def _process_bounds(table):
+    for header_index, row in enumerate(table.rows):
+        cells = _unique_row_cells(row)
+        text = " ".join(cell.text for cell in cells)
+        if "教学环节" in text or "教与学活动" in text:
+            end = len(table.rows)
+            for index in range(header_index + 1, len(table.rows)):
+                next_cells = _unique_row_cells(table.rows[index])
+                first = next_cells[0].text if next_cells else ""
+                sid = _template_section_id(first)
+                if sid is not None and sid != 6:
+                    end = index
+                    break
+            return header_index, header_index + 1, end
+    return None
+
+
+def _fill_one_template_table(table, state: dict, filled: set[int]) -> None:
+    bounds = _process_bounds(table)
+    header_index = bounds[0] if bounds else -1
+    start = bounds[1] if bounds else -1
+    end = bounds[2] if bounds else -1
+    for index, row in enumerate(table.rows):
+        cells = _unique_row_cells(row)
+        if len(cells) < 2:
+            continue
+        if index == header_index:
+            continue
+        if bounds and start <= index < end:
+            continue
+        sid = _template_section_id(cells[0].text or "")
+        if sid is not None:
+            _cell_set_text(cells[-1], _template_row_content(state, cells[0].text or "", sid))
+            filled.add(sid)
+            continue
+        filled_basic = False
+        for cell_index in range(0, len(cells) - 1, 2):
+            value = _value_for_basic_label(state, cells[cell_index].text or "")
+            if value:
+                _cell_set_text(cells[cell_index + 1], [value])
+                filled_basic = True
+                filled.add(1)
+        if filled_basic:
+            continue
+        for cell in cells[1:]:
+            _clear_cell(cell)
+    if bounds:
+        header_index, start, end = bounds
+        if start < end:
+            row = table.rows[start]
+            cells = _unique_row_cells(row)
+            _cell_set_text(cells[0], ["教学过程"])
+            _cell_set_text(cells[1] if len(cells) > 1 else cells[0], _section_content(state, 6))
+            if len(cells) > 2:
+                _cell_set_text(cells[-1], _section_content(state, 7))
+            filled.add(6)
+            filled.add(7)
+            for extra in list(table.rows[start + 1:end]):
+                table._tbl.remove(extra._tr)
+
+
+def _clear_template_body(document, state: dict):
+    title = None
+    subtitle = None
+    for paragraph in document.paragraphs:
+        text = (paragraph.text or "").strip()
+        if not text:
+            continue
+        if title is None and ("教学设计" in text or "教案" in text or (paragraph.style.name or "").lower().startswith("title")):
+            title = paragraph
+            continue
+        if title is not None and subtitle is None and not (paragraph.style.name or "").lower().startswith("heading"):
+            subtitle = paragraph
+            break
+    topic = state["meta"].get("topic") or "教案"
+    if title is not None:
+        title.text = "《%s》教学设计" % topic
+        try:
+            title.style = document.styles["Title"]
+        except Exception:
+            pass
+    else:
+        first = document.paragraphs[0] if document.paragraphs else None
+        if first is not None:
+            title = first.insert_paragraph_before("《%s》教学设计" % topic, style="Title")
+        else:
+            title = document.add_heading("《%s》教学设计" % topic, 0)
+    meta = state["meta"]
+    subtitle_text = " ".join([str(meta.get("grade") or ""), str(meta.get("subject") or ""), str(meta.get("textbook") or ""), (str(meta.get("duration_min") or "") + "分钟") if meta.get("duration_min") else ""]).strip()
+    if subtitle is not None:
+        subtitle.text = subtitle_text
+    title_element = title._p if title is not None else None
+    subtitle_element = subtitle._p if subtitle is not None else None
+    for paragraph in document.paragraphs:
+        if paragraph._p is title_element or paragraph._p is subtitle_element:
+            continue
+        style = (getattr(paragraph.style, "name", "") or "").lower()
+        if style.startswith("heading") or style.startswith("title"):
+            continue
+        text = (paragraph.text or "").strip()
+        if text and len(text) <= 12 and (_template_section_id(text) or _value_for_basic_label(state, text)):
+            continue
+        paragraph.text = ""
+    return title
+
+
+def _render_template_document(template_path: Path, state: dict, failed: list[dict]):
+    from docx import Document
+
+    document = Document(str(template_path))
+    title = _clear_template_body(document, state)
+    filled: set[int] = set()
+    for table in document.tables:
+        _fill_one_template_table(table, state, filled)
+    anchors = {}
+    for paragraph in document.paragraphs:
+        text = (paragraph.text or "").strip()
+        if not text or not (paragraph.style.name or "").lower().startswith("heading"):
+            continue
+        sid = _template_section_id(text)
+        if sid is not None:
+            anchors.setdefault(sid, paragraph)
+    for sid, name, _ in SECTION_DEFS:
+        if sid in filled:
+            continue
+        content = _section_content(state, sid)
+        if sid == 10 and not (state.get("reflection") or {}).get("text"):
+            content = ["（课后补写）"]
+        anchor = anchors.get(sid)
+        normal = document.styles["Normal"] if "Normal" in [item.name for item in document.styles] else None
+        if anchor is not None:
+            _fill_anchor(anchor, content, normal)
+        elif sid != 11:
+            document.add_heading("%d. %s" % (sid, name), 1)
+            for text in content:
+                document.add_paragraph(text)
+    if failed:
+        normal = document.styles["Normal"] if "Normal" in [item.name for item in document.styles] else None
+        notice = "草稿导出：以下硬门禁未通过，需教师复核：" + "、".join(item["rule"] for item in failed)
+        if title is not None:
+            _insert_paragraph_after(title, notice, normal)
+        else:
+            document.add_paragraph(notice)
+    return document
+
 def _template_row_from_state(state: dict):
     template_id = state["meta"].get("template_id") or ""
     if not template_id:
@@ -935,7 +1136,7 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     template_used = False
     if template is not None and str(template.get("kind") or "") == "docx":
         try:
-            doc = _fill_template_document(Path(template["path"]), state, failed)
+            doc = _render_template_document(Path(template["path"]), state, failed)
             template_used = True
         except Exception:
             doc = None
