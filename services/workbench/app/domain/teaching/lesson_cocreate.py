@@ -692,8 +692,9 @@ def _section_content(state: dict, sid: int) -> list[str]:
     section = _section_by_id(state, sid)
     blocks = ((section.get("draft") or {}).get("blocks") or [])
     content = [str(block.get("text") or "") for block in blocks if str(block.get("text") or "").strip()]
-    if section.get("rationale"):
-        content.append("取舍理由：" + section["rationale"])
+    rationale = str(section.get("rationale") or "").strip()
+    if len(rationale) > 2 and not re.fullmatch(r"[0-9一二三四五六七八九十\s.。;；]+", rationale):
+        content.append("取舍理由：" + rationale)
     return content or ["（待补）"]
 
 
@@ -1017,17 +1018,22 @@ def _fill_one_template_table(table, state: dict, filled: set[int]) -> None:
             _clear_cell(cell)
     if bounds:
         header_index, start, end = bounds
-        if start < end:
-            row = table.rows[start]
+        process_blocks = _section_content(state, 6)
+        evaluation_blocks = _section_content(state, 7)
+        for offset, row in enumerate(table.rows[start:end]):
             cells = _unique_row_cells(row)
-            _cell_set_text(cells[0], ["教学过程"])
-            _cell_set_text(cells[1] if len(cells) > 1 else cells[0], _section_content(state, 6))
-            if len(cells) > 2:
-                _cell_set_text(cells[-1], _section_content(state, 7))
-            filled.add(6)
-            filled.add(7)
-            for extra in list(table.rows[start + 1:end]):
-                table._tbl.remove(extra._tr)
+            if len(cells) < 2:
+                continue
+            if offset < len(process_blocks):
+                _cell_set_text(cells[0], ["环节 %d" % (offset + 1)])
+                _cell_set_text(cells[1], [process_blocks[offset]])
+                if len(cells) > 2:
+                    _cell_set_text(cells[-1], [evaluation_blocks[offset] if offset < len(evaluation_blocks) else ""])
+            else:
+                for cell in cells:
+                    _clear_cell(cell)
+        filled.add(6)
+        filled.add(7)
 
 
 def _clear_template_body(document, state: dict):
