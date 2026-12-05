@@ -63,3 +63,15 @@ def test_generation_requires_reflection_only_for_archive(client):
     download = client.get("/api/lesson-cocreate/" + state["id"] + "/file")
     assert download.status_code == 200
     assert download.content[:2] == b"PK"
+
+
+def test_template_upload_and_lesson_uses_it(client):
+    import base64
+    uploaded = client.post("/api/lesson-cocreate/templates", json={"filename": "school.md", "content_base64": base64.b64encode(b"# Basic\n# Objectives\n# Process").decode()})
+    assert uploaded.status_code == 200, uploaded.text
+    template = uploaded.json()
+    assert template["kind"] == "md"
+    state = client.post("/api/lesson-cocreate", json={"topic": "模板课", "template_id": template["id"]}).json()
+    assert state["meta"]["template_id"] == template["id"]
+    generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={"override": True, "override_reason": "模板测试"})
+    assert generated.status_code == 200, generated.text

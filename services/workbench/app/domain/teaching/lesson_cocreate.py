@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
+import urllib.request
 import uuid
 from pathlib import Path
 
 from app.core.clock import now_iso
+from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import BadRequest, Conflict, NotFound
 
@@ -51,6 +54,32 @@ COURSE_TYPE_BOTTOM_LINES = {
 }
 OBSERVABLE = ("圈出", "勾画", "画出", "写出", "说出", "标注", "复述", "比较", "归纳", "解释", "仿写", "修改", "朗读", "找出", "列举", "完成", "设计", "评价", "推断", "说明")
 INDEPENDENT = ("独处", "独立", "自己", "默读", "圈画", "练习", "静思", "自学", "当堂写")
+
+
+COURSE_TYPE_QUESTIONS = {
+    "字词积累": [(3, "本课最容易读错、写错的字词是哪几个？依据是什么？", "judgment", ["形近字混淆", "多音字误读", "我来说"])],
+    "古诗词": [(6, "哪一句诗最能承载手法与效果？学生怎么说出依据？", "judgment", ["从意象说到效果", "从手法说到情感", "我来说"])],
+    "文言文": [(6, "断句依据是什么？学生先说哪一条？", "judgment", ["看虚词和句式", "看前后语义", "我来说"])],
+    "叙事类现代文": [(4, "学生要圈出哪两处细节？依据在哪一句？", "judgment", ["动作细节", "语言细节", "我来说"])],
+    "说明类现代文": [(6, "学生用哪几则材料互相作证？", "judgment", ["同一材料前后对照", "两则材料互相补充", "我来说"])],
+    "议论类现代文": [(7, "学生要在哪里说出「不认同但能说理由」？", "judgment", ["针对一个论据", "针对论证过程", "我来说"])],
+    "写作课": [(6, "学生当堂写哪一段？改动前后怎么对照？", "judgment", ["扩写一个动作段", "删改一段空泛描写", "我来说"])],
+    "名著阅读": [(3, "学生用原著哪一处情节证明判断？", "judgment", ["一个具体情节", "一处人物语言", "我来说"])],
+    "口语交际": [(7, "学生一分钟讲清诉求，现场互评看哪一句？", "judgment", ["最有效的一句", "最没有依据的一句", "我来说"])],
+    "综合性学习": [(6, "活动方案指向哪个真实对象？谁来判断可执行？", "judgment", ["同班同学", "校园真实岗位", "我来说"])],
+    "单元整合": [(4, "学生按哪个维度分类？分类分歧怎么处理？", "judgment", ["按人物形象", "按写法功能", "我来说"])],
+    "试卷讲评": [(5, "共性错因细到哪一步？变式题怎么改？", "judgment", ["审题漏条件", "步骤跳步", "我来说"])],
+    "写字书法": [(6, "学生按哪个结构要领写？前后对照留哪个字？", "judgment", ["左右比例", "重心位置", "我来说"])],
+}
+COURSE_TYPE_KEYWORDS = {
+    "字词积累": ("改错", "易错", "当堂"), "古诗词": ("手法", "效果", "诗句"),
+    "文言文": ("断句", "依据", "实词"), "叙事类现代文": ("依据", "哪一句", "细节"),
+    "说明类现代文": ("材料", "特征", "作证"), "议论类现代文": ("理由", "论据", "论点"),
+    "写作课": ("当堂", "改动", "对照"), "名著阅读": ("情节", "原著", "依据"),
+    "口语交际": ("互评", "依据", "诉求"), "综合性学习": ("方案", "真实", "执行"),
+    "单元整合": ("分类", "分歧", "课文"), "试卷讲评": ("错因", "变式", "改正"),
+    "写字书法": ("结构", "对照", "合格"),
+}
 
 PRESET_DEFS = [
     ("topic", "课题"), ("grade", "年级班级"), ("duration", "课时长度"), ("layer", "指导层级"), ("course_type", "课型"),
@@ -129,22 +158,34 @@ def _preset_records(payload: dict) -> list[dict]:
     return records
 
 
-def _question_list(sid: int, layer: int) -> list[dict]:
-    bank = QUESTION_BANK.get(sid, [])
+def _question_list(sid: int, layer: int, mode: str = "standard", course_type: str = "叙事类现代文") -> list[dict]:
+    bank = list(QUESTION_BANK.get(sid, []))
+    specific = [item[1:] for item in COURSE_TYPE_QUESTIONS.get(course_type, []) if item[0] == sid]
+    if specific:
+        bank = specific + bank
+    if mode == "quick":
+        bank = bank[:1]
     count = {1: 3, 2: 2, 3: 1, 4: 1}.get(int(layer or 1), 2)
+    if mode == "quick":
+        count = 1
     out = []
     for index, (text, kind, options) in enumerate(bank[:count]):
+        if int(layer or 1) == 4:
+            option_values = []
+        elif int(layer or 1) == 3:
+            option_values = options[:2]
+        else:
+            option_values = options[:4]
         out.append({
             "id": "q%d_%d" % (sid, index + 1),
             "section_id": sid,
             "text": text,
             "kind": kind,
-            "options": [{"id": chr(65 + i), "text": option, "recommended": i == 0} for i, option in enumerate(options)],
+            "options": [{"id": chr(65 + i), "text": option, "recommended": i == 0} for i, option in enumerate(option_values)],
             "answer": None,
             "status": "asked" if index == 0 else "pending",
         })
     return out
-
 
 def _section(sid: int, status: str) -> dict:
     return {
@@ -166,6 +207,23 @@ def create_lesson(db: Database, payload: dict) -> dict:
         "topic": topic, "grade": grade, "class_name": _text(payload.get("class_name")), "duration_min": int(payload.get("duration_min") or 45),
         "subject": subject, "course_type": _text(payload.get("course_type")) or "叙事类现代文", "layer": layer,
     })
+    class_summary = None
+    class_id = _text(payload.get("class_id"), 80)
+    if class_id:
+        try:
+            from app.domain.teaching import six_dimension
+            report = six_dimension.report(db, class_id)
+            weakest = report.get("weakest") or {}
+            layers = report.get("layers") or []
+            class_summary = {
+                "student_count": report.get("student_count"),
+                "weakest": weakest.get("name") if weakest else "",
+                "layers": [item.get("name") for item in layers],
+            }
+            if not presets.get("student_profile") and weakest:
+                presets["student_profile"] = "班级聚合：%s偏弱；分层：%s" % (weakest.get("name"), "、".join(item.get("name", "") for item in layers[:4]))
+        except Exception:
+            class_summary = None
     sections = []
     for sid, _, kind in SECTION_DEFS:
         if kind == "loop":
@@ -186,6 +244,7 @@ def create_lesson(db: Database, payload: dict) -> dict:
         "presets": _preset_records(presets), "sections": sections,
         "chat": [{"id": _new_id("msg_"), "role": "ai", "type": "intro", "text": "已自动填入基本信息与课标。先做判断，不急着生成。", "at": now_iso()}],
         "checks": [], "reflection": {"written": False, "text": ""}, "archive": None, "events": [],
+        "class_summary": class_summary,
     }
     for sid in (1, 2, 11):
         section = _section_by_id(state, sid)
@@ -259,7 +318,7 @@ def _ensure_section_questions(state: dict, sid: int) -> None:
     section = _section_by_id(state, sid)
     if section["questions"]:
         return
-    section["questions"] = _question_list(sid, state["meta"].get("layer", 1))
+    section["questions"] = _question_list(sid, state["meta"].get("layer", 1), state["meta"].get("mode", "standard"), state["meta"].get("course_type", "叙事类现代文"))
     section["status"] = "asking"
     state["status"] = "drafting"
     state["meta"]["current_section"] = sid
@@ -333,15 +392,67 @@ def _draft_blocks(section: dict, state: dict) -> tuple[list[dict], list[dict]]:
         return ([{"id": "b9_1", "text": "作业分层：%s" % (text or "⚠️待核对：三层作业"), "evidence_ids": refs}], evidence)
     if sid == 10:
         return ([{"id": "b10_1", "text": text or "课后三行反思：哪段真动脑、哪段讲多了、明天先改哪。", "evidence_ids": refs}], evidence)
-    return ([{"id": "b11_1", "text": "参考来源：来自教师回答、学情数据、知识库与常规教法；逐条标已核验/待核对。", "evidence_ids": []}], [])
+    return ([{"id": "b11_1", "text": "参考来源：来自教师回答、学情数据、知识库与常规教法；逐条标出处与已核验/待核对。", "evidence_ids": []}], [])
 
 
-def generate_draft(db: Database, lesson_id: str, sid: int, expected_revision: int | None = None) -> dict:
+def _llm_text(settings: Settings, system: str, prompt: str, max_tokens: int = 1600) -> str:
+    if not settings.center_url or not settings.token:
+        raise RuntimeError("模型网关未配置")
+    body = json.dumps({"max_tokens": max_tokens, "stream": False, "system": system, "messages": [{"role": "user", "content": prompt}]}, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        settings.center_url.rstrip("/") + "/api/llm/v1/messages",
+        data=body, method="POST",
+        headers={"Content-Type": "application/json", "x-api-key": settings.token or "", "anthropic-version": "2023-06-01", "x-edu-data-class": "private"},
+    )
+    with urllib.request.urlopen(request, timeout=90) as response:
+        payload = json.loads(response.read() or b"{}")
+    text = "".join(str(block.get("text") or "") for block in payload.get("content") or [] if isinstance(block, dict)).strip()
+    if not text:
+        raise RuntimeError("模型没有返回内容")
+    return text
+
+
+def _ai_draft(settings: Settings, state: dict, section: dict) -> str:
+    answers = "\n".join(q["answer"]["text"] for q in section.get("questions", []) if q.get("answer"))
+    system = "你是初中语文备课共创助手。遵守 courseware-cocreate：先问后写、每段带依据、不编造课标和课文。只输出本节初稿正文，不要标题，不要解释过程。"
+    prompt = "课型：%s\n课题：%s\n年级：%s\n本节：%s\n教师回答：\n%s\n请写 2–4 段短初稿，每段不超过三行；不确定处标⚠️待核对。" % (
+        state["meta"].get("course_type"), state["meta"].get("topic"), state["meta"].get("grade"), section.get("name"), answers or "（尚未回答）")
+    return _llm_text(settings, system, prompt, 1200)
+
+
+def _ai_feedback(settings: Settings, state: dict, section: dict, feedback: str) -> dict | None:
+    system = "你是备课共创的评改助手。只输出 JSON，字段为 understood、good（数组）、risk（数组）、options（数组，每项含 text、benefit、cost）。不要输出 Markdown。"
+    prompt = "课型：%s\n本节：%s\n教师反馈：%s\n请按四段要求分析，好的和风险各不超过2条，改法2–3个。" % (
+        state["meta"].get("course_type"), section.get("name"), feedback)
+    text = _llm_text(settings, system, prompt, 900)
+    match = re.search(r"\{.*\}", text, re.S)
+    if not match:
+        return None
+    result = json.loads(match.group(0))
+    return result if isinstance(result, dict) else None
+
+
+def generate_draft(db: Database, lesson_id: str, sid: int, expected_revision: int | None = None, settings: Settings | None = None, use_ai: bool = False) -> dict:
     state = load_lesson(db, lesson_id)
     section = _section_by_id(state, sid)
     if not section.get("questions") or not any(q.get("answer") for q in section["questions"]):
         raise BadRequest("先回答至少一个问题，再生成初稿", code="answer_required")
     blocks, evidence = _draft_blocks(section, state)
+    if use_ai and settings is not None:
+        try:
+            ai_text = _ai_draft(settings, state, section)
+            paragraphs = [part.strip() for part in re.split(r"\n{2,}", ai_text) if part.strip()]
+            if paragraphs:
+                blocks = [{"id": "b%d_%d" % (int(sid), index + 1), "text": part[:600], "evidence_ids": [item["id"] for item in evidence] or ["preset"]} for index, part in enumerate(paragraphs[:6])]
+                section["ai"] = {"used": True, "model": "center"}
+        except Exception as exc:
+            section["ai"] = {"used": False, "error": type(exc).__name__}
+    previous = (section.get("draft") or {}).get("blocks") or []
+    locked = {str(item.get("id")): str(item.get("text")) for item in previous if item.get("locked")}
+    for block in blocks:
+        if str(block.get("id")) in locked:
+            block["text"] = locked[str(block["id"])]
+            block["locked"] = True
     section["draft"] = {"version": int((section.get("draft") or {}).get("version", 0)) + 1, "blocks": blocks, "status": "ready"}
     section["evidence"] = evidence
     section["status"] = "reviewing"
@@ -350,7 +461,30 @@ def generate_draft(db: Database, lesson_id: str, sid: int, expected_revision: in
     return _persist(db, state, expected_revision)
 
 
-def analyze_feedback(db: Database, lesson_id: str, sid: int, feedback: str, action: str = "revise", expected_revision: int | None = None) -> dict:
+def edit_draft(db: Database, lesson_id: str, sid: int, blocks: list[dict], expected_revision: int | None = None) -> dict:
+    state = load_lesson(db, lesson_id)
+    section = _section_by_id(state, sid)
+    draft = section.get("draft") or {}
+    if not draft.get("blocks"):
+        raise BadRequest("还没有初稿可编辑", code="draft_required")
+    by_id = {str(item.get("id")): item for item in draft["blocks"]}
+    changed = 0
+    for incoming in blocks or []:
+        key = str(incoming.get("id") or "")
+        text = _text(incoming.get("text"), 2000)
+        if key in by_id and text:
+            by_id[key]["text"] = text
+            by_id[key]["locked"] = True
+            changed += 1
+    if not changed:
+        raise BadRequest("没有可保存的改动", code="empty_edit")
+    section["status"] = "reviewing"
+    _append_chat(state, "teacher", "edit", "教师手改 %d 段，已加锁；后续重生成不会覆盖。" % changed)
+    _append_event(state, "draft_edited", {"section_id": sid, "blocks": changed})
+    return _persist(db, state, expected_revision)
+
+
+def analyze_feedback(db: Database, lesson_id: str, sid: int, feedback: str, action: str = "revise", expected_revision: int | None = None, settings: Settings | None = None, use_ai: bool = False) -> dict:
     state = load_lesson(db, lesson_id)
     section = _section_by_id(state, sid)
     if not section.get("draft"):
@@ -370,6 +504,19 @@ def analyze_feedback(db: Database, lesson_id: str, sid: int, feedback: str, acti
     }
     if action == "ignore":
         analysis["understood"] = "教师选择忽略：我会记录原因，但初稿不改。"
+    if use_ai and settings is not None:
+        try:
+            ai = _ai_feedback(settings, state, section, text)
+            if ai and ai.get("understood"):
+                analysis = {
+                    "understood": str(ai.get("understood"))[:300],
+                    "good": [str(item)[:200] for item in (ai.get("good") or [])][:2],
+                    "risk": [str(item)[:200] for item in (ai.get("risk") or [])][:2],
+                    "options": [{"text": str(item.get("text"))[:200], "benefit": str(item.get("benefit") or ""), "cost": str(item.get("cost") or "")} for item in (ai.get("options") or [])[:3] if isinstance(item, dict)],
+                }
+                section["ai"] = {"used": True, "model": "center"}
+        except Exception as exc:
+            section["ai"] = {"used": False, "error": type(exc).__name__}
     section["status"] = "reviewing"
     _append_chat(state, "ai", "analysis", json.dumps(analysis, ensure_ascii=False))
     _append_event(state, "feedback_analyzed", {"section_id": sid, "action": action})
@@ -451,6 +598,11 @@ def check_lesson(state: dict) -> list[dict]:
     c6 = all(word in text6 + answer6 for word in ("时间紧", "秒会", "卡住"))
     duration = int(state["meta"].get("duration_min") or 45)
     c7 = _timeline_total(state) == duration
+    course_type = state["meta"].get("course_type") or "叙事类现代文"
+    keywords = COURSE_TYPE_KEYWORDS.get(course_type, ())
+    c8 = any(word in text6 + text7 + _section_text(state, 9) for word in keywords)
+    text11 = _section_text(state, 11)
+    c9 = ("出处" in text11) or ("KB" in text11) or ("⚠️" in text11)
     checks = [
         ("C1", "目标动词可观察", c1, "写一个学生课堂上看得到的动作", "把「体会父爱」换成「圈出两处动作，说出父亲当时的难处」"),
         ("C2", "判断标准含比例/数量/句式", c2, "补「至少八成学生能…」或「用『这里写出…』说完整」", "至少八成学生能独立完成，并用一句话说明依据"),
@@ -459,6 +611,8 @@ def check_lesson(state: dict) -> list[dict]:
         ("C5", "每课至少砍一项", c5, "写清这节课不教什么", "删掉一段教师逐句讲解，保留学生圈画"),
         ("C6", "三套预案齐全", c6, "补齐时间紧/学生秒会/全班卡住三条", "时间紧删对话；秒会换同类片段；卡住退到圈一处"),
         ("C7", "时间合计 = 课时", c7, "当前为 %d 分钟，按课时重排" % duration, "3+5+3+10+10+5+9=45"),
+        ("C8", "课型专属底线", c8, "补上「%s」的课型底线" % COURSE_TYPE_BOTTOM_LINES.get(course_type, "课型底线"), "按课型加一条可检查的追问或动作"),
+        ("C9", "引用有出处", c9, "给课标/课文引用补出处标记", "在参考来源里写出 KB 出处，查不到标 ⚠️待核对"),
     ]
     return [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix} for rule, title, ok, message, fix in checks]
 
@@ -478,7 +632,21 @@ def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None =
     if not (state.get("reflection") or {}).get("written"):
         raise BadRequest("反思未写不能归档", code="reflection_required")
     state["status"] = "archived"
-    state["archive"] = {"archived_at": now_iso(), "style": {"summary": "这节课的取舍与追问已记录", "reusable": True}}
+    text = " ".join(_section_text(state, sid) for sid in (4, 5, 6, 7, 9))
+    state["archive"] = {
+        "archived_at": now_iso(),
+        "style": {
+            "verbs": [word for word in OBSERVABLE if word in text][:3],
+            "measure": "比例/数量/句式" if re.search(r"(至少|八成|句|处|个|条)", _section_text(state, 4) + _section_text(state, 7)) else "待补",
+            "question": "依据在哪一句？" if "依据" in text else "先说出你的判断",
+            "cut": "删掉一段教师讲解" if any(word in text for word in ("删", "砍", "不教")) else "待补",
+            "structure": "独处—对话—公开" if "独处" in _section_text(state, 6) else "待补",
+            "scaffold": "圈画—句式—对照",
+            "insight": state["reflection"]["text"][:120],
+            "summary": "这节课的取舍与追问已记录",
+            "reusable": True,
+        },
+    }
     _append_event(state, "archived", {})
     return _persist(db, state, expected_revision)
 
@@ -523,6 +691,90 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     _append_event(state, "docx_generated", {"file": path.name})
     _persist(db, state)
     return state, path
+
+
+def save_template(db: Database, documents_dir: Path, filename: str, data: bytes) -> dict:
+    name = Path(filename or "template.docx").name
+    suffix = Path(name).suffix.lower()
+    if suffix not in (".docx", ".md"):
+        raise BadRequest("模板只支持 .docx 或 .md", code="bad_template_type")
+    if not data or len(data) > 10 * 1024 * 1024:
+        raise BadRequest("模板为空或超过 10 MB", code="bad_template_size")
+    out_dir = Path(documents_dir) / "lesson-templates"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    template_id = _new_id("tpl_")
+    path = out_dir / (template_id + suffix)
+    path.write_bytes(data)
+    sections: list[str] = []
+    if suffix == ".docx":
+        try:
+            from docx import Document
+            from io import BytesIO
+            doc = Document(BytesIO(data))
+            for paragraph in doc.paragraphs:
+                text = (paragraph.text or "").strip()
+                if not text:
+                    continue
+                style = (getattr(paragraph.style, "name", "") or "").lower()
+                if style.startswith("heading") or style in ("title", "subtitle"):
+                    sections.append(text[:80])
+        except Exception as exc:
+            raise BadRequest("无法解析 .docx 模板：" + str(exc), code="bad_template") from exc
+    else:
+        for line in data.decode("utf-8", "replace").splitlines():
+            if line.lstrip().startswith("#"):
+                sections.append(line.lstrip("#").strip()[:80])
+    mapped = []
+    for sid, name, _ in SECTION_DEFS:
+        match = next((item for item in sections if name in item or item in name), "")
+        mapped.append({"section_id": sid, "section": name, "heading": match})
+    db.execute(
+        "INSERT INTO lesson_templates (id, filename, kind, path, sections, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (template_id, name, suffix.lstrip("."), str(path), json.dumps(mapped, ensure_ascii=False), now_iso()),
+    )
+    return {"id": template_id, "filename": name, "kind": suffix.lstrip("."), "sections": mapped, "path": str(path)}
+
+
+def list_templates(db: Database) -> list[dict]:
+    rows = db.query("SELECT id, filename, kind, sections, created_at FROM lesson_templates ORDER BY created_at DESC LIMIT 20")
+    out = []
+    for row in rows:
+        item = dict(row)
+        try: item["sections"] = json.loads(item["sections"] or "[]")
+        except ValueError: item["sections"] = []
+        out.append(item)
+    return out
+
+
+def _template_row(db: Database, template_id: str) -> dict | None:
+    if not template_id:
+        return None
+    return db.query_one("SELECT * FROM lesson_templates WHERE id = ?", (template_id,))
+
+
+def lesson_stats(db: Database) -> dict:
+    total = int(db.scalar("SELECT COUNT(*) FROM lesson_cocreate") or 0)
+    archived = int(db.scalar("SELECT COUNT(*) FROM lesson_cocreate WHERE status = 'archived'") or 0)
+    done = int(db.scalar("SELECT COUNT(*) FROM lesson_cocreate WHERE status = 'done'") or 0)
+    return {"total": total, "archived": archived, "done": done, "archive_rate": round(archived / total * 100, 1) if total else 0}
+
+
+def monthly_review(db: Database) -> dict:
+    rows = db.query("SELECT payload FROM lesson_cocreate WHERE status = 'archived'")
+    styles = []
+    for row in rows:
+        try:
+            state = json.loads(row["payload"])
+            style = (state.get("archive") or {}).get("style") or {}
+            if style:
+                styles.append(style)
+        except ValueError:
+            continue
+    prompts = [
+        "目标动词是否重复？", "判断标准是否有空缺？", "学生动作是否缺类？",
+        "最常用的追问是哪句？", "这节课冒出了几个可复用的新想法？",
+    ]
+    return {"count": len(styles), "prompts": prompts, "verbs": [verb for style in styles for verb in style.get("verbs", [])][:8], "insights": [style.get("insight") for style in styles if style.get("insight")][:5]}
 
 
 def list_lessons(db: Database, limit: int = 30) -> list[dict]:

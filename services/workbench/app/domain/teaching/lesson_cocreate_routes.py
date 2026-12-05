@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends
@@ -31,6 +32,41 @@ def create_lesson_cocreate(payload: dict = Body(default_factory=dict), db: Datab
     return lesson_cocreate.create_lesson(db, payload or {})
 
 
+@router.get("/lesson-cocreate/stats")
+def lesson_stats(db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.lesson_stats(db)
+
+
+@router.get("/lesson-cocreate/monthly")
+def monthly_review(db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.monthly_review(db)
+
+
+@router.get("/lesson-cocreate/style")
+def lesson_style(db: Database = Depends(get_db)) -> dict:
+    items = []
+    for row in lesson_cocreate.list_lessons(db, 50):
+        if row.get("status") != "archived":
+            continue
+        state = lesson_cocreate.load_lesson(db, row["id"])
+        items.append({"id": row["id"], "topic": row["topic"], "archive": state.get("archive")})
+    return {"items": items}
+
+
+@router.get("/lesson-cocreate/templates")
+def list_templates(db: Database = Depends(get_db)) -> dict:
+    return {"items": lesson_cocreate.list_templates(db)}
+
+
+@router.post("/lesson-cocreate/templates")
+def upload_template(payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    try:
+        data = base64.b64decode(str(payload.get("content_base64") or ""), validate=True)
+    except (ValueError, TypeError):
+        raise BadRequest("模板内容不是合法 base64", code="bad_template") from None
+    return lesson_cocreate.save_template(db, settings.documents_dir, str(payload.get("filename") or "template.docx"), data)
+
+
 @router.get("/lesson-cocreate/{lesson_id}")
 def get_lesson_cocreate(lesson_id: str, db: Database = Depends(get_db)) -> dict:
     return lesson_cocreate.load_lesson(db, lesson_id)
@@ -47,13 +83,18 @@ def answer_question(lesson_id: str, payload: dict = Body(default_factory=dict), 
 
 
 @router.post("/lesson-cocreate/{lesson_id}/sections/{section_id}/draft")
-def draft_section(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
-    return lesson_cocreate.generate_draft(db, lesson_id, section_id, _expected(payload))
+def draft_section(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    return lesson_cocreate.generate_draft(db, lesson_id, section_id, _expected(payload), settings, bool(payload.get("use_ai")))
+
+
+@router.patch("/lesson-cocreate/{lesson_id}/sections/{section_id}/draft")
+def edit_draft(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.edit_draft(db, lesson_id, section_id, payload.get("blocks") or [], _expected(payload))
 
 
 @router.post("/lesson-cocreate/{lesson_id}/sections/{section_id}/feedback")
-def feedback_section(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
-    result = lesson_cocreate.analyze_feedback(db, lesson_id, section_id, str(payload.get("text") or ""), str(payload.get("action") or "revise"), _expected(payload))
+def feedback_section(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    result = lesson_cocreate.analyze_feedback(db, lesson_id, section_id, str(payload.get("text") or ""), str(payload.get("action") or "revise"), _expected(payload), settings, bool(payload.get("use_ai")))
     return {**result["lesson"], "analysis": result["analysis"]}
 
 
