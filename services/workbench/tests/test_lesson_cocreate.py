@@ -75,3 +75,48 @@ def test_template_upload_and_lesson_uses_it(client):
     assert state["meta"]["template_id"] == template["id"]
     generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={"override": True, "override_reason": "模板测试"})
     assert generated.status_code == 200, generated.text
+
+
+def test_docx_template_preserves_layout_and_fills_tables(client):
+    import base64
+    import io
+
+    from docx import Document
+    from docx.shared import Cm
+
+    template = Document()
+    layout = template.sections[0]
+    layout.top_margin = Cm(2.2)
+    layout.left_margin = Cm(2.5)
+    layout.header.paragraphs[0].text = "学校页眉"
+    layout.footer.paragraphs[0].text = "学校页脚"
+    info = template.add_table(rows=1, cols=4)
+    info.style = "Table Grid"
+    info.rows[0].cells[0].text = "课题"
+    info.rows[0].cells[2].text = "班级"
+    process = template.add_table(rows=1, cols=2)
+    process.style = "Table Grid"
+    process.rows[0].cells[0].text = "教学过程"
+    process.rows[0].cells[1].text = "（请填写）"
+    buffer = io.BytesIO()
+    template.save(buffer)
+
+    uploaded = client.post("/api/lesson-cocreate/templates", json={
+        "filename": "学校模板.docx",
+        "content_base64": base64.b64encode(buffer.getvalue()).decode(),
+    })
+    assert uploaded.status_code == 200, uploaded.text
+    template_id = uploaded.json()["id"]
+    state = client.post("/api/lesson-cocreate", json={"topic": "模板课", "template_id": template_id}).json()
+    generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={
+        "override": True, "override_reason": "模板结构测试",
+    })
+    assert generated.status_code == 200, generated.text
+    output = generated.json()["output"]
+    assert output["template_used"] is True
+    rendered = Document(output["path"])
+    assert rendered.sections[0].header.paragraphs[0].text == "学校页眉"
+    assert rendered.sections[0].footer.paragraphs[0].text == "学校页脚"
+    assert round(rendered.sections[0].top_margin.cm, 1) == 2.2
+    assert rendered.tables[0].rows[0].cells[1].text == "模板课"
+    assert "（请填写）" not in rendered.tables[1].rows[0].cells[1].text

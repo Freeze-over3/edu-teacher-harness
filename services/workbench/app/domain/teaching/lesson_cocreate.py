@@ -651,6 +651,276 @@ def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None =
     return _persist(db, state, expected_revision)
 
 
+def _template_paragraphs(document):
+    """Yield body paragraphs and table-cell paragraphs in template order."""
+    for paragraph in document.paragraphs:
+        yield paragraph
+    for table in document.tables:
+        seen = set()
+        for row in table.rows:
+            for cell in row.cells:
+                key = id(cell._tc)
+                if key in seen:
+                    continue
+                seen.add(key)
+                for paragraph in cell.paragraphs:
+                    yield paragraph
+
+
+def _heading_key(value: str) -> str:
+    return re.sub(r"[\s\d.、:：（）()\[\]【】]+", "", value or "").strip()
+
+
+def _is_placeholder(value: str) -> bool:
+    text = (value or "").strip()
+    if not text:
+        return True
+    return bool(re.match(r"^(请|填写|点击|此处|输入|内容|（|\()", text) or re.fullmatch(r"[_\-—\s]+", text))
+
+
+def _section_content(state: dict, sid: int) -> list[str]:
+    meta = state["meta"]
+    if sid == 1:
+        return ["%s：%s" % (preset["label"], preset["value"]) for preset in state["presets"]]
+    if sid == 2:
+        text = _section_text(state, 2)
+        return [text or "从本机知识库检索课标条目，写出出处；查不到时标 ⚠️待核对。"]
+    if sid == 10:
+        return [((state.get("reflection") or {}).get("text") or "（课后补写）")]
+    if sid == 11:
+        return ["依据：教师回答、学情数据、知识库与常规教法；逐条标注已核验/待核对。"]
+    section = _section_by_id(state, sid)
+    blocks = ((section.get("draft") or {}).get("blocks") or [])
+    content = [str(block.get("text") or "") for block in blocks if str(block.get("text") or "").strip()]
+    if section.get("rationale"):
+        content.append("取舍理由：" + section["rationale"])
+    return content or ["（待补）"]
+
+
+def _insert_paragraph_after(paragraph, text: str, style=None):
+    from docx.oxml import OxmlElement
+    from docx.text.paragraph import Paragraph
+
+    new_p = OxmlElement("w:p")
+    paragraph._p.addnext(new_p)
+    created = Paragraph(new_p, paragraph._parent)
+    created.text = text
+    if style is not None:
+        try:
+            created.style = style
+        except Exception:
+            pass
+    return created
+
+
+def _table_target_cell(paragraph):
+    from docx.table import _Cell
+
+    parent = paragraph._parent
+    if not isinstance(parent, _Cell):
+        return None
+    tc = parent._tc
+    tr = tc.getparent()
+    cells = tr.tc_lst
+    if len(cells) > 1 and tc is cells[0]:
+        return _Cell(cells[-1], parent._parent)
+    return parent
+
+
+def _fill_anchor(anchor, content: list[str], normal_style):
+    from docx.table import _Cell
+
+    target = _table_target_cell(anchor)
+    if target is not None:
+        reuse = next((paragraph for paragraph in target.paragraphs if _is_placeholder(paragraph.text)), None)
+        if reuse is None and target.paragraphs:
+            reuse = target.paragraphs[-1]
+        parent = target
+    else:
+        reuse = None
+        next_p = anchor._p.getnext()
+        if next_p is not None and next_p.tag.endswith("}p"):
+            try:
+                from docx.text.paragraph import Paragraph
+                candidate = Paragraph(next_p, anchor._parent)
+                if _is_placeholder(candidate.text):
+                    reuse = candidate
+            except Exception:
+                reuse = None
+        parent = anchor._parent
+    style = normal_style
+    if reuse is not None:
+        if reuse.style is not None and not (reuse.style.name or "").lower().startswith("heading"):
+            style = reuse.style
+        reuse.text = content[0]
+        last = reuse
+    else:
+        last = _insert_paragraph_after(anchor, content[0], style)
+    for text in content[1:]:
+        last = _insert_paragraph_after(last, text, style)
+
+
+def _cell_set_text(cell, contents: list[str]) -> None:
+    paragraphs = cell.paragraphs
+    if not paragraphs:
+        paragraphs = [cell.add_paragraph()]
+    paragraphs[0].text = contents[0] if contents else ""
+    for paragraph in paragraphs[1:]:
+        paragraph.text = ""
+    anchor = paragraphs[0]
+    for text in contents[1:]:
+        anchor = _insert_paragraph_after(anchor, text, anchor.style)
+
+
+def _value_for_basic_label(state: dict, label: str) -> str:
+    text = _heading_key(label)
+    meta = state["meta"]
+    direct = [
+        ("课题", meta.get("topic") or ""),
+        ("班级", meta.get("class_name") or ""),
+        ("年级", meta.get("grade") or ""),
+        ("学科", meta.get("subject") or ""),
+        ("课时", ("%s 分钟" % meta.get("duration_min")) if meta.get("duration_min") else ""),
+        ("教师", meta.get("teacher_name") or ""),
+        ("课型", meta.get("course_type") or ""),
+    ]
+    for key, value in direct:
+        if key in text:
+            return str(value)
+    for preset in state.get("presets") or []:
+        if _heading_key(preset.get("label") or "") == text:
+            return str(preset.get("value") or "")
+    return ""
+
+
+def _section_for_label(value: str):
+    key = _heading_key(value)
+    for sid, name, _ in SECTION_DEFS:
+        if _heading_key(name) in key:
+            return sid
+    return None
+
+
+def _section_for_table(table, mapping, document):
+    from docx.text.paragraph import Paragraph
+
+    first_text = " ".join(cell.text for cell in table.rows[0].cells) if table.rows else ""
+    key = _heading_key(first_text)
+    for sid, name, _ in SECTION_DEFS:
+        if _heading_key(name) in key:
+            return sid
+    previous = table._tbl.getprevious()
+    while previous is not None and not previous.tag.endswith("}p"):
+        previous = previous.getprevious()
+    if previous is not None:
+        try:
+            text = Paragraph(previous, document).text or ""
+        except Exception:
+            text = ""
+        key = _heading_key(text)
+        for sid, name, _ in SECTION_DEFS:
+            if _heading_key(name) in key:
+                return sid
+    return None
+
+
+def _fill_template_tables(document, state: dict, mapping: dict, filled: set[int]) -> None:
+    for table in document.tables:
+        row_filled = False
+        for row in table.rows:
+            cells = row.cells
+            if len(cells) < 2:
+                continue
+            row_sid = _section_for_label(cells[0].text or "")
+            if row_sid is not None:
+                _cell_set_text(cells[-1], _section_content(state, row_sid))
+                filled.add(row_sid)
+                row_filled = True
+                continue
+            for index, cell in enumerate(cells):
+                if index + 1 >= len(cells) or (cells[index + 1].text or "").strip():
+                    continue
+                value = _value_for_basic_label(state, cell.text or "")
+                if value:
+                    _cell_set_text(cells[index + 1], [value])
+                    filled.add(1)
+        if row_filled:
+            continue
+        sid = _section_for_table(table, mapping, document)
+        if sid is not None:
+            target = table.rows[-1].cells[-1] if table.rows else None
+            if target is not None:
+                _cell_set_text(target, _section_content(state, sid))
+                filled.add(sid)
+
+
+def _fill_template_document(template_path: Path, state: dict, failed: list[dict]):
+    from docx import Document
+    from docx.shared import Pt
+
+    document = Document(str(template_path))
+    normal_style = document.styles["Normal"] if "Normal" in [style.name for style in document.styles] else None
+    try:
+        row = _template_row_from_state(state)
+    except Exception:
+        row = None
+    mapping = {}
+    if row is not None:
+        try:
+            mapping = {int(item["section_id"]): item.get("heading") or "" for item in json.loads(row.get("sections") or "[]")}
+        except (ValueError, TypeError):
+            mapping = {}
+    filled = set()
+    _fill_template_tables(document, state, mapping, filled)
+    anchors = {}
+    for paragraph in _template_paragraphs(document):
+        text = (paragraph.text or "").strip()
+        if not text:
+            continue
+        key = _heading_key(text)
+        for sid, name, _ in SECTION_DEFS:
+            heading = mapping.get(sid) or name
+            if key and (_heading_key(heading) == key or _heading_key(name) in key):
+                anchors.setdefault(sid, paragraph)
+    for sid, name, _ in SECTION_DEFS:
+        if sid in filled:
+            continue
+        content = _section_content(state, sid)
+        if not content or content == ["（课后补写）"]:
+            if sid == 10 and not (state.get("reflection") or {}).get("text"):
+                continue
+        anchor = anchors.get(sid)
+        if anchor is not None:
+            _fill_anchor(anchor, content, normal_style)
+        else:
+            document.add_heading(name if sid == 1 else "%d. %s" % (sid, name), 1)
+            for text in content:
+                document.add_paragraph(text)
+    title_exists = any((paragraph.style.name or "").lower().startswith("title") for paragraph in document.paragraphs[:8])
+    if not title_exists:
+        first = document.paragraphs[0] if document.paragraphs else None
+        if first is not None:
+            first.insert_paragraph_before(state["meta"].get("topic") or "教案", style="Title")
+        else:
+            document.add_heading(state["meta"].get("topic") or "教案", 0)
+    if failed:
+        title = next((paragraph for paragraph in document.paragraphs if (paragraph.style.name or "").lower().startswith("title")), None)
+        notice = "草稿导出：以下硬门禁未通过，需教师复核：" + "、".join(item["rule"] for item in failed)
+        if title is not None:
+            _insert_paragraph_after(title, notice, normal_style)
+        else:
+            document.add_paragraph(notice)
+    return document
+
+
+def _template_row_from_state(state: dict):
+    template_id = state["meta"].get("template_id") or ""
+    if not template_id:
+        return None
+    # The DB row is attached by generate_docx before rendering.
+    return state.get("_template_row")
+
+
 def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, override: bool = False, override_reason: str = "") -> tuple[dict, Path]:
     state = load_lesson(db, lesson_id)
     checks = check_lesson(state)
@@ -659,35 +929,46 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
         raise BadRequest("体检未通过，先修正：" + "、".join(item["rule"] for item in failed), code="checks_failed")
     from docx import Document
     from docx.shared import Pt
-    doc = Document()
-    doc.add_heading(state["meta"]["topic"], 0)
-    if failed:
-        doc.add_paragraph("草稿导出：以下硬门禁未通过，需教师复核")
-        for item in failed:
-            doc.add_paragraph(item["rule"] + " " + item["message"])
-    doc.add_heading("基本信息", 1)
-    for preset in state["presets"]:
-        doc.add_paragraph("%s：%s" % (preset["label"], preset["value"]))
-    for section in state["sections"]:
-        if int(section["id"]) == 10:
-            continue
-        doc.add_heading("%d. %s" % (int(section["id"]), section["name"]), 1)
-        blocks = (section.get("draft") or {}).get("blocks") or []
-        for block in blocks:
-            doc.add_paragraph(str(block.get("text") or ""))
-        if section.get("rationale"):
-            doc.add_paragraph("取舍理由：" + section["rationale"])
-    doc.add_heading("教学反思", 1)
-    doc.add_paragraph((state.get("reflection") or {}).get("text") or "（课后补写）")
-    doc.add_heading("参考来源", 1)
-    doc.add_paragraph("依据：教师回答、学情数据、知识库与常规教法；逐条标注已核验/待核对。")
+    template = _template_row(db, state["meta"].get("template_id") or "")
+    state["_template_row"] = template
+    doc = None
+    template_used = False
+    if template is not None and str(template.get("kind") or "") == "docx":
+        try:
+            doc = _fill_template_document(Path(template["path"]), state, failed)
+            template_used = True
+        except Exception:
+            doc = None
+    if doc is None:
+        doc = Document()
+        doc.add_heading(state["meta"]["topic"], 0)
+        if failed:
+            doc.add_paragraph("草稿导出：以下硬门禁未通过，需教师复核")
+            for item in failed:
+                doc.add_paragraph(item["rule"] + " " + item["message"])
+        doc.add_heading("基本信息", 1)
+        for preset in state["presets"]:
+            doc.add_paragraph("%s：%s" % (preset["label"], preset["value"]))
+        for section in state["sections"]:
+            if int(section["id"]) == 10:
+                continue
+            doc.add_heading("%d. %s" % (int(section["id"]), section["name"]), 1)
+            blocks = (section.get("draft") or {}).get("blocks") or []
+            for block in blocks:
+                doc.add_paragraph(str(block.get("text") or ""))
+            if section.get("rationale"):
+                doc.add_paragraph("取舍理由：" + section["rationale"])
+        doc.add_heading("教学反思", 1)
+        doc.add_paragraph((state.get("reflection") or {}).get("text") or "（课后补写）")
+        doc.add_heading("参考来源", 1)
+        doc.add_paragraph("依据：教师回答、学情数据、知识库与常规教法；逐条标注已核验/待核对。")
     out_dir = Path(settings_documents_dir) / "lesson-cocreate"
     out_dir.mkdir(parents=True, exist_ok=True)
     safe = re.sub(r"[^\w\u4e00-\u9fff-]+", "_", state["meta"]["topic"])[:40] or "lesson"
     path = out_dir / (state["id"] + "-" + safe + ".docx")
     doc.save(str(path))
     state["status"] = "done"
-    state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(failed and override), "override_reason": _text(override_reason) if failed else ""}
+    state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(failed and override), "override_reason": _text(override_reason) if failed else "", "template_used": template_used}
     _append_event(state, "docx_generated", {"file": path.name})
     _persist(db, state)
     return state, path
@@ -711,13 +992,14 @@ def save_template(db: Database, documents_dir: Path, filename: str, data: bytes)
             from docx import Document
             from io import BytesIO
             doc = Document(BytesIO(data))
-            for paragraph in doc.paragraphs:
+            for paragraph in _template_paragraphs(doc):
                 text = (paragraph.text or "").strip()
                 if not text:
                     continue
                 style = (getattr(paragraph.style, "name", "") or "").lower()
-                if style.startswith("heading") or style in ("title", "subtitle"):
-                    sections.append(text[:80])
+                if style.startswith("heading") or style in ("title", "subtitle") or _heading_key(text) in {_heading_key(name) for _, name, _ in SECTION_DEFS}:
+                    if text[:80] not in sections:
+                        sections.append(text[:80])
         except Exception as exc:
             raise BadRequest("无法解析 .docx 模板：" + str(exc), code="bad_template") from exc
     else:
