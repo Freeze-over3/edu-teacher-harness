@@ -8615,7 +8615,28 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 
 		// ---------- 备课共创：预设 + 逐节问答 + 看板 + 体检 ----------
-		const CO_CREATE_GUIDE_CSS = ".edu-cocreate-guide{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#f5f5f4;margin-bottom:10px;font-size:12.5px;line-height:1.55}.edu-cocreate-guide b{flex:0 0 auto;font-size:11px;padding:2px 6px;border-radius:6px;background:#171717;color:#fff}.edu-cocreate-guide span{color:#3d3d3b}.edu-cocreate-progress-line{font-size:12px;color:#6b6b68}\n";
+		const CO_CREATE_GUIDE_CSS = ".edu-cocreate-guide{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#f5f5f4;margin-bottom:10px;font-size:12.5px;line-height:1.55}.edu-cocreate-guide b{flex:0 0 auto;font-size:11px;padding:2px 6px;border-radius:6px;background:#171717;color:#fff}.edu-cocreate-guide span{color:#3d3d3b}.edu-cocreate-progress-line{font-size:12px;color:#6b6b68}\n" +
+			".edu-cocreate-stepper{display:flex;gap:6px;margin:4px 0 12px}\n" +
+			".edu-cocreate-step{flex:1 1 0;display:flex;align-items:center;gap:6px;min-width:0;padding:8px 9px;border:1px solid #e7e7e3;border-radius:10px;background:#fff;color:#a2a19b;font-size:11.5px}\n" +
+			".edu-cocreate-step b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n" +
+			".edu-cocreate-step-dot{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#e7e7e3;color:#77766f;font-size:10.5px;font-weight:700}\n" +
+			".edu-cocreate-step.on{border-color:#171717;background:#171717;color:#fff}\n" +
+			".edu-cocreate-step.on .edu-cocreate-step-dot{background:#fff;color:#171717}\n" +
+			".edu-cocreate-step.done{border-color:#d8d8d4;background:#f3f3f0;color:#4b4b47}\n" +
+			".edu-cocreate-step.done .edu-cocreate-step-dot{background:#171717;color:#fff}\n" +
+			".edu-cocreate-setup-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;margin-top:10px}\n" +
+			".edu-cocreate-setup-card{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #e7e7e3;border-radius:12px;background:#fff}\n" +
+			".edu-cocreate-setup-card:focus-within{border-color:#171717;box-shadow:inset 0 0 0 1px #171717}\n" +
+			".edu-cocreate-setup-no{font-size:10px;font-weight:700;letter-spacing:.08em;color:#9a9992}\n" +
+			".edu-cocreate-setup-card b{font-size:12.5px;color:#171717}\n" +
+			".edu-cocreate-setup-card .edu-input,.edu-cocreate-setup-card .edu-select{width:100%;box-sizing:border-box}\n" +
+			".edu-cocreate-main-action{min-height:42px;font-size:13.5px;font-weight:600;padding:0 18px}\n" +
+			".edu-cocreate-questions{margin-top:4px}\n" +
+			".edu-cocreate-option{display:flex;align-items:center;gap:7px;text-align:left;min-height:34px}\n" +
+			".edu-cocreate-option::before{content:'';width:13px;height:13px;border:1.5px solid #b9b9b4;border-radius:50%;flex:0 0 auto}\n" +
+			".edu-cocreate-option:hover{border-color:#171717}\n" +
+			".edu-cocreate-option:hover::before{border-color:#171717}\n" +
+			"@media(max-width:900px){.edu-cocreate-setup-grid{grid-template-columns:1fr}.edu-cocreate-step b{display:none}}\n";
 		const CO_CREATE_COURSE_TYPES = ["字词积累", "古诗词", "文言文", "叙事类现代文", "说明类现代文", "议论类现代文", "写作课", "名著阅读", "口语交际", "综合性学习", "单元整合", "试卷讲评", "写字书法"];
 		const CO_CREATE_SECTION_STATUS = { auto: "自动", locked: "还没到", asking: "请回答", drafting: "可生成初稿", reviewing: "读初稿并定稿", confirmed: "已完成", skipped: "已跳过" };
 		const CO_CREATE_LAYER_LABEL = { 1: "更细致", 2: "标准", 3: "标准", 4: "精简" };
@@ -8778,20 +8799,20 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				return h("div", { className: "edu-cocreate" },
 					h("div", { className: "edu-card" },
 						h("h3", null, "开始备课共创"),
-						h("p", { className: "edu-meta" }, "三步就能开始：课题 → 班级 → 课型；其他设置可以稍后调整。"),
-					h("div", { className: "edu-row", style: { marginTop: "10px" } },
-						h("label", { className: "edu-field", style: { flex: "2 1 260px" } }, h("span", null, "1. 课题"),
+						
+					h("div", { className: "edu-cocreate-setup-grid" },
+						h("label", { className: "edu-cocreate-setup-card" }, h("span", { className: "edu-cocreate-setup-no" }, "01"), h("b", null, "课题"),
 							h("input", { className: "edu-input", value: setup.topic, placeholder: "如：背影", onChange: (event) => setSetup({ ...setup, topic: event.target.value }) })),
-						h("label", { className: "edu-field", style: { flex: "1 1 170px" } }, h("span", null, "2. 班级"),
+						h("label", { className: "edu-cocreate-setup-card" }, h("span", { className: "edu-cocreate-setup-no" }, "02"), h("b", null, "班级"),
 							h("select", { className: "edu-select", value: setup.class_id, onChange: (event) => {
 								const items = (classes.data && classes.data.items) || [];
 								const found = items.find((item) => String(item.id) === event.target.value);
 								setSetup({ ...setup, class_id: event.target.value, class_name: found ? found.name : "", grade: found ? found.grade || setup.grade : setup.grade });
-							} }, ((classes.data && classes.data.items) || []).map((item) => h("option", { key: item.id, value: String(item.id) }, item.name)))),
-						h("label", { className: "edu-field", style: { flex: "1 1 180px" } }, h("span", null, "3. 课型"),
+							} }, ((classes.data && classes.data.items) || []).map((item) => h("option", { key: item.id, value: String(item.id) }, item.name))),
+							h("span", { className: "edu-meta" }, [setup.grade, setup.subject].filter(Boolean).join(" · "))),
+						h("label", { className: "edu-cocreate-setup-card" }, h("span", { className: "edu-cocreate-setup-no" }, "03"), h("b", null, "课型"),
 							h("select", { className: "edu-select", value: setup.course_type, onChange: (event) => setSetup({ ...setup, course_type: event.target.value }) },
 								CO_CREATE_COURSE_TYPES.map((item) => h("option", { key: item, value: item }, item))))),
-					h("p", { className: "edu-meta", style: { marginTop: "6px" } }, [setup.grade, setup.subject].filter(Boolean).join(" · ") + (setup.grade || setup.subject ? " 已按班级自动带出" : "")),
 					h("button", { className: "edu-btn edu-btn-sm", style: { marginTop: "8px" }, onClick: () => setShowMore(!showMore) }, showMore ? "收起更多设置" : "更多设置（年级、课时、提问细度）"),
 					showMore ? h("div", { style: { marginTop: "8px", padding: "10px", border: "1px solid #ecece9", borderRadius: "10px" } },
 						h("div", { className: "edu-row" },
@@ -8814,12 +8835,12 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							h("input", { type: "file", accept: ".docx,.md", style: { display: "none" }, disabled: uploading, onChange: (event) => uploadTemplate(event.target.files && event.target.files[0]) })),
 						templateName ? h("span", { className: "edu-meta" }, "已选模板：" + templateName) : null),
 					h(ErrorLine, { error: error }),
-						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "12px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
+						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "12px", width: "100%", minHeight: "44px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
 					recent.data && recent.data.items && recent.data.items.length ? h("div", { className: "edu-card", style: { marginTop: "14px" } },
 						h("h3", null, "最近备课"),
 						h("ul", { className: "edu-list" }, recent.data.items.map((item) => h("li", { key: item.id, className: "edu-item", style: { cursor: "pointer" }, onClick: () => load(item.id) },
-							h("div", null, item.topic || "未命名课题", h("span", { className: "edu-tag" }, item.status)),
-							h("div", { className: "edu-meta" }, [item.grade, item.subject, item.updated_at].filter(Boolean).join(" · ")))))) : null);
+							h("div", null, item.topic || "未命名课题", h("span", { className: "edu-tag" }, CO_CREATE_LESSON_STATUS[item.status] || item.status)),
+							h("div", { className: "edu-meta" }, [item.grade, item.subject, String(item.updated_at || "").replace("T", " ").slice(0, 16)].filter(Boolean).join(" · ")))))) : null);
 			}
 
 			const sections = state.sections || [];
@@ -8833,14 +8854,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const sectionDone = ["confirmed", "skipped"].includes(section.status);
 			const sectionAuto = section.status === "auto";
 			const stage = sectionAuto ? "auto" : sectionDone ? "done" : hasDraft ? "review" : answered ? "draft" : section.status === "locked" ? "locked" : "answer";
-			const guideText = isSettled ? "7 节都完成了。点「去课后生成 Word」，写反思并归档。"
-				: stage === "auto" ? "这一节由系统自动填入。核对一下内容，然后继续下一节。"
-				: stage === "locked" ? "这一节还没轮到。先完成当前一节，再点「进入下一节」。"
-				: stage === "done" ? (section.status === "skipped" ? "这一节已跳过。点「进入下一节」继续。" : "这一节已完成。点「进入下一节」继续。")
-				: stage === "review" ? "初稿已经写出来了。先读一遍；要改就点「改这句」，改完写取舍理由，再点「定稿」。"
-				: stage === "draft" ? "回答好了。点「生成初稿」，看 AI 写了什么，再决定怎么改。"
-				: "回答下面的问题；答完就能生成初稿。";
-			const guideAction = stage === "answer" ? "第 1 步 / 3" : stage === "draft" ? "第 2 步 / 3" : stage === "review" ? "第 3 步 / 3" : stage === "done" ? "本节完成" : "";
+			const stepLabels = ["回答", "初稿", "定稿", "下一节"];
+			const activeStep = isSettled ? 3 : stage === "answer" ? 0 : stage === "draft" ? 1 : stage === "review" ? 2 : stage === "done" ? 3 : -1;
 			const currentSection = sections.find((item) => Number(item.id) === Number(state.meta.current_section)) || section;
 			const checks = state.checks || [];
 			const failedChecks = checks.filter((item) => item.status === "fail");
@@ -8855,7 +8870,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				h("div", { className: "edu-cocreate-chat-list" }, visibleChat.map((message) => h("div", { key: message.id, className: "edu-cocreate-msg " + (message.role === "teacher" ? "is-teacher" : "is-ai") },
 					h("div", { className: "edu-cocreate-msg-role" }, message.role === "teacher" ? "教师" : "AI"),
 					h("div", { className: "edu-cocreate-msg-text" }, message.type === "analysis" ? "已给出分析。" : message.text)))),
-				h("p", { className: "edu-meta", style: { marginTop: "8px" } }, "一次只问一个问题；AI 不会自动进入下一节。"));
+				);
 
 			const board = h("div", null,
 				h("div", { className: "edu-cocreate-tabs" },
@@ -8870,28 +8885,31 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							h("button", { className: "edu-btn edu-btn-sm", onClick: () => savePreset(preset.key) }, "保存预设")))))) : null,
 				boardTab === "board" ? h("div", null,
 					h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center", marginBottom: "8px" } },
-						h("div", null, h("b", null, "第 " + selected + " / 11 节 · " + (section.name || "当前节")), h("div", { className: "edu-meta" }, guideAction)),
+						h("div", null, h("b", null, "第 " + selected + " / 11 节 · " + (section.name || "当前节"))),
 						h("button", { className: "edu-btn edu-btn-sm", onClick: () => setShowSections(!showSections) }, showSections ? "收起全部 11 节" : "查看全部 11 节")),
 					showSections ? h("div", { className: "edu-cocreate-sections" }, sections.map((item) => h("button", {
 						key: item.id, type: "button", className: "edu-cocreate-section" + (Number(item.id) === Number(selected) ? " on" : "") + (item.status === "confirmed" ? " done" : ""),
 						onClick: () => setSelected(Number(item.id)),
 					}, h("b", null, String(item.id).padStart(2, "0")), h("span", null, item.name), h("small", null, CO_CREATE_SECTION_STATUS[item.status] || item.status)))) : null,
 					h("div", { className: "edu-card", style: { marginTop: "12px" } },
-						h("div", { className: "edu-cocreate-guide" }, h("b", null, "现在做"), h("span", null, guideText)),
+						h("div", { className: "edu-cocreate-stepper" }, stepLabels.map((label, index) =>
+							h("div", { key: label, className: "edu-cocreate-step" + (isSettled || activeStep > index ? " done" : "") + (!isSettled && activeStep === index ? " on" : "") },
+								h("span", { className: "edu-cocreate-step-dot" }, isSettled || activeStep > index ? "✓" : String(index + 1)),
+								h("b", null, label)))),
 						h("div", { className: "edu-row", style: { justifyContent: "space-between" } },
 							h("h3", null, section.name || "当前节"),
 							h("span", { className: "edu-tag" }, CO_CREATE_SECTION_STATUS[section.status] || section.status)),
 						section.questions && section.questions.length ? h("div", null, section.questions.map((question) => h("div", { key: question.id, className: "edu-cocreate-question" },
 							h("div", null, question.text),
 							question.answer ? h("div", { className: "edu-cocreate-answer" }, "答：" + question.answer.text) : h("div", null,
-								h("div", { className: "edu-row", style: { marginTop: "6px" } }, (question.options || []).map((option) => h("button", { key: option.id, className: "edu-btn edu-btn-sm", onClick: () => answer(question.id, option.text) }, option.text))),
+								h("div", { className: "edu-row", style: { marginTop: "6px" } }, (question.options || []).map((option) => h("button", { key: option.id, className: "edu-btn edu-btn-sm edu-cocreate-option", onClick: () => answer(question.id, option.text) }, option.text))),
 								h("div", { className: "edu-row", style: { marginTop: "6px" } },
 									h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "或者写自己的判断", value: answerDrafts[question.id] || "", onChange: (event) => setAnswerDrafts({ ...answerDrafts, [question.id]: event.target.value }) }),
 									h("button", { className: "edu-btn edu-btn-sm", onClick: () => answer(question.id, answerDrafts[question.id] || "") }, "提交回答")))))) : h("p", { className: "edu-meta" }, section.status === "locked" ? "这一节还没进入；先完成并进入上一节。" : "这一节没有待回答问题。"),
 						h("div", { className: "edu-row", style: { marginTop: "10px", alignItems: "center" } },
-							stage === "draft" ? h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: draft }, "生成初稿") : null,
-							stage === "done" && !isSettled ? h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: advance }, "进入下一节") : null,
-							isSettled ? h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", onClick: () => setBoardTab("style") }, "去课后生成 Word") : null,
+							stage === "draft" ? h("button", { className: "edu-btn edu-btn-sm edu-btn-primary edu-cocreate-main-action", disabled: busy, onClick: draft }, "生成初稿") : null,
+							stage === "done" && !isSettled ? h("button", { className: "edu-btn edu-btn-sm edu-btn-primary edu-cocreate-main-action", disabled: busy, onClick: advance }, "进入下一节") : null,
+							isSettled ? h("button", { className: "edu-btn edu-btn-sm edu-btn-primary edu-cocreate-main-action", onClick: () => setBoardTab("style") }, "去课后生成 Word") : null,
 							(stage === "draft") ? h("label", { className: "edu-meta" }, h("input", { type: "checkbox", checked: useAi, onChange: (event) => setUseAi(event.target.checked) }), " 让 AI 写初稿") : null,
 							(stage === "answer" || stage === "draft" || stage === "review") ? h("button", { className: "edu-btn edu-btn-sm", style: { marginLeft: "auto" }, disabled: busy, onClick: skip }, "跳过本节") : null),
 						section.draft && section.draft.blocks ? h("div", { style: { marginTop: "12px" } },
