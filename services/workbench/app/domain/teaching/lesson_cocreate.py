@@ -694,8 +694,8 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
 
 
 def save_template(db: Database, documents_dir: Path, filename: str, data: bytes) -> dict:
-    name = Path(filename or "template.docx").name
-    suffix = Path(name).suffix.lower()
+    display_name = Path(filename or "template.docx").name
+    suffix = Path(display_name).suffix.lower()
     if suffix not in (".docx", ".md"):
         raise BadRequest("模板只支持 .docx 或 .md", code="bad_template_type")
     if not data or len(data) > 10 * 1024 * 1024:
@@ -725,14 +725,14 @@ def save_template(db: Database, documents_dir: Path, filename: str, data: bytes)
             if line.lstrip().startswith("#"):
                 sections.append(line.lstrip("#").strip()[:80])
     mapped = []
-    for sid, name, _ in SECTION_DEFS:
-        match = next((item for item in sections if name in item or item in name), "")
-        mapped.append({"section_id": sid, "section": name, "heading": match})
+    for sid, section_name, _ in SECTION_DEFS:
+        match = next((item for item in sections if section_name in item or item in section_name), "")
+        mapped.append({"section_id": sid, "section": section_name, "heading": match})
     db.execute(
         "INSERT INTO lesson_templates (id, filename, kind, path, sections, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (template_id, name, suffix.lstrip("."), str(path), json.dumps(mapped, ensure_ascii=False), now_iso()),
+        (template_id, display_name, suffix.lstrip("."), str(path), json.dumps(mapped, ensure_ascii=False), now_iso()),
     )
-    return {"id": template_id, "filename": name, "kind": suffix.lstrip("."), "sections": mapped, "path": str(path)}
+    return {"id": template_id, "filename": display_name, "kind": suffix.lstrip("."), "sections": mapped, "path": str(path)}
 
 
 def list_templates(db: Database) -> list[dict]:

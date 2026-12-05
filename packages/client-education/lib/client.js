@@ -8627,6 +8627,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [styles, refreshStyles] = useApi("/edu/api/lesson-cocreate/style");
 			const [monthly] = useApi("/edu/api/lesson-cocreate/monthly");
 			const [state, setState] = React.useState(null);
+			const stateRef = React.useRef(null);
+			const requestRef = React.useRef(Promise.resolve());
 			const [error, setError] = React.useState("");
 			const [busy, setBusy] = React.useState(false);
 			const [boardTab, setBoardTab] = React.useState("board");
@@ -8671,6 +8673,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				setError(""); setBusy(true);
 				try {
 					const next = await api("GET", "/edu/api/lesson-cocreate/" + encodeURIComponent(lessonId));
+					stateRef.current = next;
 					setState(next);
 					setSelected(Number(next.meta && next.meta.current_section) || 3);
 					setAnalysis(null);
@@ -8682,6 +8685,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				setError(""); setBusy(true);
 				try {
 					const next = await api("POST", "/edu/api/lesson-cocreate", { ...setup, class_name: setup.class_name || "" });
+					stateRef.current = next;
 					setState(next);
 					setSelected(Number(next.meta && next.meta.current_section) || 3);
 					setBoardTab("board");
@@ -8704,15 +8708,22 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				finally { setUploading(false); }
 			};
 
-			const call = async (method, path, body = {}) => {
-				if (!state) return null;
-				setError(""); setBusy(true);
-				try {
-					const next = await api(method, "/edu/api/lesson-cocreate/" + encodeURIComponent(state.id) + path, { ...body, expected_revision: state.revision });
-					setState(next);
-					return next;
-				} catch (failure) { setError(failure.message || "操作失败"); return null; }
-				finally { setBusy(false); }
+			const call = (method, path, body = {}) => {
+				const run = async () => {
+					const current = stateRef.current;
+					if (!current) return null;
+					setError(""); setBusy(true);
+					try {
+						const next = await api(method, "/edu/api/lesson-cocreate/" + encodeURIComponent(current.id) + path, { ...body, expected_revision: current.revision });
+						stateRef.current = next;
+						setState(next);
+						return next;
+					} catch (failure) { setError(failure.message || "操作失败"); return null; }
+					finally { setBusy(false); }
+				};
+				const result = requestRef.current.then(run, run);
+				requestRef.current = result.catch(() => null);
+				return result;
 			};
 
 			const answer = async (questionId, text) => {
@@ -8844,9 +8855,9 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 									h("div", { className: "edu-row", style: { marginTop: "6px" } },
 										h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", onClick: () => saveBlock(block.id) }, "保存并加锁"),
 										h("button", { className: "edu-btn edu-btn-sm", onClick: () => { setEditingBlock(""); setEditingText(""); } }, "取消"))) :
-									h("div", null,
-										h("span", null, block.text, block.locked ? h("span", { className: "edu-tag", style: { marginLeft: "6px" } }, "已锁定") : null),
-										h("button", { className: "edu-btn edu-btn-sm", style: { marginTop: "6px" }, onClick: () => { setEditingBlock(block.id); setEditingText(block.text || ""); } }, "改这句")),
+									h("div", { style: { display: "flex", alignItems: "flex-start", gap: "8px" } },
+										h("span", { style: { flex: "1 1 auto" } }, block.text, block.locked ? h("span", { className: "edu-tag", style: { marginLeft: "6px" } }, "已锁定") : null),
+										h("button", { className: "edu-btn edu-btn-sm", style: { flex: "0 0 auto" }, onClick: () => { setEditingBlock(block.id); setEditingText(block.text || ""); } }, "改这句")),
 								h("div", { className: "edu-cocreate-evidence" }, blockEvidence(block).length ? blockEvidence(block).map((item) => h("span", { key: item.id, className: "edu-tag" }, "依据：" + (item.quote || item.type))) : h("span", { className: "edu-meta" }, "常规教法（AI 推断，可改）"))))) : null,
 						section.draft ? h("div", { style: { marginTop: "12px" } },
 							h("div", { className: "edu-row" },
@@ -8901,7 +8912,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					h("span", { className: "edu-tag" }, "已预设 " + presetCount + "/17"),
 					h("span", { className: "edu-tag" }, "已定稿 " + confirmedCount + "/7"),
 					h("span", { className: "edu-tag" }, CO_CREATE_LESSON_STATUS[state.status] || state.status),
-					h("button", { className: "edu-btn edu-btn-sm", onClick: () => { setState(null); refreshRecent(); } }, "换一份")));
+					h("button", { className: "edu-btn edu-btn-sm", onClick: () => { stateRef.current = null; setState(null); refreshRecent(); } }, "换一份")));
 
 			return h("div", { className: "edu-cocreate" },
 				header,
