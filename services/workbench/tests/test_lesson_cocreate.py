@@ -177,3 +177,32 @@ def test_confirm_accepts_optional_rationale(client):
     })
     assert confirmed.status_code == 200, confirmed.text
     assert next(item for item in confirmed.json()["sections"] if item["id"] == 3)["status"] == "confirmed"
+
+
+def test_lesson_settings_are_reused_for_new_lessons(client):
+    import base64
+
+    uploaded = client.post("/api/lesson-cocreate/templates", json={
+        "filename": "默认模板.md",
+        "content_base64": base64.b64encode(b"# Basic\n# Objectives").decode(),
+    })
+    template_id = uploaded.json()["id"]
+    saved = client.patch("/api/lesson-cocreate/settings", json={
+        "teacher_name": "张老师",
+        "school": "明思实验学校",
+        "default_template_id": template_id,
+        "default_duration_min": 40,
+        "default_layer": 1,
+        "default_mode": "quick",
+    })
+    assert saved.status_code == 200, saved.text
+    profile = client.get("/api/lesson-cocreate/settings").json()
+    assert profile["teacher_name"] == "张老师"
+    assert profile["default_template_name"] == "默认模板.md"
+    state = client.post("/api/lesson-cocreate", json={"topic": "设置复用课"}).json()
+    assert state["meta"]["teacher_name"] == "张老师"
+    assert state["meta"]["school"] == "明思实验学校"
+    assert state["meta"]["template_id"] == template_id
+    assert state["meta"]["duration_min"] == 40
+    assert state["meta"]["layer"] == 1
+    assert state["meta"]["mode"] == "quick"

@@ -187,6 +187,64 @@ def _question_list(sid: int, layer: int, mode: str = "standard", course_type: st
         })
     return out
 
+LESSON_SETTINGS_KEY = "lesson_cocreate_settings"
+LESSON_SETTINGS_DEFAULTS = {
+    "teacher_name": "", "school": "", "default_template_id": "",
+    "default_duration_min": 45, "default_layer": 2, "default_mode": "standard",
+}
+
+
+def get_lesson_settings(db: Database) -> dict:
+    result = dict(LESSON_SETTINGS_DEFAULTS)
+    row = db.query_one("SELECT value, updated_at FROM local_meta WHERE key = ?", (LESSON_SETTINGS_KEY,))
+    if row:
+        try:
+            stored = json.loads(row["value"] or "{}")
+        except ValueError:
+            stored = {}
+        for key in result:
+            if key in stored:
+                result[key] = stored[key]
+        result["updated_at"] = row.get("updated_at") or ""
+    template = _template_row(db, result.get("default_template_id") or "")
+    result["default_template_name"] = template.get("filename") if template else ""
+    return result
+
+
+def save_lesson_settings(db: Database, payload: dict) -> dict:
+    current = get_lesson_settings(db)
+    teacher_name = _text(payload.get("teacher_name"), 80) if "teacher_name" in payload else current["teacher_name"]
+    school = _text(payload.get("school"), 120) if "school" in payload else current["school"]
+    template_id = _text(payload.get("default_template_id"), 80)
+    if template_id and _template_row(db, template_id) is None:
+        raise BadRequest("选择的模板不存在", code="template_not_found")
+    try:
+        duration = int(payload.get("default_duration_min", current["default_duration_min"]))
+    except (TypeError, ValueError):
+        duration = 45
+    if duration not in (40, 45, 50, 60):
+        duration = 45
+    try:
+        layer = int(payload.get("default_layer", current["default_layer"]))
+    except (TypeError, ValueError):
+        layer = 2
+    if layer not in (1, 2, 3, 4):
+        layer = 2
+    mode = str(payload.get("default_mode", current["default_mode"]) or "standard")
+    if mode not in ("standard", "quick"):
+        mode = "standard"
+    value = {
+        "teacher_name": teacher_name, "school": school, "default_template_id": template_id,
+        "default_duration_min": duration, "default_layer": layer, "default_mode": mode,
+    }
+    db.execute(
+        """INSERT INTO local_meta (key, value, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at""",
+        (LESSON_SETTINGS_KEY, json.dumps(value, ensure_ascii=False), now_iso()),
+    )
+    return get_lesson_settings(db)
+
+
 def _section(sid: int, status: str) -> dict:
     return {
         "id": sid, "name": SECTION_NAMES[sid], "order": sid, "status": status,
@@ -198,13 +256,15 @@ def create_lesson(db: Database, payload: dict) -> dict:
     topic = _text(payload.get("topic"), 120) or "待定课题"
     subject = _text(payload.get("subject"), 30) or "语文"
     grade = _text(payload.get("grade"), 30) or "八年级"
-    layer = int(payload.get("layer") or 1)
+    stored = get_lesson_settings(db)
+    layer = int(payload.get("layer") or stored.get("default_layer") or 2)
     if layer not in (1, 2, 3, 4):
         raise BadRequest("指导层级只能是 1–4", code="bad_layer")
     lesson_id = _new_id("lsn_")
     presets = {key: _text(payload.get(key)) for key, _ in PRESET_DEFS}
     presets.update({
-        "topic": topic, "grade": grade, "class_name": _text(payload.get("class_name")), "duration_min": int(payload.get("duration_min") or 45),
+        "topic": topic, "grade": grade, "class_name": _text(payload.get("class_name")),
+        "duration_min": int(payload.get("duration_min") or stored.get("default_duration_min") or 45),
         "subject": subject, "course_type": _text(payload.get("course_type")) or "叙事类现代文", "layer": layer,
     })
     class_summary = None
@@ -235,10 +295,11 @@ def create_lesson(db: Database, payload: dict) -> dict:
         "meta": {
             "id": lesson_id, "topic": topic, "subject": subject, "grade": grade,
             "class_id": _text(payload.get("class_id"), 80), "class_name": _text(payload.get("class_name")),
-            "duration_min": int(payload.get("duration_min") or 45), "lesson_type": _text(payload.get("lesson_type")) or "新授",
-            "course_type": presets["course_type"], "mode": _text(payload.get("mode")) or "standard", "layer": layer,
-            "template_id": _text(payload.get("template_id")), "teacher_name": _text(payload.get("teacher_name")),
-            "school": _text(payload.get("school")), "status": "collecting", "current_section": 3,
+            "duration_min": presets["duration_min"], "lesson_type": _text(payload.get("lesson_type")) or "新授",
+            "course_type": presets["course_type"], "mode": _text(payload.get("mode")) or stored.get("default_mode") or "standard", "layer": layer,
+            "template_id": _text(payload.get("template_id")) or stored.get("default_template_id") or "",
+            "teacher_name": _text(payload.get("teacher_name")) or stored.get("teacher_name") or "",
+            "school": _text(payload.get("school")) or stored.get("school") or "", "status": "collecting", "current_section": 3,
             "created_at": now_iso(),
         },
         "presets": _preset_records(presets), "sections": sections,
@@ -760,16 +821,41 @@ def _fill_anchor(anchor, content: list[str], normal_style):
         last = _insert_paragraph_after(last, text, style)
 
 
+def _set_text_preserve(paragraph, text: str) -> None:
+    runs = paragraph.runs
+    if runs:
+        runs[0].text = text
+        for extra in runs[1:]:
+            extra._element.getparent().remove(extra._element)
+    else:
+        paragraph.add_run(text)
+
+
+def _copy_run_format(source, target) -> None:
+    from copy import deepcopy
+
+    if not source.runs or not target.runs:
+        return
+    source_rpr = source.runs[0]._r.rPr
+    if source_rpr is None:
+        return
+    target_rpr = target.runs[0]._r.get_or_add_rPr()
+    for child in list(source_rpr):
+        target_rpr.append(deepcopy(child))
+
+
 def _cell_set_text(cell, contents: list[str]) -> None:
     paragraphs = cell.paragraphs
     if not paragraphs:
         paragraphs = [cell.add_paragraph()]
-    paragraphs[0].text = contents[0] if contents else ""
+    anchor = paragraphs[0]
+    _set_text_preserve(anchor, contents[0] if contents else "")
     for paragraph in paragraphs[1:]:
         paragraph.text = ""
-    anchor = paragraphs[0]
     for text in contents[1:]:
-        anchor = _insert_paragraph_after(anchor, text, anchor.style)
+        created = _insert_paragraph_after(anchor, text, anchor.style)
+        _copy_run_format(anchor, created)
+        anchor = created
 
 
 def _value_for_basic_label(state: dict, label: str) -> str:
@@ -1050,11 +1136,7 @@ def _clear_template_body(document, state: dict):
             break
     topic = state["meta"].get("topic") or "教案"
     if title is not None:
-        title.text = "《%s》教学设计" % topic
-        try:
-            title.style = document.styles["Title"]
-        except Exception:
-            pass
+        _set_text_preserve(title, "《%s》教学设计" % topic)
     else:
         first = document.paragraphs[0] if document.paragraphs else None
         if first is not None:
@@ -1064,7 +1146,7 @@ def _clear_template_body(document, state: dict):
     meta = state["meta"]
     subtitle_text = " ".join([str(meta.get("grade") or ""), str(meta.get("subject") or ""), str(meta.get("textbook") or ""), (str(meta.get("duration_min") or "") + "分钟") if meta.get("duration_min") else ""]).strip()
     if subtitle is not None:
-        subtitle.text = subtitle_text
+        _set_text_preserve(subtitle, subtitle_text)
     title_element = title._p if title is not None else None
     subtitle_element = subtitle._p if subtitle is not None else None
     for paragraph in document.paragraphs:

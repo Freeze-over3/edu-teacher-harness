@@ -53,6 +53,16 @@ def lesson_style(db: Database = Depends(get_db)) -> dict:
     return {"items": items}
 
 
+@router.get("/lesson-cocreate/settings")
+def get_settings_profile(db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.get_lesson_settings(db)
+
+
+@router.patch("/lesson-cocreate/settings")
+def save_settings_profile(payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.save_lesson_settings(db, payload or {})
+
+
 @router.get("/lesson-cocreate/templates")
 def list_templates(db: Database = Depends(get_db)) -> dict:
     return {"items": lesson_cocreate.list_templates(db)}

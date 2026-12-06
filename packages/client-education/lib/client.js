@@ -8674,6 +8674,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [stats, refreshStats] = useApi("/edu/api/lesson-cocreate/stats");
 			const [styles, refreshStyles] = useApi("/edu/api/lesson-cocreate/style");
 			const [monthly] = useApi("/edu/api/lesson-cocreate/monthly");
+			const [settings, refreshSettings] = useApi("/edu/api/lesson-cocreate/settings");
+			const [templates, refreshTemplates] = useApi("/edu/api/lesson-cocreate/templates");
 			const [state, setState] = React.useState(null);
 			const stateRef = React.useRef(null);
 			const requestRef = React.useRef(Promise.resolve());
@@ -8693,6 +8695,9 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [editingText, setEditingText] = React.useState("");
 			const [presetDraft, setPresetDraft] = React.useState({});
 			const [showSections, setShowSections] = React.useState(false);
+			const [settingsView, setSettingsView] = React.useState(false);
+			const [settingsDraft, setSettingsDraft] = React.useState({ teacher_name: "", school: "", default_template_id: "", default_template_name: "", default_duration_min: 45, default_layer: 2, default_mode: "standard" });
+			const settingsAppliedRef = React.useRef(false);
 			const chatListRef = React.useRef(null);
 			const [setup, setSetup] = React.useState({ topic: "", grade: "", subject: "", duration_min: 45, lesson_type: "新授", course_type: "叙事类现代文", mode: "standard", layer: 2, class_id: "", class_name: "", template_id: "" });
 			const [templateName, setTemplateName] = React.useState("");
@@ -8706,10 +8711,30 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					...current,
 					grade: current.grade || "",
 					subject: current.subject || subjects[0] || "",
-					teacher_name: (data.teacher && data.teacher.name) || data.teacher_name || "",
-					school: (data.school && data.school.name) || data.school_name || "",
+					teacher_name: current.teacher_name || (data.teacher && data.teacher.name) || data.teacher_name || "",
+					school: current.school || (data.school && data.school.name) || data.school_name || "",
 				}));
 			}, [profile.data]);
+			const applySettingsToSetup = (data) => {
+				if (!data) return;
+				setSetup((current) => ({
+					...current,
+					teacher_name: data.teacher_name || current.teacher_name,
+					school: data.school || current.school,
+					template_id: data.default_template_id || "",
+					duration_min: data.default_duration_min || current.duration_min,
+					layer: data.default_layer || current.layer,
+					mode: data.default_mode || current.mode,
+				}));
+				setTemplateName(data.default_template_name || "");
+			};
+			React.useEffect(() => {
+				const data = settings.data;
+				if (!data || settingsAppliedRef.current) return;
+				settingsAppliedRef.current = true;
+				setSettingsDraft((current) => ({ ...current, ...data }));
+				applySettingsToSetup(data);
+			}, [settings.data]);
 			React.useEffect(() => {
 				const items = (classes.data && classes.data.items) || [];
 				if (!items.length) return;
@@ -8754,8 +8779,42 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					const template = await api("POST", "/edu/api/lesson-cocreate/templates", { filename: file.name, content_base64: btoa(binary) });
 					setSetup((current) => ({ ...current, template_id: template.id }));
 					setTemplateName(template.filename || file.name);
-				} catch (failure) { setError(failure.message || "模板上传失败"); }
+					return template;
+				} catch (failure) { setError(failure.message || "模板上传失败"); return null; }
 				finally { setUploading(false); }
+			};
+
+			const uploadSettingsTemplate = async (file) => {
+				const template = await uploadTemplate(file);
+				if (template) {
+					setSettingsDraft((current) => ({ ...current, default_template_id: template.id, default_template_name: template.filename || file.name }));
+					refreshTemplates();
+				}
+			};
+			const saveSettings = async () => {
+				setError(""); setBusy(true);
+				try {
+					const saved = await api("PATCH", "/edu/api/lesson-cocreate/settings", {
+						...settingsDraft,
+						default_duration_min: Number(settingsDraft.default_duration_min) || 45,
+						default_layer: Number(settingsDraft.default_layer) || 2,
+					});
+					setSettingsDraft((current) => ({ ...current, ...saved }));
+					applySettingsToSetup(saved);
+					settingsAppliedRef.current = true;
+					refreshSettings();
+					setSettingsView(false);
+				} catch (failure) { setError(failure.message || "保存设置失败"); }
+				finally { setBusy(false); }
+			};
+			const openSettings = () => {
+				setSettingsDraft((current) => ({
+					...current,
+					...(settings.data || {}),
+					teacher_name: (settings.data && settings.data.teacher_name) || current.teacher_name || setup.teacher_name || "",
+					school: (settings.data && settings.data.school) || current.school || setup.school || "",
+				}));
+				setSettingsView(true);
 			};
 
 			const call = (method, path, body = {}) => {
@@ -8823,11 +8882,53 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				if (list) list.scrollTop = list.scrollHeight;
 			}, [state && state.chat ? state.chat.length : 0]);
 
+			if (settingsView) {
+				const templateItems = (templates.data && templates.data.items) || [];
+				return h("div", { className: "edu-cocreate" },
+					h("div", { className: "edu-cocreate-head" },
+						h("div", null, h("h1", null, "备课设置"), h("div", { className: "edu-meta" }, "教师信息和默认模板只填一次，之后新建备课自动使用。")),
+						h("button", { className: "edu-btn edu-btn-sm", onClick: () => setSettingsView(false) }, "返回备课")),
+					h(ErrorLine, { error: error }),
+					h("div", { className: "edu-card" },
+						h("h3", null, "教师信息"),
+						h("div", { className: "edu-row" },
+							h("label", { className: "edu-field", style: { flex: "1 1 220px" } }, h("span", null, "教师姓名"),
+								h("input", { className: "edu-input", value: settingsDraft.teacher_name || "", onChange: (event) => setSettingsDraft({ ...settingsDraft, teacher_name: event.target.value }) })),
+							h("label", { className: "edu-field", style: { flex: "2 1 320px" } }, h("span", null, "学校"),
+								h("input", { className: "edu-input", value: settingsDraft.school || "", onChange: (event) => setSettingsDraft({ ...settingsDraft, school: event.target.value }) })))),
+					h("div", { className: "edu-card", style: { marginTop: "12px" } },
+						h("h3", null, "默认教案"),
+						h("div", { className: "edu-row" },
+							h("label", { className: "edu-field", style: { flex: "2 1 280px" } }, h("span", null, "默认模板"),
+								h("select", { className: "edu-select", value: settingsDraft.default_template_id || "", onChange: (event) => {
+									const item = templateItems.find((entry) => entry.id === event.target.value);
+									setSettingsDraft({ ...settingsDraft, default_template_id: event.target.value, default_template_name: item ? item.filename : "" });
+								} },
+									h("option", { value: "" }, "不使用模板"),
+									templateItems.map((item) => h("option", { key: item.id, value: item.id }, item.filename)))),
+							h("label", { className: "edu-btn edu-btn-sm", style: { cursor: "pointer", flex: "0 0 auto" } }, uploading ? "上传中…" : "上传新模板",
+								h("input", { type: "file", accept: ".docx,.md", style: { display: "none" }, disabled: uploading, onChange: (event) => uploadSettingsTemplate(event.target.files && event.target.files[0]) }))),
+						h("div", { className: "edu-row", style: { marginTop: "8px" } },
+							h("label", { className: "edu-field", style: { flex: "0 1 130px" } }, h("span", null, "默认课时"),
+								h("select", { className: "edu-select", value: settingsDraft.default_duration_min || 45, onChange: (event) => setSettingsDraft({ ...settingsDraft, default_duration_min: Number(event.target.value) }) },
+									[40, 45, 50, 60].map((item) => h("option", { key: item, value: item }, item + " 分钟")))),
+							h("label", { className: "edu-field", style: { flex: "0 1 160px" } }, h("span", null, "默认提问细度"),
+								h("select", { className: "edu-select", value: settingsDraft.default_layer || 2, onChange: (event) => setSettingsDraft({ ...settingsDraft, default_layer: Number(event.target.value) }) },
+									h("option", { value: 1 }, "更细致"), h("option", { value: 2 }, "标准"), h("option", { value: 4 }, "精简"))),
+							h("label", { className: "edu-field", style: { flex: "0 1 150px" } }, h("span", null, "默认模式"),
+								h("select", { className: "edu-select", value: settingsDraft.default_mode || "standard", onChange: (event) => setSettingsDraft({ ...settingsDraft, default_mode: event.target.value }) },
+									h("option", { value: "standard" }, "标准共创"), h("option", { value: "quick" }, "快速模式"))))),
+					h("div", { className: "edu-row", style: { marginTop: "12px" } },
+						h("button", { className: "edu-btn edu-btn-primary", disabled: busy, onClick: saveSettings }, "保存设置"),
+						h("button", { className: "edu-btn", onClick: () => setSettingsView(false) }, "取消")));
+			}
+
 			if (!state) {
 				return h("div", { className: "edu-cocreate" },
 					h("div", { className: "edu-card" },
-						h("h3", null, "开始备课共创"),
-						
+						h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
+						h("h3", { style: { margin: 0 } }, "开始备课共创"),
+						h("button", { className: "edu-btn edu-btn-sm", onClick: openSettings }, "备课设置")),
 					h("div", { className: "edu-cocreate-setup-grid" },
 						h("label", { className: "edu-cocreate-setup-card" }, h("span", { className: "edu-cocreate-setup-no" }, "01"), h("b", null, "课题"),
 							h("input", { className: "edu-input", value: setup.topic, placeholder: "如：背影", onChange: (event) => setSetup({ ...setup, topic: event.target.value }) })),
