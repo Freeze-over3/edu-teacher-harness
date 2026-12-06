@@ -159,3 +159,21 @@ def test_docx_template_replaces_sample_lesson_content(client):
     assert "旧课" not in text
     assert "旧模板里的" not in table_text
     assert rendered.tables[0].rows[0].cells[1].text.strip() == "新课"
+
+
+def test_confirm_accepts_optional_rationale(client):
+    state = _create(client)
+    section = next(item for item in state["sections"] if item["id"] == 3)
+    question = section["questions"][0]
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/answers", json={
+        "question_id": question["id"],
+        "answer": "承接前课的字词梳理。",
+        "expected_revision": state["revision"],
+    }).json()
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/3/draft", json={"expected_revision": state["revision"]}).json()
+    confirmed = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/3/confirm", json={
+        "rationale": "",
+        "expected_revision": state["revision"],
+    })
+    assert confirmed.status_code == 200, confirmed.text
+    assert next(item for item in confirmed.json()["sections"] if item["id"] == 3)["status"] == "confirmed"
