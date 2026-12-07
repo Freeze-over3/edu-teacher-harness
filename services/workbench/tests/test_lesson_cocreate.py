@@ -206,3 +206,40 @@ def test_lesson_settings_are_reused_for_new_lessons(client):
     assert state["meta"]["duration_min"] == 40
     assert state["meta"]["layer"] == 1
     assert state["meta"]["mode"] == "quick"
+
+
+def test_required_sections_cannot_be_skipped(client):
+    state = _create(client)
+    response = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/4/skip", json={
+        "reason": "跳过", "expected_revision": state["revision"],
+    })
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "required_section"
+
+
+def test_archived_workflow_and_format_can_be_reused(client):
+    import base64
+
+    uploaded = client.post("/api/lesson-cocreate/templates", json={
+        "filename": "复用格式.md",
+        "content_base64": base64.b64encode(b"# Basic\n# Process").decode(),
+    })
+    template_id = uploaded.json()["id"]
+    source = client.post("/api/lesson-cocreate", json={"topic": "来源课", "template_id": template_id}).json()
+    answers = client.post("/api/lesson-cocreate/" + source["id"] + "/answers", json={
+        "question_id": next(item for item in source["sections"] if item["id"] == 3)["questions"][0]["id"],
+        "answer": "承接前课。", "expected_revision": source["revision"],
+    }).json()
+    drafted = client.post("/api/lesson-cocreate/" + source["id"] + "/sections/3/draft", json={"expected_revision": answers["revision"]}).json()
+    confirmed = client.post("/api/lesson-cocreate/" + source["id"] + "/sections/3/confirm", json={"rationale": "", "expected_revision": drafted["revision"]}).json()
+    skipped = client.post("/api/lesson-cocreate/" + source["id"] + "/sections/5/skip", json={"reason": "来源跳过", "expected_revision": confirmed["revision"]}).json()
+    reflected = client.post("/api/lesson-cocreate/" + source["id"] + "/reflection", json={"text": "反思", "expected_revision": skipped["revision"]}).json()
+    client.post("/api/lesson-cocreate/" + source["id"] + "/archive", json={"scope": "all", "expected_revision": reflected["revision"]})
+    options = client.get("/api/lesson-cocreate/archived-options").json()["items"]
+    assert any(item["id"] == source["id"] and item["can_workflow"] for item in options)
+    reused = client.post("/api/lesson-cocreate", json={
+        "topic": "复用课", "workflow_source_id": source["id"], "format_source_id": source["id"],
+    }).json()
+    assert reused["meta"]["template_id"] == template_id
+    assert next(item for item in reused["sections"] if item["id"] == 5)["status"] == "skipped"
+    assert reused["meta"]["current_section"] == 3

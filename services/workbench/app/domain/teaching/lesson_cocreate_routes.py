@@ -53,6 +53,11 @@ def lesson_style(db: Database = Depends(get_db)) -> dict:
     return {"items": items}
 
 
+@router.get("/lesson-cocreate/archived-options")
+def archived_options(db: Database = Depends(get_db)) -> dict:
+    return {"items": lesson_cocreate.archived_options(db)}
+
+
 @router.get("/lesson-cocreate/settings")
 def get_settings_profile(db: Database = Depends(get_db)) -> dict:
     return lesson_cocreate.get_lesson_settings(db)
@@ -157,4 +162,4 @@ def download_lesson_file(lesson_id: str, db: Database = Depends(get_db), setting
 
 @router.post("/lesson-cocreate/{lesson_id}/archive")
 def archive_lesson(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
-    return lesson_cocreate.archive_lesson(db, lesson_id, _expected(payload))
+    return lesson_cocreate.archive_lesson(db, lesson_id, _expected(payload), str(payload.get("scope") or "all"))

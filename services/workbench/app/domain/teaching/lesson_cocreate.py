@@ -32,6 +32,15 @@ SECTION_DEFS = [
     (11, "参考来源", "auto"),
 ]
 LOOP_IDS = (3, 4, 5, 6, 7, 8, 9)
+REQUIRED_SKIP_IDS = {4, 6}
+OPTIONAL_CHECK_RULES = {"C5", "C6", "C8"}
+GENERIC_SECTION_TEXT = {
+    3: "通用学情：按本班平均水平处理，先复习旧知，再进入本课核心任务。",
+    5: "重点：本课核心知识点；难点：学生最容易卡住的一步；突破时给一个可模仿的示例。",
+    7: "评价：设一道出口题，能独立完成并说出依据即为达标。",
+    8: "板书：左侧写核心问题，中间写关键依据，右侧写结论。",
+    9: "作业：基础巩固 + 提升练习 + 拓展选做，总时长控制在 20 分钟内。",
+}
 SECTION_NAMES = {sid: name for sid, name, _ in SECTION_DEFS}
 COURSE_TYPES = (
     "字词积累", "古诗词", "文言文", "叙事类现代文", "说明类现代文", "议论类现代文",
@@ -284,6 +293,25 @@ def create_lesson(db: Database, payload: dict) -> dict:
                 presets["student_profile"] = "班级聚合：%s偏弱；分层：%s" % (weakest.get("name"), "、".join(item.get("name", "") for item in layers[:4]))
         except Exception:
             class_summary = None
+    workflow_source = None
+    format_source = None
+    workflow_source_id = _text(payload.get("workflow_source_id"), 80)
+    format_source_id = _text(payload.get("format_source_id"), 80)
+    if workflow_source_id:
+        try:
+            candidate = load_lesson(db, workflow_source_id)
+            if candidate.get("status") == "archived":
+                workflow_source = candidate
+        except NotFound:
+            workflow_source = None
+    if format_source_id:
+        try:
+            candidate = load_lesson(db, format_source_id)
+            if candidate.get("status") == "archived":
+                format_source = candidate
+        except NotFound:
+            format_source = None
+    effective_template_id = _text(payload.get("template_id")) or (format_source["meta"].get("template_id") if format_source else "") or stored.get("default_template_id") or ""
     sections = []
     for sid, _, kind in SECTION_DEFS:
         if kind == "loop":
@@ -297,9 +325,11 @@ def create_lesson(db: Database, payload: dict) -> dict:
             "class_id": _text(payload.get("class_id"), 80), "class_name": _text(payload.get("class_name")),
             "duration_min": presets["duration_min"], "lesson_type": _text(payload.get("lesson_type")) or "新授",
             "course_type": presets["course_type"], "mode": _text(payload.get("mode")) or stored.get("default_mode") or "standard", "layer": layer,
-            "template_id": _text(payload.get("template_id")) or stored.get("default_template_id") or "",
+            "template_id": effective_template_id,
             "teacher_name": _text(payload.get("teacher_name")) or stored.get("teacher_name") or "",
             "school": _text(payload.get("school")) or stored.get("school") or "", "status": "collecting", "current_section": 3,
+            "workflow_source_id": workflow_source_id, "workflow_source_topic": workflow_source["meta"].get("topic") if workflow_source else "",
+            "format_source_id": format_source_id, "format_source_topic": format_source["meta"].get("topic") if format_source else "",
             "created_at": now_iso(),
         },
         "presets": _preset_records(presets), "sections": sections,
@@ -313,8 +343,25 @@ def create_lesson(db: Database, payload: dict) -> dict:
         section["status"] = "auto"
         section["draft"] = {"version": 1, "blocks": blocks, "status": "ready"}
         section["evidence"] = evidence
-    _ensure_section_questions(state, 3)
-    _append_event(state, "created", {"topic": topic})
+    start_section = 3
+    if workflow_source:
+        for sid in LOOP_IDS:
+            source_section = next((item for item in workflow_source.get("sections") or [] if int(item["id"]) == sid), None)
+            target = _section_by_id(state, sid)
+            if source_section and source_section.get("status") == "skipped" and sid not in REQUIRED_SKIP_IDS:
+                target["status"] = "skipped"
+                target["skip_reason"] = "沿用归档工作流"
+        while start_section in LOOP_IDS and _section_by_id(state, start_section).get("status") == "skipped":
+            start_section += 1
+        if start_section > 9:
+            start_section = 9
+        for sid in LOOP_IDS:
+            target = _section_by_id(state, sid)
+            if target.get("status") != "skipped":
+                target["status"] = "asking" if sid == start_section else "locked"
+        state["meta"]["current_section"] = start_section
+    _ensure_section_questions(state, start_section)
+    _append_event(state, "created", {"topic": topic, "workflow_source_id": workflow_source_id, "format_source_id": format_source_id})
     _persist_new(db, state)
     return state
 
@@ -619,6 +666,8 @@ def advance_section(db: Database, lesson_id: str, expected_revision: int | None 
 
 
 def skip_section(db: Database, lesson_id: str, sid: int, reason: str = "", expected_revision: int | None = None) -> dict:
+    if int(sid) in REQUIRED_SKIP_IDS:
+        raise BadRequest("这一节是必做环节，不能跳过", code="required_section")
     state = load_lesson(db, lesson_id)
     section = _section_by_id(state, sid)
     section["status"] = "skipped"
@@ -674,7 +723,7 @@ def check_lesson(state: dict) -> list[dict]:
         ("C8", "课型专属底线", c8, "补上「%s」的课型底线" % COURSE_TYPE_BOTTOM_LINES.get(course_type, "课型底线"), "按课型加一条可检查的追问或动作"),
         ("C9", "引用有出处", c9, "给课标/课文引用补出处标记", "在参考来源里写出 KB 出处，查不到标 ⚠️待核对"),
     ]
-    return [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix} for rule, title, ok, message, fix in checks]
+    return [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix, "optional": rule in OPTIONAL_CHECK_RULES} for rule, title, ok, message, fix in checks]
 
 
 def set_reflection(db: Database, lesson_id: str, text: str, expected_revision: int | None = None) -> dict:
@@ -687,14 +736,14 @@ def set_reflection(db: Database, lesson_id: str, text: str, expected_revision: i
     return _persist(db, state, expected_revision)
 
 
-def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None = None) -> dict:
+def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None = None, scope: str = "all") -> dict:
     state = load_lesson(db, lesson_id)
     if not (state.get("reflection") or {}).get("written"):
         raise BadRequest("反思未写不能归档", code="reflection_required")
     state["status"] = "archived"
     text = " ".join(_section_text(state, sid) for sid in (4, 5, 6, 7, 9))
     state["archive"] = {
-        "archived_at": now_iso(),
+        "archived_at": now_iso(), "scope": scope if scope in ("all", "workflow", "format", "style") else "all",
         "style": {
             "verbs": [word for word in OBSERVABLE if word in text][:3],
             "measure": "比例/数量/句式" if re.search(r"(至少|八成|句|处|个|条)", _section_text(state, 4) + _section_text(state, 7)) else "待补",
@@ -740,6 +789,9 @@ def _is_placeholder(value: str) -> bool:
 
 def _section_content(state: dict, sid: int) -> list[str]:
     meta = state["meta"]
+    section_state = _section_by_id(state, sid)
+    if section_state.get("status") == "skipped" and sid in GENERIC_SECTION_TEXT:
+        return [GENERIC_SECTION_TEXT[sid]]
     if sid == 1:
         return ["%s：%s" % (preset["label"], preset["value"]) for preset in state["presets"]]
     if sid == 2:
@@ -1213,8 +1265,9 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     state = load_lesson(db, lesson_id)
     checks = check_lesson(state)
     failed = [item for item in checks if item["status"] == "fail"]
-    if failed and not override:
-        raise BadRequest("体检未通过，先修正：" + "、".join(item["rule"] for item in failed), code="checks_failed")
+    blocking = [item for item in failed if not item.get("optional")]
+    if blocking and not override:
+        raise BadRequest("必做项未通过，先修正：" + "、".join(item["rule"] for item in blocking), code="checks_failed")
     from docx import Document
     from docx.shared import Pt
     template = _template_row(db, state["meta"].get("template_id") or "")
@@ -1223,16 +1276,16 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     template_used = False
     if template is not None and str(template.get("kind") or "") == "docx":
         try:
-            doc = _render_template_document(Path(template["path"]), state, failed)
+            doc = _render_template_document(Path(template["path"]), state, blocking)
             template_used = True
         except Exception:
             doc = None
     if doc is None:
         doc = Document()
         doc.add_heading(state["meta"]["topic"], 0)
-        if failed:
+        if blocking:
             doc.add_paragraph("草稿导出：以下硬门禁未通过，需教师复核")
-            for item in failed:
+            for item in blocking:
                 doc.add_paragraph(item["rule"] + " " + item["message"])
         doc.add_heading("基本信息", 1)
         for preset in state["presets"]:
@@ -1256,7 +1309,7 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     path = out_dir / (state["id"] + "-" + safe + ".docx")
     doc.save(str(path))
     state["status"] = "done"
-    state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(failed and override), "override_reason": _text(override_reason) if failed else "", "template_used": template_used}
+    state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(blocking and override), "override_reason": _text(override_reason) if blocking else "", "template_used": template_used}
     _append_event(state, "docx_generated", {"file": path.name})
     _persist(db, state)
     return state, path
@@ -1345,6 +1398,31 @@ def monthly_review(db: Database) -> dict:
         "最常用的追问是哪句？", "这节课冒出了几个可复用的新想法？",
     ]
     return {"count": len(styles), "prompts": prompts, "verbs": [verb for style in styles for verb in style.get("verbs", [])][:8], "insights": [style.get("insight") for style in styles if style.get("insight")][:5]}
+
+
+def archived_options(db: Database) -> list[dict]:
+    items = []
+    for row in db.query("SELECT payload FROM lesson_cocreate WHERE status = 'archived' ORDER BY updated_at DESC LIMIT 50"):
+        try:
+            state = json.loads(row["payload"])
+        except ValueError:
+            continue
+        meta = state.get("meta") or {}
+        archive = state.get("archive") or {}
+        scope = archive.get("scope") or "all"
+        skipped = [int(section["id"]) for section in state.get("sections") or [] if section.get("status") == "skipped"]
+        template = _template_row(db, meta.get("template_id") or "")
+        items.append({
+            "id": state.get("id"), "topic": meta.get("topic") or "未命名",
+            "course_type": meta.get("course_type") or "", "grade": meta.get("grade") or "",
+            "scope": scope, "skipped_sections": skipped,
+            "can_workflow": scope in ("all", "workflow"),
+            "can_format": scope in ("all", "format") and template is not None,
+            "template_id": meta.get("template_id") or "",
+            "template_name": template.get("filename") if template else "",
+            "archived_at": archive.get("archived_at") or "",
+        })
+    return items
 
 
 def list_lessons(db: Database, limit: int = 30) -> list[dict]:

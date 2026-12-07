@@ -58,6 +58,7 @@ export const LOCAL_RULES = [
 
   { method: 'GET', pattern: /^\/api\/lesson-cocreate$/ },
   { method: 'GET', pattern: /^\/api\/lesson-cocreate\/(stats|style|monthly)$/ },
+  { method: 'GET', pattern: /^\/api\/lesson-cocreate\/archived-options$/ },
   { method: 'GET', pattern: /^\/api\/lesson-cocreate\/settings$/ },
   { method: 'PATCH', pattern: /^\/api\/lesson-cocreate\/settings$/ },
   { method: 'GET', pattern: /^\/api\/lesson-cocreate\/templates$/ },
