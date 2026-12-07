@@ -469,15 +469,22 @@ def _loop_section_ids(state: dict) -> list[int]:
 
 def _ensure_section_questions(state: dict, sid: int) -> None:
     section = _section_by_id(state, sid)
-    was_asking = section.get("status") == "asking"
     if not section["questions"]:
         if section.get("custom"):
             section["questions"] = _fallback_custom_questions(sid)
         else:
             section["questions"] = _question_list(sid, state["meta"].get("layer", 1), state["meta"].get("mode", "standard"), state["meta"].get("course_type", "叙事类现代文"))
-    if not was_asking:
-        for question in section["questions"]:
+    asked = set()
+    for message in state.get("chat") or []:
+        for ref in message.get("refs") or []:
+            if isinstance(ref, dict) and ref.get("type") == "question":
+                asked.add(str(ref.get("id")))
+    added = False
+    for question in section["questions"]:
+        if str(question["id"]) not in asked:
             _append_chat(state, "ai", "question", question["text"], [{"type": "question", "id": question["id"]}])
+            added = True
+    if added:
         _append_event(state, "questions_generated", {"section_id": sid})
     section["status"] = "asking"
     state["status"] = "drafting"
@@ -752,6 +759,21 @@ def advance_section(db: Database, lesson_id: str, expected_revision: int | None 
     return _persist(db, state, expected_revision)
 
 
+def delete_section(db: Database, lesson_id: str, sid: int, expected_revision: int | None = None) -> dict:
+    state = load_lesson(db, lesson_id)
+    section = _section_by_id(state, sid)
+    if not section.get("custom"):
+        raise BadRequest("标准环节不能删除", code="section_not_deletable")
+    state["sections"] = [item for item in state.get("sections") or [] if int(item["id"]) != int(sid)]
+    if int(state["meta"].get("current_section") or 0) == int(sid):
+        remaining = _loop_section_ids(state)
+        active = next((item for item in remaining if _section_by_id(state, item).get("status") not in ("confirmed", "skipped")), remaining[0] if remaining else 3)
+        state["meta"]["current_section"] = active
+    _append_chat(state, "ai", "delete", "已删除自定义环节「%s」。" % section.get("name"))
+    _append_event(state, "custom_section_deleted", {"section_id": int(sid)})
+    return _persist(db, state, expected_revision)
+
+
 def reorder_sections(db: Database, lesson_id: str, order: list, expected_revision: int | None = None) -> dict:
     state = load_lesson(db, lesson_id)
     loop_ids = _loop_section_ids(state)
@@ -788,22 +810,51 @@ def chat_action(db: Database, lesson_id: str, message_id: str, action: str, expe
     state = load_lesson(db, lesson_id)
     message = next((item for item in state.get("chat") or [] if str(item.get("id")) == str(message_id)), None)
     if message is None:
-        raise BadRequest("引用的消息不存在", code="message_not_found")
-    excerpt = str(message.get("text") or "")[:160]
-    section = _section_by_id(state, int(state["meta"].get("current_section") or 3))
-    if action == "explain":
-        reply = "这句对应当前「%s」环节。教师可以补充判断，但不需要重写整段。" % section.get("name")
-    elif action == "cite":
-        reply = "已记录引用，本节定稿时会作为依据保留。"
-    elif action == "more_options":
-        reply = "可以换成更具体的一问：学生这一步具体做什么？你看到什么证据就算完成？"
+        raise BadRequest("消息不存在", code="message_not_found")
+    kind = str(message.get("type") or "")
+    refs = message.get("refs") or []
+    question_ref = next((ref for ref in refs if isinstance(ref, dict) and ref.get("type") == "question"), None)
+    question = None
+    section = None
+    if question_ref:
+        for candidate in state.get("sections") or []:
+            found = next((item for item in candidate.get("questions") or [] if str(item.get("id")) == str(question_ref.get("id"))), None)
+            if found:
+                question = found
+                section = candidate
+                break
+    if kind == "question":
+        if action == "rephrase":
+            _append_chat(state, "ai", "supplement", "可以换个问法：先让学生说清这一步具体做什么，再补一句你看到什么证据就算完成。")
+        elif action == "explain_question":
+            _append_chat(state, "ai", "supplement", "这题是在帮教师把判断说具体；答得短也可以，后面初稿会按你的判断展开。")
+        elif action == "skip_question" and question is not None:
+            question["status"] = "skipped"
+            _append_chat(state, "ai", "supplement", "已跳过这题；工作区会把这道题移出待回答。")
+        else:
+            raise BadRequest("不支持的问题操作", code="bad_chat_action")
+    elif kind == "answer" and question is not None and section is not None:
+        if action in ("undo_answer", "reanswer"):
+            question["answer"] = None
+            question["status"] = "asked"
+            section["draft"] = None
+            section["status"] = "asking"
+            section["checks"] = []
+            state["checks"] = []
+            state["chat"] = [item for item in state.get("chat") or [] if str(item.get("id")) != str(message_id)]
+            prompt = "请重新回答：" + str(question.get("text") or "") if action == "reanswer" else "已撤销这题回答，请重新回答。"
+            _append_chat(state, "ai", "supplement", prompt)
+        elif action == "supplement_answer":
+            answer = question.get("answer") or {}
+            answer["text"] = (str(answer.get("text") or "") + "；补充：按当前判断推进，依据在定稿时补。").strip("；")
+            question["answer"] = answer
+            _append_chat(state, "ai", "supplement", "已把补充写回这题回答，工作区会同步显示。")
+        else:
+            raise BadRequest("不支持的回答操作", code="bad_chat_action")
     else:
-        raise BadRequest("不支持的补充操作", code="bad_chat_action")
-    _append_chat(state, "teacher", "quote", "引用：" + excerpt, [{"type": "chat", "id": message_id}])
-    _append_chat(state, "ai", "supplement", reply)
+        raise BadRequest("这条记录不可操作", code="message_not_actionable")
     _append_event(state, "chat_supplement", {"message_id": message_id, "action": action})
     return _persist(db, state, expected_revision)
-
 
 def _section_text(state: dict, sid: int) -> str:
     section = _section_by_id(state, sid)

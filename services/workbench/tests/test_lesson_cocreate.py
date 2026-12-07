@@ -261,9 +261,9 @@ def test_custom_section_with_purpose_and_questions(client):
 
 def test_chat_message_can_be_quoted_with_preset_action(client):
     state = _create(client)
-    message_id = state["chat"][0]["id"]
+    message_id = next(item["id"] for item in state["chat"] if item.get("type") == "question")
     result = client.post("/api/lesson-cocreate/" + state["id"] + "/chat-actions", json={
-        "message_id": message_id, "action": "explain", "expected_revision": state["revision"],
+        "message_id": message_id, "action": "rephrase", "expected_revision": state["revision"],
     })
     assert result.status_code == 200, result.text
     assert any(item.get("type") == "supplement" for item in result.json()["chat"])
@@ -321,3 +321,32 @@ def test_style_can_be_archived_and_reused(client):
     reused = client.post("/api/lesson-cocreate", json={"topic": "复用风格课", "style_source_id": source["id"]}).json()
     assert reused["meta"]["style_source_id"] == source["id"]
     assert reused.get("inherited_style")
+
+
+def test_custom_section_can_be_deleted_but_standard_cannot(client):
+    state = _create(client)
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/custom-sections", json={
+        "name": "可删环节", "purpose": "验证删除", "expected_revision": state["revision"],
+    }).json()
+    custom = next(item for item in state["sections"] if item.get("custom"))
+    removed = client.delete("/api/lesson-cocreate/" + state["id"] + "/sections/" + str(custom["id"]))
+    assert removed.status_code == 200, removed.text
+    assert all(not item.get("custom") for item in removed.json()["sections"])
+    rejected = client.delete("/api/lesson-cocreate/" + state["id"] + "/sections/4")
+    assert rejected.status_code == 400
+    assert rejected.json()["error"]["code"] == "section_not_deletable"
+
+
+def test_teacher_answer_can_be_undone_from_chat(client):
+    state = _create(client)
+    question = next(item for item in state["sections"] if item["id"] == 3)["questions"][0]
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/answers", json={
+        "question_id": question["id"], "answer": "先承接前课。", "expected_revision": state["revision"],
+    }).json()
+    answer_message = next(item for item in state["chat"] if item.get("type") == "answer")
+    undone = client.post("/api/lesson-cocreate/" + state["id"] + "/chat-actions", json={
+        "message_id": answer_message["id"], "action": "undo_answer", "expected_revision": state["revision"],
+    })
+    assert undone.status_code == 200, undone.text
+    restored = next(item for item in undone.json()["sections"] if item["id"] == 3)["questions"][0]
+    assert not restored.get("answer")
