@@ -8652,6 +8652,15 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			".edu-cocreate-turn.is-teacher .edu-cocreate-bubble{background:#171717;color:#fff;border-radius:12px 12px 4px 12px}\n" +
 			".edu-cocreate-turn-time{font-size:9.5px;color:#a2a19b;margin-top:3px;padding:0 2px}\n" +
 			".edu-cocreate-chat-foot{padding:9px 14px;border-top:1px solid #eee;background:#fbfbf9;font-size:10.5px;color:#999891}\n" +
+			".edu-cocreate-turn-foot{display:flex;align-items:center;gap:5px;margin-top:3px;padding:0 2px}\n" +
+			".edu-cocreate-turn.is-teacher .edu-cocreate-turn-foot{justify-content:flex-end}\n" +
+			".edu-cocreate-quote-btn{border:0;background:none;padding:0;font-size:9.5px;color:#8b8a85;cursor:pointer;text-decoration:underline;text-underline-offset:2px}\n" +
+			".edu-cocreate-quote-btn:hover{color:#171717}\n" +
+			".edu-cocreate-quote-bar{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;margin-bottom:8px;padding:9px 11px;border:1px solid #deded9;border-left:3px solid #171717;border-radius:8px;background:#fafaf8}\n" +
+			".edu-cocreate-quote-text{font-size:11.5px;color:#55544f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n" +
+			".edu-cocreate-quote-actions{display:flex;gap:6px;flex-wrap:wrap}\n" +
+			".edu-cocreate-mapping-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:8px}\n" +
+			"@media(max-width:900px){.edu-cocreate-mapping-grid{grid-template-columns:1fr}}\n" +
 			".edu-cocreate-checks{margin-top:12px;border-top:1px solid #eee;padding-top:10px}\n" +
 			".edu-cocreate-checks summary{cursor:pointer;font-size:12px;font-weight:650;color:#171717;list-style:none;display:flex;align-items:center;gap:6px}\n" +
 			".edu-cocreate-checks summary::before{content:\"✓\";display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#171717;color:#fff;font-size:10px}\n" +
@@ -8698,6 +8707,12 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [showSections, setShowSections] = React.useState(false);
 			const [settingsView, setSettingsView] = React.useState(false);
 			const [archiveScope, setArchiveScope] = React.useState("all");
+			const [customOpen, setCustomOpen] = React.useState(false);
+			const [customName, setCustomName] = React.useState("");
+			const [customPurpose, setCustomPurpose] = React.useState("");
+			const [quotedMessage, setQuotedMessage] = React.useState(null);
+			const [templateStructure, setTemplateStructure] = React.useState(null);
+			const [templateMapping, setTemplateMapping] = React.useState({});
 			const [settingsDraft, setSettingsDraft] = React.useState({ teacher_name: "", school: "", default_template_id: "", default_template_name: "", default_duration_min: 45, default_layer: 2, default_mode: "standard" });
 			const settingsAppliedRef = React.useRef(false);
 			const chatListRef = React.useRef(null);
@@ -8809,6 +8824,25 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				} catch (failure) { setError(failure.message || "保存设置失败"); }
 				finally { setBusy(false); }
 			};
+			const loadTemplateStructure = async () => {
+				const templateId = settingsDraft.default_template_id;
+				if (!templateId) { setError("先选择一个默认模板"); return; }
+				try {
+					const data = await api("GET", "/edu/api/lesson-cocreate/templates/" + encodeURIComponent(templateId) + "/structure");
+					setTemplateStructure(data);
+					const mapping = {};
+					(data.sections || []).forEach((item) => { if (item.heading) mapping[String(item.section_id)] = item.heading; });
+					setTemplateMapping(mapping);
+				} catch (failure) { setError(failure.message || "读取模板结构失败"); }
+			};
+			const saveTemplateMapping = async () => {
+				if (!templateStructure) return;
+				try {
+					await api("PATCH", "/edu/api/lesson-cocreate/templates/" + encodeURIComponent(templateStructure.id), { mapping: templateMapping });
+					refreshTemplates();
+					setTemplateStructure(null);
+				} catch (failure) { setError(failure.message || "保存模板映射失败"); }
+			};
 			const openSettings = () => {
 				setSettingsDraft((current) => ({
 					...current,
@@ -8865,6 +8899,20 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				const next = await call("POST", "/advance");
 				if (next) setSelected(Number(next.meta.current_section) || selected);
 			};
+			const addCustomSection = async () => {
+				if (!customName.trim()) { setError("请填写环节名称"); return; }
+				const next = await call("POST", "/custom-sections", { name: customName, purpose: customPurpose });
+				if (next) {
+					setCustomOpen(false); setCustomName(""); setCustomPurpose("");
+					const custom = (next.sections || []).filter((item) => item.custom).slice(-1)[0];
+					if (custom && custom.status !== "locked") setSelected(Number(custom.id));
+				}
+			};
+			const applyChatAction = async (action) => {
+				if (!quotedMessage) return;
+				const next = await call("POST", "/chat-actions", { message_id: quotedMessage.id, action });
+				if (next) setQuotedMessage(null);
+			};
 			const runCheck = async () => { await call("POST", "/check"); };
 			const generate = async () => {
 				const next = await call("POST", "/generate", { override, override_reason: overrideReason });
@@ -8908,8 +8956,20 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 								} },
 									h("option", { value: "" }, "不使用模板"),
 									templateItems.map((item) => h("option", { key: item.id, value: item.id }, item.filename)))),
+							h("button", { className: "edu-btn edu-btn-sm", onClick: loadTemplateStructure }, "核对模板映射"),
 							h("label", { className: "edu-btn edu-btn-sm", style: { cursor: "pointer", flex: "0 0 auto" } }, uploading ? "上传中…" : "上传新模板",
 								h("input", { type: "file", accept: ".docx,.md", style: { display: "none" }, disabled: uploading, onChange: (event) => uploadSettingsTemplate(event.target.files && event.target.files[0]) }))),
+						templateStructure ? h("div", { className: "edu-card", style: { marginTop: "10px", background: "#fafaf8" } },
+							h("h4", null, "模板标签映射"),
+							h("p", { className: "edu-meta" }, "为 11 个模块选择模板中的对应标签；未选的模块会追加在文末。"),
+							h("div", { className: "edu-cocreate-mapping-grid" }, (templateStructure.sections || []).map((item) =>
+								h("label", { key: item.section_id, className: "edu-field" }, h("span", null, item.section),
+									h("select", { className: "edu-select", value: templateMapping[String(item.section_id)] || "", onChange: (event) => setTemplateMapping({ ...templateMapping, [String(item.section_id)]: event.target.value }) },
+										h("option", { value: "" }, "未映射"),
+										(templateStructure.labels || []).map((label) => h("option", { key: label, value: label }, label)))))),
+							h("div", { className: "edu-row", style: { marginTop: "8px" } },
+								h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", onClick: saveTemplateMapping }, "保存映射"),
+								h("button", { className: "edu-btn edu-btn-sm", onClick: () => setTemplateStructure(null) }, "取消"))) : null,
 						h("div", { className: "edu-row", style: { marginTop: "8px" } },
 							h("label", { className: "edu-field", style: { flex: "0 1 130px" } }, h("span", null, "默认课时"),
 								h("select", { className: "edu-select", value: settingsDraft.default_duration_min || 45, onChange: (event) => setSettingsDraft({ ...settingsDraft, default_duration_min: Number(event.target.value) }) },
@@ -8980,8 +9040,9 @@ h(ErrorLine, { error: error }),
 			const section = sections.find((item) => Number(item.id) === Number(selected)) || sections[0] || {};
 			const presetCount = (state.presets || []).filter((item) => item.value && item.value !== "待确认" && item.value !== "待定课题").length;
 			const confirmedCount = sections.filter((item) => item.status === "confirmed").length;
-			const settledCount = sections.filter((item) => [3, 4, 5, 6, 7, 8, 9].includes(Number(item.id)) && ["confirmed", "skipped"].includes(item.status)).length;
-			const isSettled = settledCount === 7 || ["done", "archived"].includes(state.status);
+			const loopSections = sections.filter((item) => [3, 4, 5, 6, 7, 8, 9].includes(Number(item.id)) || item.custom);
+			const settledCount = loopSections.filter((item) => ["confirmed", "skipped"].includes(item.status)).length;
+			const isSettled = (loopSections.length > 0 && settledCount >= loopSections.length) || ["done", "archived"].includes(state.status);
 			const answered = (section.questions || []).some((item) => item.answer);
 			const hasDraft = !!(section.draft && (section.draft.blocks || []).length);
 			const sectionDone = ["confirmed", "skipped"].includes(section.status);
@@ -9012,11 +9073,18 @@ h(ErrorLine, { error: error }),
 						h("span", { className: "edu-cocreate-turn-avatar" }, teacher ? "我" : "AI"),
 						h("div", { className: "edu-cocreate-turn-main" },
 							h("div", { className: "edu-cocreate-bubble" }, message.type === "analysis" ? "已给出分析。" : message.text),
-							h("div", { className: "edu-cocreate-turn-time" }, chatTime(message.at))));
+							h("div", { className: "edu-cocreate-turn-foot" }, h("span", null, chatTime(message.at)), h("button", { type: "button", className: "edu-cocreate-quote-btn", onClick: () => setQuotedMessage(message) }, "引用"))));
 				})),
 				h("div", { className: "edu-cocreate-chat-foot" }, "AI 先问再写；是否定稿由你决定"));
 
 			const board = h("div", { className: "edu-cocreate-board" },
+				quotedMessage ? h("div", { className: "edu-cocreate-quote-bar" },
+					h("div", { className: "edu-cocreate-quote-text" }, "引用：" + String(quotedMessage.text || "").slice(0, 120)),
+					h("div", { className: "edu-cocreate-quote-actions" },
+						h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("cite") }, "补充依据"),
+						h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("more_options") }, "换个问法"),
+						h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("explain") }, "解释这句"),
+						h("button", { className: "edu-btn edu-btn-sm", onClick: () => setQuotedMessage(null) }, "取消"))) : null,
 				h("div", { className: "edu-cocreate-tabs" },
 					[["board", "工作区"], ["presets", "查看预设"], ...(isSettled ? [["style", "生成教案"]] : [])].map(([key, label]) =>
 						h("button", { key, type: "button", className: boardTab === key ? "on" : "", onClick: () => setBoardTab(key) }, label))),
@@ -9029,8 +9097,16 @@ h(ErrorLine, { error: error }),
 							h("button", { className: "edu-btn edu-btn-sm", onClick: () => savePreset(preset.key) }, "保存预设")))))) : null,
 				boardTab === "board" ? h("div", null,
 					h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center", marginBottom: "8px" } },
-						h("div", null, h("b", null, "第 " + selected + " / 11 节 · " + (section.name || "当前节"))),
-						h("button", { className: "edu-btn edu-btn-sm", onClick: () => setShowSections(!showSections) }, showSections ? "收起全部 11 节" : "查看全部 11 节")),
+						h("div", null, h("b", null, "第 " + selected + " / " + sections.length + " 节 · " + (section.name || "当前节"))),
+						h("div", { className: "edu-row", style: { gap: "6px" } },
+							h("button", { className: "edu-btn edu-btn-sm", onClick: () => setCustomOpen(!customOpen) }, customOpen ? "取消添加" : "添加环节"),
+							h("button", { className: "edu-btn edu-btn-sm", onClick: () => setShowSections(!showSections) }, showSections ? "收起全部" : "查看全部 " + sections.length + " 节"))),
+					customOpen ? h("div", { className: "edu-card", style: { marginBottom: "10px", padding: "12px" } },
+						h("div", { className: "edu-row" },
+							h("label", { className: "edu-field", style: { flex: "0 1 180px" } }, h("span", null, "环节名称"), h("input", { className: "edu-input", value: customName, placeholder: "如：课堂观察记录", onChange: (event) => setCustomName(event.target.value) })),
+							h("label", { className: "edu-field", style: { flex: "1 1 300px" } }, h("span", null, "这个环节想做什么"), h("input", { className: "edu-input", value: customPurpose, placeholder: "写清目的，AI 会据此生成问题", onChange: (event) => setCustomPurpose(event.target.value) }))),
+						h("div", { className: "edu-row", style: { marginTop: "8px" } },
+							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: addCustomSection }, "添加并生成问题"))) : null,
 					showSections ? h("div", { className: "edu-cocreate-sections" }, sections.map((item) => h("button", {
 						key: item.id, type: "button", className: "edu-cocreate-section" + (Number(item.id) === Number(selected) ? " on" : "") + (item.status === "confirmed" ? " done" : ""),
 						onClick: () => setSelected(Number(item.id)),
@@ -9043,7 +9119,9 @@ h(ErrorLine, { error: error }),
 						h("div", { className: "edu-row", style: { justifyContent: "space-between" } },
 							h("h3", null, section.name || "当前节"),
 							h("span", { className: "edu-tag" }, CO_CREATE_SECTION_STATUS[section.status] || section.status),
+							section.custom ? h("span", { className: "edu-tag" }, "自定义") : null,
 							[4, 6].includes(Number(selected)) ? h("span", { className: "edu-tag" }, "必做") : null),
+						section.custom && section.purpose ? h("p", { className: "edu-meta", style: { margin: "2px 0 8px" } }, "环节目的：" + section.purpose) : null,
 						section.questions && section.questions.length ? h("div", null, section.questions.map((question) => h("div", { key: question.id, className: "edu-cocreate-question" },
 							h("div", null, question.text),
 							question.answer ? h("div", { className: "edu-cocreate-answer" }, "答：" + question.answer.text) : h("div", null,
@@ -9125,7 +9203,7 @@ h(ErrorLine, { error: error }),
 					h("h1", null, state.meta.topic),
 					h("div", { className: "edu-meta" }, [state.meta.grade, state.meta.subject, state.meta.duration_min + " 分钟", state.meta.course_type, (CO_CREATE_LAYER_LABEL[state.meta.layer] || "标准") + "提问", state.meta.mode === "quick" ? "快速共创" : "逐步共创"].filter(Boolean).join(" · "))),
 				h("div", { className: "edu-row", style: { gap: "8px" } },
-					h("span", { className: "edu-tag" }, "已完成 " + settledCount + "/7 节"),
+					h("span", { className: "edu-tag" }, "已完成 " + settledCount + "/" + loopSections.length + " 节"),
 										h("span", { className: "edu-tag" }, CO_CREATE_LESSON_STATUS[state.status] || state.status),
 					h("button", { className: "edu-btn edu-btn-sm", onClick: () => { stateRef.current = null; setState(null); refreshRecent(); } }, "新建备课")));
 

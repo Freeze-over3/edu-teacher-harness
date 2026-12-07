@@ -53,6 +53,16 @@ def lesson_style(db: Database = Depends(get_db)) -> dict:
     return {"items": items}
 
 
+@router.get("/lesson-cocreate/templates/{template_id}/structure")
+def template_structure(template_id: str, db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.template_structure(db, template_id)
+
+
+@router.patch("/lesson-cocreate/templates/{template_id}")
+def update_template_mapping(template_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.update_template_mapping(db, template_id, payload.get("mapping") or {})
+
+
 @router.get("/lesson-cocreate/archived-options")
 def archived_options(db: Database = Depends(get_db)) -> dict:
     return {"items": lesson_cocreate.archived_options(db)}
@@ -121,6 +131,16 @@ def confirm_section(lesson_id: str, section_id: int, payload: dict = Body(defaul
 @router.post("/lesson-cocreate/{lesson_id}/sections/{section_id}/skip")
 def skip_section(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
     return lesson_cocreate.skip_section(db, lesson_id, section_id, str(payload.get("reason") or ""), _expected(payload))
+
+
+@router.post("/lesson-cocreate/{lesson_id}/chat-actions")
+def chat_action(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.chat_action(db, lesson_id, str(payload.get("message_id") or ""), str(payload.get("action") or ""), _expected(payload))
+
+
+@router.post("/lesson-cocreate/{lesson_id}/custom-sections")
+def add_custom_section(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    return lesson_cocreate.add_custom_section(db, lesson_id, str(payload.get("name") or ""), str(payload.get("purpose") or ""), _expected(payload), settings)
 
 
 @router.post("/lesson-cocreate/{lesson_id}/advance")

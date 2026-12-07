@@ -243,3 +243,42 @@ def test_archived_workflow_and_format_can_be_reused(client):
     assert reused["meta"]["template_id"] == template_id
     assert next(item for item in reused["sections"] if item["id"] == 5)["status"] == "skipped"
     assert reused["meta"]["current_section"] == 3
+
+
+def test_custom_section_with_purpose_and_questions(client):
+    state = _create(client)
+    added = client.post("/api/lesson-cocreate/" + state["id"] + "/custom-sections", json={
+        "name": "课堂观察记录", "purpose": "记录学生独立完成任务时的表现",
+        "expected_revision": state["revision"],
+    })
+    assert added.status_code == 200, added.text
+    custom = next(item for item in added.json()["sections"] if item.get("custom"))
+    assert custom["name"] == "课堂观察记录"
+    assert custom["purpose"]
+    assert custom["questions"]
+    assert custom["status"] in ("asking", "locked")
+
+
+def test_chat_message_can_be_quoted_with_preset_action(client):
+    state = _create(client)
+    message_id = state["chat"][0]["id"]
+    result = client.post("/api/lesson-cocreate/" + state["id"] + "/chat-actions", json={
+        "message_id": message_id, "action": "explain", "expected_revision": state["revision"],
+    })
+    assert result.status_code == 200, result.text
+    assert any(item.get("type") == "supplement" for item in result.json()["chat"])
+
+
+def test_template_mapping_can_be_confirmed(client):
+    import base64
+
+    uploaded = client.post("/api/lesson-cocreate/templates", json={
+        "filename": "自定义标签.md",
+        "content_base64": base64.b64encode(b"# Some Label\n# Objective Label").decode(),
+    }).json()
+    structure = client.get("/api/lesson-cocreate/templates/" + uploaded["id"] + "/structure").json()
+    assert structure["labels"]
+    mapping = {str(structure["sections"][0]["section_id"]): structure["labels"][0]}
+    saved = client.patch("/api/lesson-cocreate/templates/" + uploaded["id"], json={"mapping": mapping})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["sections"][0]["heading"] == structure["labels"][0]

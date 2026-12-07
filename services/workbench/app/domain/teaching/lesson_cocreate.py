@@ -422,17 +422,87 @@ def _append_chat(state: dict, role: str, kind: str, text: str, refs: list | None
     state.setdefault("chat", []).append({"id": _new_id("msg_"), "role": role, "type": kind, "text": text, "refs": refs or [], "at": now_iso()})
 
 
+def _fallback_custom_questions(sid: int) -> list[dict]:
+    return [
+        {"id": "q%d_1" % sid, "section_id": sid, "text": "这个环节想让学生完成什么可观察的动作？", "kind": "judgment", "options": [], "answer": None, "status": "asked"},
+        {"id": "q%d_2" % sid, "section_id": sid, "text": "你希望看到什么证据，判断这个环节完成？", "kind": "judgment", "options": [], "answer": None, "status": "pending"},
+    ]
+
+
+def _custom_question_specs(settings: Settings | None, state: dict, name: str, purpose: str) -> list[dict]:
+    if settings is None:
+        return []
+    try:
+        prompt = "课型：%s\n课题：%s\n新增环节：%s\n教师目的：%s\n请输出 1–3 个备课问题，只输出 JSON 数组，每项含 text 和 options（2–3 个短选项）。" % (
+            state["meta"].get("course_type"), state["meta"].get("topic"), name, purpose)
+        text = _llm_text(settings, "你是备课共创助手，问题要短、可判断、围绕学生动作。", prompt, 700)
+        match = re.search(r"\[.*\]", text, re.S)
+        if not match:
+            return []
+        items = json.loads(match.group(0))
+        specs = []
+        for item in items[:3]:
+            if not isinstance(item, dict) or not str(item.get("text") or "").strip():
+                continue
+            options = [str(value)[:80] for value in (item.get("options") or [])[:3] if str(value).strip()]
+            specs.append({"text": str(item.get("text"))[:160], "options": options})
+        return specs
+    except Exception:
+        return []
+
+
+def _loop_section_ids(state: dict) -> list[int]:
+    return [int(section["id"]) for section in state.get("sections") or [] if int(section["id"]) in LOOP_IDS or section.get("custom")]
+
+
 def _ensure_section_questions(state: dict, sid: int) -> None:
     section = _section_by_id(state, sid)
-    if section["questions"]:
-        return
-    section["questions"] = _question_list(sid, state["meta"].get("layer", 1), state["meta"].get("mode", "standard"), state["meta"].get("course_type", "叙事类现代文"))
+    was_asking = section.get("status") == "asking"
+    if not section["questions"]:
+        if section.get("custom"):
+            section["questions"] = _fallback_custom_questions(sid)
+        else:
+            section["questions"] = _question_list(sid, state["meta"].get("layer", 1), state["meta"].get("mode", "standard"), state["meta"].get("course_type", "叙事类现代文"))
+    if not was_asking:
+        for question in section["questions"]:
+            _append_chat(state, "ai", "question", question["text"], [{"type": "question", "id": question["id"]}])
+        _append_event(state, "questions_generated", {"section_id": sid})
     section["status"] = "asking"
     state["status"] = "drafting"
     state["meta"]["current_section"] = sid
-    for question in section["questions"]:
-        _append_chat(state, "ai", "question", question["text"], [{"type": "question", "id": question["id"]}])
-    _append_event(state, "questions_generated", {"section_id": sid})
+
+
+def add_custom_section(db: Database, lesson_id: str, name: str, purpose: str, expected_revision: int | None = None, settings: Settings | None = None) -> dict:
+    state = load_lesson(db, lesson_id)
+    title = _text(name, 40)
+    if not title:
+        raise BadRequest("请填写环节名称", code="custom_name_required")
+    purpose_text = _text(purpose, 500)
+    existing = [int(section["id"]) for section in state.get("sections") or [] if int(section["id"]) >= 100]
+    sid = max(existing + [100]) + 1
+    specs = _custom_question_specs(settings, state, title, purpose_text)
+    if not specs:
+        questions = _fallback_custom_questions(sid)
+    else:
+        questions = []
+        for index, spec in enumerate(specs):
+            options = [{"id": chr(65 + i), "text": option, "recommended": i == 0} for i, option in enumerate(spec.get("options") or [])]
+            questions.append({"id": "q%d_%d" % (sid, index + 1), "section_id": sid, "text": spec["text"], "kind": "judgment", "options": options, "answer": None, "status": "asked" if index == 0 else "pending"})
+    section = {"id": sid, "name": title, "order": 9, "status": "locked", "custom": True, "purpose": purpose_text, "questions": questions, "draft": None, "evidence": [], "rationale": "", "checks": [], "skip_reason": None}
+    sections = state.get("sections") or []
+    insert_at = next((index for index, item in enumerate(sections) if int(item["id"]) == 10), len(sections))
+    sections.insert(insert_at, section)
+    state["sections"] = sections
+    current = int(state["meta"].get("current_section") or 3)
+    current_state = _section_by_id(state, current)
+    if current_state.get("status") in ("confirmed", "skipped"):
+        section["status"] = "asking"
+        state["meta"]["current_section"] = sid
+        for question in questions:
+            _append_chat(state, "ai", "question", question["text"], [{"type": "question", "id": question["id"]}])
+    _append_chat(state, "ai", "custom", "已添加环节「%s」；目的：%s" % (title, purpose_text or "未填写"))
+    _append_event(state, "custom_section_added", {"section_id": sid, "name": title})
+    return _persist(db, state, expected_revision)
 
 
 def _section_by_id(state: dict, sid: int) -> dict:
@@ -653,14 +723,15 @@ def advance_section(db: Database, lesson_id: str, expected_revision: int | None 
     section = _section_by_id(state, current)
     if section["status"] not in ("confirmed", "skipped"):
         raise BadRequest("先定稿或跳过当前节，再进入下一节", code="section_not_confirmed")
-    try: index = LOOP_IDS.index(current)
-    except ValueError: index = len(LOOP_IDS) - 1
-    if index >= len(LOOP_IDS) - 1:
+    loop_ids = _loop_section_ids(state)
+    try: index = loop_ids.index(current)
+    except ValueError: index = len(loop_ids) - 1
+    if index >= len(loop_ids) - 1:
         return state
-    next_id = LOOP_IDS[index + 1]
+    next_id = loop_ids[index + 1]
     _ensure_section_questions(state, next_id)
-    state["meta"]["current_section"] = next_id
-    _append_chat(state, "ai", "section", "进入第 %d 节：%s。一次只问一个，你决定什么时候进入下一节。" % (next_id, SECTION_NAMES[next_id]))
+    next_section = _section_by_id(state, next_id)
+    _append_chat(state, "ai", "section", "进入下一节：%s。一次只问一个，你决定什么时候进入下一节。" % next_section["name"])
     _append_event(state, "section_advanced", {"section_id": next_id})
     return _persist(db, state, expected_revision)
 
@@ -674,6 +745,27 @@ def skip_section(db: Database, lesson_id: str, sid: int, reason: str = "", expec
     section["skip_reason"] = _text(reason) or "教师跳过"
     _append_chat(state, "teacher", "skip", "跳过第 %d 节：%s" % (int(sid), section["skip_reason"]))
     _append_event(state, "section_skipped", {"section_id": sid})
+    return _persist(db, state, expected_revision)
+
+
+def chat_action(db: Database, lesson_id: str, message_id: str, action: str, expected_revision: int | None = None) -> dict:
+    state = load_lesson(db, lesson_id)
+    message = next((item for item in state.get("chat") or [] if str(item.get("id")) == str(message_id)), None)
+    if message is None:
+        raise BadRequest("引用的消息不存在", code="message_not_found")
+    excerpt = str(message.get("text") or "")[:160]
+    section = _section_by_id(state, int(state["meta"].get("current_section") or 3))
+    if action == "explain":
+        reply = "这句对应当前「%s」环节。教师可以补充判断，但不需要重写整段。" % section.get("name")
+    elif action == "cite":
+        reply = "已记录引用，本节定稿时会作为依据保留。"
+    elif action == "more_options":
+        reply = "可以换成更具体的一问：学生这一步具体做什么？你看到什么证据就算完成？"
+    else:
+        raise BadRequest("不支持的补充操作", code="bad_chat_action")
+    _append_chat(state, "teacher", "quote", "引用：" + excerpt, [{"type": "chat", "id": message_id}])
+    _append_chat(state, "ai", "supplement", reply)
+    _append_event(state, "chat_supplement", {"message_id": message_id, "action": action})
     return _persist(db, state, expected_revision)
 
 
@@ -1107,7 +1199,15 @@ def _clear_cell(cell) -> None:
         paragraph.text = ""
 
 
-def _process_bounds(table):
+def _mapped_section_id(value: str, mapping: dict):
+    key = _heading_key(value)
+    for sid, heading in (mapping or {}).items():
+        if heading and _heading_key(str(heading)) == key:
+            return int(sid)
+    return _template_section_id(value)
+
+
+def _process_bounds(table, mapping: dict):
     for header_index, row in enumerate(table.rows):
         cells = _unique_row_cells(row)
         text = " ".join(cell.text for cell in cells)
@@ -1116,7 +1216,7 @@ def _process_bounds(table):
             for index in range(header_index + 1, len(table.rows)):
                 next_cells = _unique_row_cells(table.rows[index])
                 first = next_cells[0].text if next_cells else ""
-                sid = _template_section_id(first)
+                sid = _mapped_section_id(first, mapping)
                 if sid is not None and sid != 6:
                     end = index
                     break
@@ -1124,8 +1224,8 @@ def _process_bounds(table):
     return None
 
 
-def _fill_one_template_table(table, state: dict, filled: set[int]) -> None:
-    bounds = _process_bounds(table)
+def _fill_one_template_table(table, state: dict, filled: set[int], mapping: dict) -> None:
+    bounds = _process_bounds(table, mapping)
     header_index = bounds[0] if bounds else -1
     start = bounds[1] if bounds else -1
     end = bounds[2] if bounds else -1
@@ -1137,7 +1237,7 @@ def _fill_one_template_table(table, state: dict, filled: set[int]) -> None:
             continue
         if bounds and start <= index < end:
             continue
-        sid = _template_section_id(cells[0].text or "")
+        sid = _mapped_section_id(cells[0].text or "", mapping)
         if sid is not None:
             _cell_set_text(cells[-1], _template_row_content(state, cells[0].text or "", sid))
             filled.add(sid)
@@ -1219,15 +1319,22 @@ def _render_template_document(template_path: Path, state: dict, failed: list[dic
 
     document = Document(str(template_path))
     title = _clear_template_body(document, state)
+    mapping = {}
+    row = state.get("_template_row")
+    if row is not None:
+        try:
+            mapping = {int(item["section_id"]): item.get("heading") or "" for item in json.loads(row.get("sections") or "[]")}
+        except (ValueError, TypeError):
+            mapping = {}
     filled: set[int] = set()
     for table in document.tables:
-        _fill_one_template_table(table, state, filled)
+        _fill_one_template_table(table, state, filled, mapping)
     anchors = {}
     for paragraph in document.paragraphs:
         text = (paragraph.text or "").strip()
         if not text or not (paragraph.style.name or "").lower().startswith("heading"):
             continue
-        sid = _template_section_id(text)
+        sid = _mapped_section_id(text, mapping)
         if sid is not None:
             anchors.setdefault(sid, paragraph)
     for sid, name, _ in SECTION_DEFS:
@@ -1244,6 +1351,12 @@ def _render_template_document(template_path: Path, state: dict, failed: list[dic
             document.add_heading("%d. %s" % (sid, name), 1)
             for text in content:
                 document.add_paragraph(text)
+    for section in state.get("sections") or []:
+        if not section.get("custom"):
+            continue
+        document.add_heading(section.get("name") or "自定义环节", 1)
+        for text in _section_content(state, int(section["id"])):
+            document.add_paragraph(text)
     if failed:
         normal = document.styles["Normal"] if "Normal" in [item.name for item in document.styles] else None
         notice = "草稿导出：以下硬门禁未通过，需教师复核：" + "、".join(item["rule"] for item in failed)
@@ -1328,6 +1441,7 @@ def save_template(db: Database, documents_dir: Path, filename: str, data: bytes)
     path = out_dir / (template_id + suffix)
     path.write_bytes(data)
     sections: list[str] = []
+    labels: list[str] = []
     if suffix == ".docx":
         try:
             from docx import Document
@@ -1338,6 +1452,8 @@ def save_template(db: Database, documents_dir: Path, filename: str, data: bytes)
                 if not text:
                     continue
                 style = (getattr(paragraph.style, "name", "") or "").lower()
+                if len(text) <= 40 and text[:80] not in labels:
+                    labels.append(text[:80])
                 if style.startswith("heading") or style in ("title", "subtitle") or _heading_key(text) in {_heading_key(name) for _, name, _ in SECTION_DEFS}:
                     if text[:80] not in sections:
                         sections.append(text[:80])
@@ -1346,27 +1462,79 @@ def save_template(db: Database, documents_dir: Path, filename: str, data: bytes)
     else:
         for line in data.decode("utf-8", "replace").splitlines():
             if line.lstrip().startswith("#"):
-                sections.append(line.lstrip("#").strip()[:80])
+                label = line.lstrip("#").strip()[:80]
+                sections.append(label)
+                if label not in labels:
+                    labels.append(label)
     mapped = []
     for sid, section_name, _ in SECTION_DEFS:
         match = next((item for item in sections if section_name in item or item in section_name), "")
         mapped.append({"section_id": sid, "section": section_name, "heading": match})
     db.execute(
-        "INSERT INTO lesson_templates (id, filename, kind, path, sections, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (template_id, display_name, suffix.lstrip("."), str(path), json.dumps(mapped, ensure_ascii=False), now_iso()),
+        "INSERT INTO lesson_templates (id, filename, kind, path, sections, labels, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (template_id, display_name, suffix.lstrip("."), str(path), json.dumps(mapped, ensure_ascii=False), json.dumps(labels, ensure_ascii=False), now_iso()),
     )
-    return {"id": template_id, "filename": display_name, "kind": suffix.lstrip("."), "sections": mapped, "path": str(path)}
+    return {"id": template_id, "filename": display_name, "kind": suffix.lstrip("."), "sections": mapped, "labels": labels, "path": str(path)}
 
 
 def list_templates(db: Database) -> list[dict]:
-    rows = db.query("SELECT id, filename, kind, sections, created_at FROM lesson_templates ORDER BY created_at DESC LIMIT 20")
+    rows = db.query("SELECT id, filename, kind, sections, labels, created_at FROM lesson_templates ORDER BY created_at DESC LIMIT 20")
     out = []
     for row in rows:
         item = dict(row)
         try: item["sections"] = json.loads(item["sections"] or "[]")
         except ValueError: item["sections"] = []
+        try: item["labels"] = json.loads(item.get("labels") or "[]")
+        except ValueError: item["labels"] = []
         out.append(item)
     return out
+
+
+def _derive_template_labels(row: dict) -> list[str]:
+    if str(row.get("kind") or "") != "docx":
+        return []
+    try:
+        from docx import Document
+        document = Document(str(row.get("path") or ""))
+        labels = []
+        for paragraph in _template_paragraphs(document):
+            text = (paragraph.text or "").strip()
+            if text and len(text) <= 40 and text not in labels:
+                labels.append(text)
+        return labels
+    except Exception:
+        return []
+
+
+def template_structure(db: Database, template_id: str) -> dict:
+    row = _template_row(db, template_id)
+    if row is None:
+        raise NotFound("模板不存在", code="template_not_found")
+    try: sections = json.loads(row.get("sections") or "[]")
+    except ValueError: sections = []
+    try: labels = json.loads(row.get("labels") or "[]")
+    except ValueError: labels = []
+    if not labels:
+        labels = _derive_template_labels(row)
+        if labels:
+            db.execute("UPDATE lesson_templates SET labels = ? WHERE id = ?", (json.dumps(labels, ensure_ascii=False), template_id))
+    return {"id": row["id"], "filename": row["filename"], "labels": labels, "sections": sections}
+
+
+def update_template_mapping(db: Database, template_id: str, mapping: dict) -> dict:
+    row = _template_row(db, template_id)
+    if row is None:
+        raise NotFound("模板不存在", code="template_not_found")
+    try: labels = json.loads(row.get("labels") or "[]")
+    except ValueError: labels = []
+    sections = []
+    for sid, name, _ in SECTION_DEFS:
+        value = str((mapping or {}).get(str(sid)) or "").strip()
+        if value and value not in labels:
+            raise BadRequest("映射标签不在模板中", code="bad_template_label")
+        sections.append({"section_id": sid, "section": name, "heading": value})
+    db.execute("UPDATE lesson_templates SET sections = ? WHERE id = ?", (json.dumps(sections, ensure_ascii=False), template_id))
+    return template_structure(db, template_id)
 
 
 def _template_row(db: Database, template_id: str) -> dict | None:
