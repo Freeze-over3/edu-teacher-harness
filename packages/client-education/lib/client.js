@@ -2254,7 +2254,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 
 		const HOVER_TIMING = Object.freeze({ labelOpen: 500, labelSkip: 400, labelClose: 60, cardOpen: 700, cardClose: 300, previewOpen: 900, previewClose: 400, swap: 60 });
 
-		const CO_CREATE_CSS = ".edu-cocreate{display:flex;flex-direction:column;gap:14px;max-width:1280px;margin:0 auto;padding:24px 32px 40px;box-sizing:border-box}\n.edu-cocreate-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}\n.edu-cocreate-head h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}\n.edu-cocreate-layout{display:grid;grid-template-columns:minmax(300px,.78fr) minmax(0,1.7fr);gap:16px;align-items:stretch;height:calc(100vh - 210px);min-height:520px}\n.edu-cocreate-chat{min-width:0;height:100%;padding:0;overflow:hidden;display:flex;flex-direction:column}\n.edu-cocreate-chat-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding:2px 0}\n.edu-cocreate-msg{padding:8px 10px;border-radius:10px;background:#f5f5f4;font-size:12.5px;line-height:1.5}\n.edu-cocreate-msg.is-teacher{background:#171717;color:#fff;margin-left:24px}\n.edu-cocreate-msg-role{font-size:10.5px;opacity:.6;margin-bottom:3px}\n.edu-cocreate-msg-text{white-space:pre-wrap;overflow-wrap:anywhere}\n.edu-cocreate-board{height:100%;overflow:hidden;min-width:0;display:flex;flex-direction:column}.edu-cocreate-board-head{flex:0 0 auto;background:#fff;padding:0 4px 8px 0;border-bottom:1px solid #eee;margin-bottom:8px}.edu-cocreate-board-body{flex:1 1 auto;min-height:0;overflow:auto;padding-right:4px}.edu-cocreate-tabs{display:flex;gap:6px;margin-bottom:0;flex-wrap:wrap;background:#fff;padding:0 0 8px}\n.edu-cocreate-tabs button{border:1px solid #dededb;background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}\n.edu-cocreate-tabs button.on{background:#171717;color:#fff;border-color:#171717}\n.edu-cocreate-sections{display:flex;gap:6px;overflow:auto;padding-bottom:4px}\n.edu-cocreate-section{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;min-width:82px;padding:7px 8px;border:1px solid #e4e4e1;border-radius:9px;background:#fff;text-align:left;cursor:pointer;font-size:11px;color:#5c5c5a}\n.edu-cocreate-section.on{border-color:#171717;box-shadow:inset 0 0 0 1px #171717}\n.edu-cocreate-section.done{background:#f5f5f4;color:#171717}\n.edu-cocreate-section b{font-size:12px;color:#171717}\n.edu-cocreate-section small{font-size:10px;color:#8b8a85}.edu-cocreate-section.is-sortable{touch-action:none;user-select:none;cursor:grab}.edu-cocreate-section.is-dragging{opacity:.55;border-style:dashed}.edu-cocreate-section.is-drag-over{border-color:#171717;box-shadow:0 0 0 2px #17171722}.edu-cocreate-drag-hint{color:#a3a29d}.edu-cocreate-export-warning{margin-top:10px;padding:10px 11px;border:1px solid #c9c8c2;border-left:3px solid #171717;border-radius:8px;background:#fafaf8;font-size:12px;line-height:1.55}\n.edu-cocreate-question{padding:10px 0;border-top:1px solid #eee}\n.edu-cocreate-answer{margin-top:6px;padding:7px 9px;background:#f5f5f4;border-radius:8px;font-size:12px;white-space:pre-wrap}\n.edu-cocreate-block{padding:9px 10px;border:1px solid #e8e8e5;border-radius:10px;margin:8px 0;background:#fff}\n.edu-cocreate-block>div:first-child{font-size:13px;line-height:1.6}\n.edu-cocreate-evidence{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}\n.edu-cocreate-evidence .edu-tag{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.edu-cocreate-analysis{margin-top:8px;padding:9px 10px;border-left:2px solid #171717;background:#fafafa;font-size:12px;line-height:1.6}\n.edu-cocreate-analysis p{margin:0 0 4px}\n.edu-cocreate-check{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:7px 0;border-top:1px solid #eee;font-size:12px}\n.edu-cocreate-check b{min-width:72px}.edu-cocreate-check span{font-size:11px;padding:1px 5px;border-radius:5px;background:#f0f0ed}\n.edu-cocreate-check.fail span{background:#171717;color:#fff}.edu-cocreate-check small{display:block;width:100%;color:#6b6b68;font-size:11px}\n@media(max-width:1000px){.edu-cocreate-layout{display:flex;flex-direction:column;height:auto}.edu-cocreate-chat,.edu-cocreate-board{height:auto}.edu-cocreate-chat-list{max-height:40vh}}\n@media(prefers-reduced-motion:reduce){.edu-cocreate *{transition:none!important}}\n";
+		const CO_CREATE_CSS = ".edu-cocreate{display:flex;flex-direction:column;gap:14px;max-width:1280px;margin:0 auto;padding:24px 32px 40px;box-sizing:border-box}\n.edu-cocreate-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}\n.edu-cocreate-head h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}\n.edu-cocreate-layout{display:grid;grid-template-columns:minmax(300px,.78fr) minmax(0,1.7fr);gap:16px;align-items:stretch;height:calc(100vh - 210px);min-height:520px}\n.edu-cocreate-chat{min-width:0;height:100%;padding:0;overflow:hidden;display:flex;flex-direction:column}\n.edu-cocreate-chat-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding:2px 0}\n.edu-cocreate-msg{padding:8px 10px;border-radius:10px;background:#f5f5f4;font-size:12.5px;line-height:1.5}\n.edu-cocreate-msg.is-teacher{background:#171717;color:#fff;margin-left:24px}\n.edu-cocreate-msg-role{font-size:10.5px;opacity:.6;margin-bottom:3px}\n.edu-cocreate-msg-text{white-space:pre-wrap;overflow-wrap:anywhere}\n.edu-cocreate-board{height:100%;overflow:hidden;min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid #e7e7e3;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.04);padding:14px 16px 0;box-sizing:border-box}.edu-cocreate-board-head{flex:0 0 auto;background:#fff;padding:0 4px 8px 0;border-bottom:1px solid #eee;margin-bottom:8px;border-radius:14px 14px 0 0}.edu-cocreate-board-body{flex:1 1 auto;min-height:0;overflow:auto;padding:0 4px 14px 0}.edu-cocreate-tabs{display:flex;gap:6px;margin-bottom:0;flex-wrap:wrap;background:#fff;padding:0 0 8px}\n.edu-cocreate-tabs button{border:1px solid #dededb;background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}\n.edu-cocreate-tabs button.on{background:#171717;color:#fff;border-color:#171717}\n.edu-cocreate-sections{display:flex;gap:6px;overflow:auto;padding-bottom:4px}\n.edu-cocreate-section{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;min-width:82px;padding:7px 8px;border:1px solid #e4e4e1;border-radius:9px;background:#fff;text-align:left;cursor:pointer;font-size:11px;color:#5c5c5a}\n.edu-cocreate-section.on{border-color:#171717;box-shadow:inset 0 0 0 1px #171717}\n.edu-cocreate-section.done{background:#f5f5f4;color:#171717}\n.edu-cocreate-section b{font-size:12px;color:#171717}\n.edu-cocreate-section small{font-size:10px;color:#8b8a85}.edu-cocreate-section.is-sortable{touch-action:none;user-select:none;cursor:grab}.edu-cocreate-section.is-dragging{opacity:.55;border-style:dashed}.edu-cocreate-section.is-drag-over{border-color:#171717;box-shadow:0 0 0 2px #17171722}.edu-cocreate-drag-hint{color:#a3a29d}.edu-cocreate-subpage{min-height:100%;padding:4px 2px}.edu-cocreate-subpage h3{margin:0 0 4px;font-size:16px}.edu-cocreate-subpage .edu-card{margin-top:12px;max-width:640px}.edu-item.is-draft{background:#fffdf4;border-left:3px solid #171717;padding-left:8px}.edu-cocreate-export-warning{margin-top:10px;padding:10px 11px;border:1px solid #c9c8c2;border-left:3px solid #171717;border-radius:8px;background:#fafaf8;font-size:12px;line-height:1.55}\n.edu-cocreate-question{padding:10px 0;border-top:1px solid #eee}\n.edu-cocreate-answer{margin-top:6px;padding:7px 9px;background:#f5f5f4;border-radius:8px;font-size:12px;white-space:pre-wrap}\n.edu-cocreate-block{padding:9px 10px;border:1px solid #e8e8e5;border-radius:10px;margin:8px 0;background:#fff}\n.edu-cocreate-block>div:first-child{font-size:13px;line-height:1.6}\n.edu-cocreate-evidence{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}\n.edu-cocreate-evidence .edu-tag{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.edu-cocreate-analysis{margin-top:8px;padding:9px 10px;border-left:2px solid #171717;background:#fafafa;font-size:12px;line-height:1.6}\n.edu-cocreate-analysis p{margin:0 0 4px}\n.edu-cocreate-check{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:7px 0;border-top:1px solid #eee;font-size:12px}\n.edu-cocreate-check b{min-width:72px}.edu-cocreate-check span{font-size:11px;padding:1px 5px;border-radius:5px;background:#f0f0ed}\n.edu-cocreate-check.fail span{background:#171717;color:#fff}.edu-cocreate-check small{display:block;width:100%;color:#6b6b68;font-size:11px}\n@media(max-width:1000px){.edu-cocreate-layout{display:flex;flex-direction:column;height:auto}.edu-cocreate-chat,.edu-cocreate-board{height:auto}.edu-cocreate-chat-list{max-height:40vh}}\n@media(prefers-reduced-motion:reduce){.edu-cocreate *{transition:none!important}}\n";
 
 		function ensureStyle() {
 			let homework = document.getElementById("edu-homework-question-style");
@@ -8625,7 +8625,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			".edu-cocreate-step.done{border-color:#d8d8d4;background:#f3f3f0;color:#4b4b47}\n" +
 			".edu-cocreate-step.done .edu-cocreate-step-dot{background:#171717;color:#fff}\n" +
 			".edu-cocreate-setup-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;margin-top:10px}\n" +
-			".edu-cocreate-setup-options{display:grid;grid-template-columns:90px 170px 150px minmax(180px,1fr);gap:10px;margin-top:10px;padding:12px;border:1px solid #ecece8;border-radius:12px;background:#fafaf8;align-items:end}\n" +
+			".edu-cocreate-setup-options{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1fr) minmax(0,.85fr) minmax(0,1.4fr);gap:10px;margin-top:10px;padding:12px;border:1px solid #ecece8;border-radius:12px;background:#fafaf8;align-items:end}\n" +
 			".edu-cocreate-setup-option{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:11px;color:#77766f}\n" +
 			".edu-cocreate-setup-option .edu-select,.edu-cocreate-setup-option .edu-input{width:100%;box-sizing:border-box}\n" +
 			".edu-cocreate-setup-option small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n" +
@@ -8711,15 +8711,13 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [customName, setCustomName] = React.useState("");
 			const [customPurpose, setCustomPurpose] = React.useState("");
 			const [quotedMessage, setQuotedMessage] = React.useState(null);
-			const [templateStructure, setTemplateStructure] = React.useState(null);
-			const [templateMapping, setTemplateMapping] = React.useState({});
 			const [draggingSection, setDraggingSection] = React.useState(null);
 			const [dragOverSection, setDragOverSection] = React.useState(null);
 			const dragTimerRef = React.useRef(null);
 			const [settingsDraft, setSettingsDraft] = React.useState({ teacher_name: "", school: "", default_template_id: "", default_template_name: "", default_duration_min: 45, default_layer: 2, default_mode: "standard" });
 			const settingsAppliedRef = React.useRef(false);
 			const chatListRef = React.useRef(null);
-			const [setup, setSetup] = React.useState({ topic: "", grade: "", subject: "", duration_min: 45, lesson_type: "新授", course_type: "叙事类现代文", mode: "standard", layer: 2, class_id: "", class_name: "", template_id: "", workflow_source_id: "", format_source_id: "", style_source_id: "" });
+			const [setup, setSetup] = React.useState({ topic: "", grade: "", subject: "", duration_min: 45, lesson_type: "新授", course_type: "叙事类现代文", mode: "standard", layer: 2, class_id: "", class_name: "", template_id: "", format_option: "", workflow_source_id: "", format_source_id: "", style_source_id: "" });
 			const [templateName, setTemplateName] = React.useState("");
 			const [uploading, setUploading] = React.useState(false);
 
@@ -8742,6 +8740,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					teacher_name: data.teacher_name || current.teacher_name,
 					school: data.school || current.school,
 					template_id: data.default_template_id || "",
+					format_option: data.default_template_id ? "template:" + data.default_template_id : "",
 					duration_min: data.default_duration_min || current.duration_min,
 					layer: data.default_layer || current.layer,
 					mode: data.default_mode || current.mode,
@@ -8779,7 +8778,12 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const create = async () => {
 				setError(""); setBusy(true);
 				try {
-					const next = await api("POST", "/edu/api/lesson-cocreate", { ...setup, class_name: setup.class_name || "" });
+					const selectedFormat = setup.format_option || "";
+					const payload = { ...setup };
+					payload.template_id = selectedFormat.startsWith("template:") ? selectedFormat.slice("template:".length) : "";
+					payload.format_source_id = selectedFormat.startsWith("archive:") ? selectedFormat.slice("archive:".length) : "";
+					delete payload.format_option;
+					const next = await api("POST", "/edu/api/lesson-cocreate", { ...payload, class_name: setup.class_name || "" });
 					stateRef.current = next;
 					setState(next);
 					setSelected(Number(next.meta && next.meta.current_section) || 3);
@@ -8826,25 +8830,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					setSettingsView(false);
 				} catch (failure) { setError(failure.message || "保存设置失败"); }
 				finally { setBusy(false); }
-			};
-			const loadTemplateStructure = async () => {
-				const templateId = settingsDraft.default_template_id;
-				if (!templateId) { setError("先选择一个默认模板"); return; }
-				try {
-					const data = await api("GET", "/edu/api/lesson-cocreate/templates/" + encodeURIComponent(templateId) + "/structure");
-					setTemplateStructure(data);
-					const mapping = {};
-					(data.sections || []).forEach((item) => { if (item.heading) mapping[String(item.section_id)] = item.heading; });
-					setTemplateMapping(mapping);
-				} catch (failure) { setError(failure.message || "读取模板结构失败"); }
-			};
-			const saveTemplateMapping = async () => {
-				if (!templateStructure) return;
-				try {
-					await api("PATCH", "/edu/api/lesson-cocreate/templates/" + encodeURIComponent(templateStructure.id), { mapping: templateMapping });
-					refreshTemplates();
-					setTemplateStructure(null);
-				} catch (failure) { setError(failure.message || "保存模板映射失败"); }
 			};
 			const openSettings = () => {
 				setSettingsDraft((current) => ({
@@ -9011,20 +8996,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 								} },
 									h("option", { value: "" }, "不使用模板"),
 									templateItems.map((item) => h("option", { key: item.id, value: item.id }, item.filename)))),
-							h("button", { className: "edu-btn edu-btn-sm", onClick: loadTemplateStructure }, "核对模板映射"),
 							h("label", { className: "edu-btn edu-btn-sm", style: { cursor: "pointer", flex: "0 0 auto" } }, uploading ? "上传中…" : "上传新模板",
 								h("input", { type: "file", accept: ".docx,.md", style: { display: "none" }, disabled: uploading, onChange: (event) => uploadSettingsTemplate(event.target.files && event.target.files[0]) }))),
-						templateStructure ? h("div", { className: "edu-card", style: { marginTop: "10px", background: "#fafaf8" } },
-							h("h4", null, "模板标签映射"),
-							h("p", { className: "edu-meta" }, "为 11 个模块选择模板中的对应标签；未选的模块会追加在文末。"),
-							h("div", { className: "edu-cocreate-mapping-grid" }, (templateStructure.sections || []).map((item) =>
-								h("label", { key: item.section_id, className: "edu-field" }, h("span", null, item.section),
-									h("select", { className: "edu-select", value: templateMapping[String(item.section_id)] || "", onChange: (event) => setTemplateMapping({ ...templateMapping, [String(item.section_id)]: event.target.value }) },
-										h("option", { value: "" }, "未映射"),
-										(templateStructure.labels || []).map((label) => h("option", { key: label, value: label }, label)))))),
-							h("div", { className: "edu-row", style: { marginTop: "8px" } },
-								h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", onClick: saveTemplateMapping }, "保存映射"),
-								h("button", { className: "edu-btn edu-btn-sm", onClick: () => setTemplateStructure(null) }, "取消"))) : null,
 						h("div", { className: "edu-row", style: { marginTop: "8px" } },
 							h("label", { className: "edu-field", style: { flex: "0 1 130px" } }, h("span", null, "默认课时"),
 								h("select", { className: "edu-select", value: settingsDraft.default_duration_min || 45, onChange: (event) => setSettingsDraft({ ...settingsDraft, default_duration_min: Number(event.target.value) }) },
@@ -9069,19 +9042,16 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						h("label", { className: "edu-cocreate-setup-option" }, h("span", null, "模式"),
 							h("select", { className: "edu-select", value: setup.mode, onChange: (event) => setSetup({ ...setup, mode: event.target.value }) },
 								h("option", { value: "standard" }, "标准共创"), h("option", { value: "quick" }, "快速模式"))),
-						h("div", { className: "edu-cocreate-setup-option" }, h("span", null, "学校模板"),
-							h("label", { className: "edu-btn edu-btn-sm", style: { cursor: "pointer", justifyContent: "center" } }, uploading ? "模板上传中…" : "选择模板",
-								h("input", { type: "file", accept: ".docx,.md", style: { display: "none" }, disabled: uploading, onChange: (event) => uploadTemplate(event.target.files && event.target.files[0]) })),
-							templateName ? h("small", { className: "edu-meta" }, templateName) : null)),
+						h("label", { className: "edu-cocreate-setup-option" }, h("span", null, "教案格式"),
+							h("select", { className: "edu-select", value: setup.format_option || "", onChange: (event) => setSetup({ ...setup, format_option: event.target.value }) },
+								((templates.data && templates.data.items) || []).length ? null : h("option", { value: "" }, "当前默认格式"),
+								((templates.data && templates.data.items) || []).map((item) => h("option", { key: "template:" + item.id, value: "template:" + item.id }, "学校模板 · " + item.filename)),
+								((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_format).map((item) => h("option", { key: "archive:" + item.id, value: "archive:" + item.id }, "归档格式 · " + [item.topic, item.template_name].filter(Boolean).join(" · ")))))),
 										((archivedOptions.data && archivedOptions.data.items) || []).some((item) => item.can_workflow || item.can_format || item.can_style) ? h("div", { className: "edu-row", style: { marginTop: "10px" } },
 						h("label", { className: "edu-field", style: { flex: "1 1 260px" } }, h("span", null, "复用已有工作流（可选）"),
 							h("select", { className: "edu-select", value: setup.workflow_source_id || "", onChange: (event) => setSetup({ ...setup, workflow_source_id: event.target.value }) },
 								h("option", { value: "" }, "不使用"),
 								((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_workflow).map((item) => h("option", { key: item.id, value: item.id }, [item.topic, item.grade, item.course_type].filter(Boolean).join(" · "))))),
-						h("label", { className: "edu-field", style: { flex: "1 1 260px" } }, h("span", null, "复用已有教案格式（可选）"),
-							h("select", { className: "edu-select", value: setup.format_source_id || "", onChange: (event) => setSetup({ ...setup, format_source_id: event.target.value }) },
-								h("option", { value: "" }, "不使用"),
-								((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_format).map((item) => h("option", { key: item.id, value: item.id }, [item.topic, item.template_name].filter(Boolean).join(" · "))))),
 						h("label", { className: "edu-field", style: { flex: "1 1 220px" } }, h("span", null, "复用已有风格（可选）"),
 							h("select", { className: "edu-select", value: setup.style_source_id || "", onChange: (event) => setSetup({ ...setup, style_source_id: event.target.value }) },
 								h("option", { value: "" }, "不使用"),
@@ -9090,9 +9060,12 @@ h(ErrorLine, { error: error }),
 						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "12px", width: "100%", minHeight: "44px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
 					recent.data && recent.data.items && recent.data.items.length ? h("div", { className: "edu-card", style: { marginTop: "14px" } },
 						h("h3", null, "最近备课"),
-						h("ul", { className: "edu-list" }, recent.data.items.map((item) => h("li", { key: item.id, className: "edu-item", style: { cursor: "pointer" }, onClick: () => load(item.id) },
-							h("div", null, item.topic || "未命名课题", h("span", { className: "edu-tag" }, CO_CREATE_LESSON_STATUS[item.status] || item.status)),
-							h("div", { className: "edu-meta" }, [item.grade, item.subject, String(item.updated_at || "").replace("T", " ").slice(0, 16)].filter(Boolean).join(" · ")))))) : null);
+						h("ul", { className: "edu-list" }, recent.data.items.map((item) => {
+							const isDraft = ["collecting", "drafting", "checking"].includes(item.status);
+							return h("li", { key: item.id, className: "edu-item" + (isDraft ? " is-draft" : ""), style: { cursor: "pointer" }, onClick: () => load(item.id) },
+								h("div", null, item.topic || "未命名课题", h("span", { className: "edu-tag" }, isDraft ? "未完成草稿" : (CO_CREATE_LESSON_STATUS[item.status] || item.status))),
+								h("div", { className: "edu-meta" }, [item.grade, item.subject, String(item.updated_at || "").replace("T", " ").slice(0, 16)].filter(Boolean).join(" · ")));
+						}))) : null);
 			}
 
 			const sections = state.sections || [];
@@ -9166,13 +9139,17 @@ h(ErrorLine, { error: error }),
 						preset.locked ? h("div", { className: "edu-meta" }, preset.value) : h("div", { className: "edu-row" },
 							h("input", { className: "edu-input", style: { flex: "1 1 220px" }, value: presetDraft[preset.key] ?? preset.value, onChange: (event) => setPresetDraft({ ...presetDraft, [preset.key]: event.target.value }) }),
 							h("button", { className: "edu-btn edu-btn-sm", onClick: () => savePreset(preset.key) }, "保存预设")))))) : null,
+				boardTab === "board" && customOpen ? h("div", { className: "edu-cocreate-subpage" },
+					h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
+						h("div", null, h("h3", null, "添加环节"), h("div", { className: "edu-meta" }, "填写环节名称和目的，AI 会生成对应问题；添加后回到工作区。")),
+						h("button", { className: "edu-btn edu-btn-sm", onClick: () => setCustomOpen(false) }, "返回工作区")),
+					h("div", { className: "edu-card" },
+						h("label", { className: "edu-field" }, h("span", null, "环节名称"), h("input", { className: "edu-input", value: customName, placeholder: "如：课堂观察记录", onChange: (event) => setCustomName(event.target.value) })),
+						h("label", { className: "edu-field", style: { marginTop: "10px" } }, h("span", null, "这个环节想做什么"), h("input", { className: "edu-input", value: customPurpose, placeholder: "写清目的，AI 会据此生成问题", onChange: (event) => setCustomPurpose(event.target.value) })),
+						h("div", { className: "edu-row", style: { marginTop: "12px" } },
+							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: addCustomSection }, "添加并生成问题"),
+							h("button", { className: "edu-btn edu-btn-sm", onClick: () => setCustomOpen(false) }, "取消")))) :
 				boardTab === "board" ? h("div", null,
-					customOpen ? h("div", { className: "edu-card", style: { marginBottom: "10px", padding: "12px" } },
-						h("div", { className: "edu-row" },
-							h("label", { className: "edu-field", style: { flex: "0 1 180px" } }, h("span", null, "环节名称"), h("input", { className: "edu-input", value: customName, placeholder: "如：课堂观察记录", onChange: (event) => setCustomName(event.target.value) })),
-							h("label", { className: "edu-field", style: { flex: "1 1 300px" } }, h("span", null, "这个环节想做什么"), h("input", { className: "edu-input", value: customPurpose, placeholder: "写清目的，AI 会据此生成问题", onChange: (event) => setCustomPurpose(event.target.value) }))),
-						h("div", { className: "edu-row", style: { marginTop: "8px" } },
-							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: addCustomSection }, "添加并生成问题"))) : null,
 					showSections ? h("div", null,
 						h("div", { className: "edu-meta", style: { margin: "2px 0 6px" } }, "长按环节可拖动排序，编号会自动更新。"),
 						h("div", { className: "edu-cocreate-sections" }, sections.map((item, index) => {
@@ -9292,7 +9269,7 @@ h(ErrorLine, { error: error }),
 				h("div", { className: "edu-row", style: { gap: "8px" } },
 					h("span", { className: "edu-tag" }, "已完成 " + settledCount + "/" + loopSections.length + " 节"),
 										h("span", { className: "edu-tag" }, CO_CREATE_LESSON_STATUS[state.status] || state.status),
-					h("button", { className: "edu-btn edu-btn-sm", onClick: () => { stateRef.current = null; setState(null); refreshRecent(); } }, "新建备课")));
+					h("button", { className: "edu-btn edu-btn-sm", onClick: () => { stateRef.current = null; setState(null); refreshRecent(); } }, "返回")));
 
 			return h("div", { className: "edu-cocreate" },
 				header,
