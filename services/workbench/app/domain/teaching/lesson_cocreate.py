@@ -806,7 +806,7 @@ def skip_section(db: Database, lesson_id: str, sid: int, reason: str = "", expec
     return _persist(db, state, expected_revision)
 
 
-def chat_action(db: Database, lesson_id: str, message_id: str, action: str, expected_revision: int | None = None) -> dict:
+def chat_action(db: Database, lesson_id: str, message_id: str, action: str, text: str = "", expected_revision: int | None = None) -> dict:
     state = load_lesson(db, lesson_id)
     message = next((item for item in state.get("chat") or [] if str(item.get("id")) == str(message_id)), None)
     if message is None:
@@ -825,16 +825,13 @@ def chat_action(db: Database, lesson_id: str, message_id: str, action: str, expe
                 break
     if kind == "question":
         if action == "rephrase":
-            _append_chat(state, "ai", "supplement", "可以换个问法：先让学生说清这一步具体做什么，再补一句你看到什么证据就算完成。")
-        elif action == "explain_question":
-            _append_chat(state, "ai", "supplement", "这题是在帮教师把判断说具体；答得短也可以，后面初稿会按你的判断展开。")
-        elif action == "skip_question" and question is not None:
-            question["status"] = "skipped"
-            _append_chat(state, "ai", "supplement", "已跳过这题；工作区会把这道题移出待回答。")
+            _append_chat(state, "ai", "supplement", "换个问法：先让学生说清这一步具体做什么，再补一句你看到什么证据就算完成。")
+        elif action == "explain_meaning":
+            _append_chat(state, "ai", "supplement", "这题的意义是帮教师把本节的判断说具体，后面写初稿和检查课堂证据都会用到。")
         else:
             raise BadRequest("不支持的问题操作", code="bad_chat_action")
     elif kind == "answer" and question is not None and section is not None:
-        if action in ("undo_answer", "reanswer"):
+        if action == "reanswer":
             question["answer"] = None
             question["status"] = "asked"
             section["draft"] = None
@@ -842,11 +839,13 @@ def chat_action(db: Database, lesson_id: str, message_id: str, action: str, expe
             section["checks"] = []
             state["checks"] = []
             state["chat"] = [item for item in state.get("chat") or [] if str(item.get("id")) != str(message_id)]
-            prompt = "请重新回答：" + str(question.get("text") or "") if action == "reanswer" else "已撤销这题回答，请重新回答。"
-            _append_chat(state, "ai", "supplement", prompt)
+            _append_chat(state, "ai", "supplement", "请重新回答：" + str(question.get("text") or ""))
         elif action == "supplement_answer":
+            supplement = _text(text, 500)
+            if not supplement:
+                raise BadRequest("请先填写补充内容", code="empty_supplement")
             answer = question.get("answer") or {}
-            answer["text"] = (str(answer.get("text") or "") + "；补充：按当前判断推进，依据在定稿时补。").strip("；")
+            answer["text"] = (str(answer.get("text") or "") + "；补充：" + supplement).strip("；")
             question["answer"] = answer
             _append_chat(state, "ai", "supplement", "已把补充写回这题回答，工作区会同步显示。")
         else:

@@ -345,8 +345,24 @@ def test_teacher_answer_can_be_undone_from_chat(client):
     }).json()
     answer_message = next(item for item in state["chat"] if item.get("type") == "answer")
     undone = client.post("/api/lesson-cocreate/" + state["id"] + "/chat-actions", json={
-        "message_id": answer_message["id"], "action": "undo_answer", "expected_revision": state["revision"],
+        "message_id": answer_message["id"], "action": "reanswer", "expected_revision": state["revision"],
     })
     assert undone.status_code == 200, undone.text
     restored = next(item for item in undone.json()["sections"] if item["id"] == 3)["questions"][0]
     assert not restored.get("answer")
+
+
+def test_teacher_answer_can_be_supplemented_with_text(client):
+    state = _create(client)
+    question = next(item for item in state["sections"] if item["id"] == 3)["questions"][0]
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/answers", json={
+        "question_id": question["id"], "answer": "先承接前课。", "expected_revision": state["revision"],
+    }).json()
+    answer_message = next(item for item in state["chat"] if item.get("type") == "answer")
+    supplemented = client.post("/api/lesson-cocreate/" + state["id"] + "/chat-actions", json={
+        "message_id": answer_message["id"], "action": "supplement_answer", "text": "再补一句依据",
+        "expected_revision": state["revision"],
+    })
+    assert supplemented.status_code == 200, supplemented.text
+    restored = next(item for item in supplemented.json()["sections"] if item["id"] == 3)["questions"][0]
+    assert "再补一句依据" in restored["answer"]["text"]

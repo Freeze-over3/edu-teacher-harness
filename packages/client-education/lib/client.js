@@ -8658,7 +8658,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			".edu-cocreate-quote-btn:hover{color:#171717}\n" +
 			".edu-cocreate-quote-bar{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;margin-bottom:8px;padding:9px 11px;border:1px solid #deded9;border-left:3px solid #171717;border-radius:8px;background:#fafaf8}\n" +
 			".edu-cocreate-quote-text{font-size:11.5px;color:#55544f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n" +
-			".edu-cocreate-quote-actions{display:flex;gap:6px;flex-wrap:wrap}.edu-cocreate-turn.is-selectable .edu-cocreate-bubble{cursor:pointer}.edu-cocreate-turn.is-selected .edu-cocreate-bubble{outline:2px solid #171717;outline-offset:2px}.edu-cocreate-select-hint{font-size:9.5px;color:#8b8a85}.edu-cocreate-chat-actionbar{padding:10px 12px;border-top:1px solid #eee;background:#fafaf8;display:flex;flex-direction:column;gap:7px}\n" +
+			".edu-cocreate-quote-actions{display:flex;gap:6px;flex-wrap:wrap}.edu-cocreate-turn.is-selectable .edu-cocreate-bubble{cursor:pointer;border:1px solid #c9c8c2;box-shadow:0 0 0 2px #f4f4f1}.edu-cocreate-turn.is-selectable .edu-cocreate-bubble:hover{border-color:#171717;box-shadow:0 0 0 2px #e8e8e3}.edu-cocreate-turn.is-teacher.is-selectable .edu-cocreate-bubble{border-color:#6b6b68;box-shadow:0 0 0 2px #d8d8d3}.edu-cocreate-turn.is-selected .edu-cocreate-bubble{outline:2px solid #171717;outline-offset:2px}.edu-cocreate-select-hint{font-size:9.5px;color:#8b8a85}.edu-cocreate-chat-actionbar{padding:10px 12px;border-top:1px solid #eee;background:#fafaf8;display:flex;flex-direction:column;gap:7px}\n" +
 			".edu-cocreate-mapping-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:8px}\n" +
 			"@media(max-width:900px){.edu-cocreate-mapping-grid{grid-template-columns:1fr}}\n" +
 			".edu-cocreate-checks{margin-top:12px;border-top:1px solid #eee;padding-top:10px}\n" +
@@ -8715,6 +8715,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [dragOverSection, setDragOverSection] = React.useState(null);
 			const dragTimerRef = React.useRef(null);
 			const [pendingDelete, setPendingDelete] = React.useState(null);
+			const [supplementMode, setSupplementMode] = React.useState(false);
+			const [supplementText, setSupplementText] = React.useState("");
 			const [settingsDraft, setSettingsDraft] = React.useState({ teacher_name: "", school: "", default_template_id: "", default_template_name: "", default_duration_min: 45, default_layer: 2, default_mode: "standard" });
 			const settingsAppliedRef = React.useRef(false);
 			const chatListRef = React.useRef(null);
@@ -8909,7 +8911,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			};
 			const startSectionPress = (event, item) => {
 				const isLoop = [3, 4, 5, 6, 7, 8, 9].includes(Number(item.id)) || item.custom;
-				if (!isLoop || (event.pointerType === "mouse" && event.button !== 0)) return;
+				if (!isLoop || event.pointerType === "mouse") return;
 				clearTimeout(dragTimerRef.current);
 				const element = event.currentTarget;
 				const pointerId = event.pointerId;
@@ -8949,10 +8951,17 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				const next = await call("DELETE", "/sections/" + pendingDelete.id);
 				if (next) setPendingDelete(null);
 			};
-			const applyChatAction = async (action) => {
+			const selectChatMessage = (message) => {
+				setQuotedMessage(message);
+				setSupplementMode(false);
+				setSupplementText("");
+			};
+			const applyChatAction = async (action, text = "") => {
 				if (!quotedMessage) return;
-				const next = await call("POST", "/chat-actions", { message_id: quotedMessage.id, action });
-				if (next) setQuotedMessage(null);
+				const next = await call("POST", "/chat-actions", { message_id: quotedMessage.id, action, text });
+				if (next) {
+					setQuotedMessage(null); setSupplementMode(false); setSupplementText("");
+				}
 			};
 			const runCheck = async () => { await call("POST", "/check"); };
 			const generate = async () => {
@@ -8972,6 +8981,16 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				}
 				if (!((state.checks || []).length)) call("POST", "/check");
 			}, [boardTab, state && state.id]);
+
+			React.useEffect(() => {
+				if (!quotedMessage) return;
+				const dismiss = (event) => {
+					if (event.target.closest && (event.target.closest(".edu-cocreate-chat-actionbar") || event.target.closest(".is-selectable"))) return;
+					setQuotedMessage(null); setSupplementMode(false);
+				};
+				document.addEventListener("pointerdown", dismiss);
+				return () => document.removeEventListener("pointerdown", dismiss);
+			}, [quotedMessage]);
 
 			React.useEffect(() => {
 				const list = chatListRef.current;
@@ -9117,38 +9136,33 @@ h(ErrorLine, { error: error }),
 					return h("div", { key: message.id, className: "edu-cocreate-turn" + (teacher ? " is-teacher" : "") + (selectable ? " is-selectable" : "") + (selectedNow ? " is-selected" : "") },
 						h("span", { className: "edu-cocreate-turn-avatar" }, teacher ? "我" : "AI"),
 						h("div", { className: "edu-cocreate-turn-main" },
-							h("div", { className: "edu-cocreate-bubble", onClick: selectable ? () => setQuotedMessage(message) : undefined }, message.type === "analysis" ? "已给出分析。" : message.text),
-							h("div", { className: "edu-cocreate-turn-foot" }, h("span", null, chatTime(message.at)), selectable ? h("span", { className: "edu-cocreate-select-hint" }, "点选操作") : null)));
+							h("div", { className: "edu-cocreate-bubble", onClick: selectable ? () => selectChatMessage(message) : undefined }, message.type === "analysis" ? "已给出分析。" : message.text),
+							h("div", { className: "edu-cocreate-turn-foot" }, h("span", null, chatTime(message.at)))));
 				})),
 				quotedMessage ? h("div", { className: "edu-cocreate-chat-actionbar" },
 					h("div", { className: "edu-cocreate-quote-text" }, (quotedMessage.type === "answer" ? "教师回答：" : "AI 问题：") + String(quotedMessage.text || "").slice(0, 80)),
+					supplementMode ? h("div", { className: "edu-row" },
+						h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "补充回答，写一句即可", value: supplementText, onChange: (event) => setSupplementText(event.target.value) }),
+						h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !supplementText.trim(), onClick: () => applyChatAction("supplement_answer", supplementText) }, "写回回答")) :
 					h("div", { className: "edu-cocreate-quote-actions" },
 						...(quotedMessage.type === "answer" ? [
-							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("undo_answer") }, "撤销回答"),
 							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("reanswer") }, "重新回答"),
-							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("supplement_answer") }, "补充回答")
+							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => setSupplementMode(true) }, "补充回答")
 						] : [
 							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("rephrase") }, "换个问法"),
-							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("skip_question") }, "跳过这题"),
-							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("explain_question") }, "解释这题")
-						]),
-						h("button", { className: "edu-btn edu-btn-sm", onClick: () => setQuotedMessage(null) }, "取消"))) : null,
-				h("div", { className: "edu-cocreate-chat-foot" }, "点选 AI 问题或教师回答，可撤销、重答或补充；其他记录只读"));
+							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("explain_meaning") }, "解释这题的意义")
+						]))) : null,
+				h("div", { className: "edu-cocreate-chat-foot" }, "AI 先问再写；是否定稿由你决定"));
 
 			const sectionBar = h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center", marginBottom: "8px" } },
 						h("div", null, h("b", null, "第 " + selectedNo + " / " + displaySections.length + " 节 · " + (section.name || "当前节"))),
 						h("button", { className: "edu-btn edu-btn-sm", onClick: () => setShowSections(!showSections) }, showSections ? "收起全部" : "查看全部 " + displaySections.length + " 节"));
 			const board = h("div", { className: "edu-cocreate-board" },
 				h("div", { className: "edu-cocreate-board-head" },
-				h("div", { className: "edu-cocreate-work-head" },
-					h("div", { className: "edu-cocreate-work-brand" },
-						h("span", { className: "edu-cocreate-work-avatar" }, "工"),
-						h("div", null, h("b", null, "工作区"), h("span", null, "逐节共创 · 当前第 " + selectedNo + " 节"))),
-					h("span", { className: "edu-tag" }, (boardTab === "style" ? "生成教案" : boardTab === "presets" ? "查看预设" : "逐节共创"))),
 				h("div", { className: "edu-cocreate-tabs" },
-					[["board", "工作区"], ["presets", "查看预设"], ...(isSettled ? [["style", "生成教案"]] : [])].map(([key, label]) =>
+					[["board", "工作区"], ...(isSettled ? [["style", "生成教案"]] : [])].map(([key, label]) =>
 						h("button", { key, type: "button", className: boardTab === key ? "on" : "", onClick: () => setBoardTab(key) }, label))),
-				boardTab === "board" ? sectionBar : null),
+				),
 				h("div", { className: "edu-cocreate-board-body" },
 				boardTab === "presets" ? h("div", { className: "edu-card" },
 					h("h3", null, "预设与回答 · " + presetCount + "/17"),
@@ -9168,6 +9182,7 @@ h(ErrorLine, { error: error }),
 							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: addCustomSection }, "添加并生成问题"),
 							h("button", { className: "edu-btn edu-btn-sm", onClick: () => setCustomOpen(false) }, "取消")))) :
 				boardTab === "board" ? h("div", null,
+					sectionBar,
 					showSections ? h("div", null,
 						h("div", { className: "edu-meta", style: { margin: "2px 0 6px" } }, "长按环节可拖动排序，编号会自动更新。"),
 						h("div", { className: "edu-cocreate-sections" }, displaySections.map((item, index) => {
@@ -9196,7 +9211,7 @@ h(ErrorLine, { error: error }),
 						if (!target.custom) { setError("标准环节不能删除"); return; }
 						setPendingDelete(target);
 					} }, "拖到这里删除") : null,
-					h("div", { className: "edu-card", style: { marginTop: "12px" } },
+					h("div", { className: "edu-cocreate-section-body" },
 						h("div", { className: "edu-cocreate-stepper" }, stepLabels.map((label, index) =>
 							h("div", { key: label, className: "edu-cocreate-step" + (isSettled || activeStep > index ? " done" : "") + (!isSettled && activeStep === index ? " on" : "") },
 								h("span", { className: "edu-cocreate-step-dot" }, isSettled || activeStep > index ? "✓" : String(index + 1)),

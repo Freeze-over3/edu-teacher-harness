@@ -145,7 +145,7 @@ def reorder_sections(lesson_id: str, payload: dict = Body(default_factory=dict),
 
 @router.post("/lesson-cocreate/{lesson_id}/chat-actions")
 def chat_action(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
-    return lesson_cocreate.chat_action(db, lesson_id, str(payload.get("message_id") or ""), str(payload.get("action") or ""), _expected(payload))
+    return lesson_cocreate.chat_action(db, lesson_id, str(payload.get("message_id") or ""), str(payload.get("action") or ""), str(payload.get("text") or ""), _expected(payload))
 
 
 @router.post("/lesson-cocreate/{lesson_id}/custom-sections")
