@@ -295,8 +295,10 @@ def create_lesson(db: Database, payload: dict) -> dict:
             class_summary = None
     workflow_source = None
     format_source = None
+    style_source = None
     workflow_source_id = _text(payload.get("workflow_source_id"), 80)
     format_source_id = _text(payload.get("format_source_id"), 80)
+    style_source_id = _text(payload.get("style_source_id"), 80)
     if workflow_source_id:
         try:
             candidate = load_lesson(db, workflow_source_id)
@@ -311,6 +313,13 @@ def create_lesson(db: Database, payload: dict) -> dict:
                 format_source = candidate
         except NotFound:
             format_source = None
+    if style_source_id:
+        try:
+            candidate = load_lesson(db, style_source_id)
+            if candidate.get("status") == "archived" and (candidate.get("archive") or {}).get("style"):
+                style_source = candidate
+        except NotFound:
+            style_source = None
     effective_template_id = _text(payload.get("template_id")) or (format_source["meta"].get("template_id") if format_source else "") or stored.get("default_template_id") or ""
     sections = []
     for sid, _, kind in SECTION_DEFS:
@@ -330,6 +339,7 @@ def create_lesson(db: Database, payload: dict) -> dict:
             "school": _text(payload.get("school")) or stored.get("school") or "", "status": "collecting", "current_section": 3,
             "workflow_source_id": workflow_source_id, "workflow_source_topic": workflow_source["meta"].get("topic") if workflow_source else "",
             "format_source_id": format_source_id, "format_source_topic": format_source["meta"].get("topic") if format_source else "",
+            "style_source_id": style_source_id, "style_source_topic": style_source["meta"].get("topic") if style_source else "",
             "created_at": now_iso(),
         },
         "presets": _preset_records(presets), "sections": sections,
@@ -343,6 +353,8 @@ def create_lesson(db: Database, payload: dict) -> dict:
         section["status"] = "auto"
         section["draft"] = {"version": 1, "blocks": blocks, "status": "ready"}
         section["evidence"] = evidence
+    if style_source:
+        state["inherited_style"] = style_source.get("archive", {}).get("style") or {}
     start_section = 3
     if workflow_source:
         for sid in LOOP_IDS:
@@ -595,6 +607,10 @@ def _ai_draft(settings: Settings, state: dict, section: dict) -> str:
     system = "你是初中语文备课共创助手。遵守 courseware-cocreate：先问后写、每段带依据、不编造课标和课文。只输出本节初稿正文，不要标题，不要解释过程。"
     prompt = "课型：%s\n课题：%s\n年级：%s\n本节：%s\n教师回答：\n%s\n请写 2–4 段短初稿，每段不超过三行；不确定处标⚠️待核对。" % (
         state["meta"].get("course_type"), state["meta"].get("topic"), state["meta"].get("grade"), section.get("name"), answers or "（尚未回答）")
+    style = state.get("inherited_style") or {}
+    if style:
+        prompt += "\n参考教师已归档风格：动词=%s；判断标准=%s；追问=%s；取舍=%s；结构=%s。不要照抄内容，只沿用这种写法。" % (
+            "、".join(style.get("verbs") or []), style.get("measure"), style.get("question"), style.get("cut"), style.get("structure"))
     return _llm_text(settings, system, prompt, 1200)
 
 
@@ -736,6 +752,26 @@ def advance_section(db: Database, lesson_id: str, expected_revision: int | None 
     return _persist(db, state, expected_revision)
 
 
+def reorder_sections(db: Database, lesson_id: str, order: list, expected_revision: int | None = None) -> dict:
+    state = load_lesson(db, lesson_id)
+    loop_ids = _loop_section_ids(state)
+    try:
+        incoming = [int(value) for value in order]
+    except (TypeError, ValueError):
+        raise BadRequest("环节顺序无效", code="bad_section_order")
+    if len(incoming) != len(set(incoming)) or set(incoming) != set(loop_ids):
+        raise BadRequest("环节顺序与当前工作流不一致", code="bad_section_order")
+    by_id = {int(item["id"]): item for item in state.get("sections") or []}
+    ordered = [by_id[sid] for sid in incoming]
+    fixed_start = [by_id[sid] for sid in (1, 2) if sid in by_id]
+    fixed_end = [by_id[sid] for sid in (10, 11) if sid in by_id]
+    extras = [item for item in state.get("sections") or [] if int(item["id"]) not in set(loop_ids + [1, 2, 10, 11])]
+    state["sections"] = fixed_start + ordered + fixed_end + extras
+    _append_event(state, "sections_reordered", {"order": incoming})
+    _append_chat(state, "ai", "order", "工作流顺序已调整，环节编号自动更新。")
+    return _persist(db, state, expected_revision)
+
+
 def skip_section(db: Database, lesson_id: str, sid: int, reason: str = "", expected_revision: int | None = None) -> dict:
     if int(sid) in REQUIRED_SKIP_IDS:
         raise BadRequest("这一节是必做环节，不能跳过", code="required_section")
@@ -743,7 +779,7 @@ def skip_section(db: Database, lesson_id: str, sid: int, reason: str = "", expec
     section = _section_by_id(state, sid)
     section["status"] = "skipped"
     section["skip_reason"] = _text(reason) or "教师跳过"
-    _append_chat(state, "teacher", "skip", "跳过第 %d 节：%s" % (int(sid), section["skip_reason"]))
+    _append_chat(state, "teacher", "skip", "跳过「%s」：%s" % (section["name"], section["skip_reason"]))
     _append_event(state, "section_skipped", {"section_id": sid})
     return _persist(db, state, expected_revision)
 
@@ -784,6 +820,13 @@ def _timeline_total(state: dict) -> int:
     return int(state["meta"].get("duration_min") or 45)
 
 
+def _structure_ready(state: dict, sid: int) -> bool:
+    section = _section_by_id(state, sid)
+    if section.get("status") == "skipped":
+        return bool(GENERIC_SECTION_TEXT.get(sid))
+    return bool(_section_text(state, sid).strip())
+
+
 def check_lesson(state: dict) -> list[dict]:
     text4 = _section_text(state, 4)
     text6 = _section_text(state, 6)
@@ -804,6 +847,12 @@ def check_lesson(state: dict) -> list[dict]:
     c8 = any(word in text6 + text7 + _section_text(state, 9) for word in keywords)
     text11 = _section_text(state, 11)
     c9 = ("出处" in text11) or ("KB" in text11) or ("⚠️" in text11)
+    mandatory = [
+        ("M1", "教学目标有内容", _structure_ready(state, 4), "先完成教学目标，再生成教案", "写出这节课学生要完成的可观察动作"),
+        ("M2", "教学过程有内容", _structure_ready(state, 6), "先完成教学过程，再生成教案", "写清环节、学生动作和教师动作"),
+        ("M3", "评价设计有内容", _structure_ready(state, 7), "先完成评价设计，再生成教案", "写出一道出口题和判断标准"),
+        ("M4", "作业设计有内容", _structure_ready(state, 9), "先完成作业设计，再生成教案", "写清基础、提升和拓展作业"),
+    ]
     checks = [
         ("C1", "目标动词可观察", c1, "写一个学生课堂上看得到的动作", "把「体会父爱」换成「圈出两处动作，说出父亲当时的难处」"),
         ("C2", "判断标准含比例/数量/句式", c2, "补「至少八成学生能…」或「用『这里写出…』说完整」", "至少八成学生能独立完成，并用一句话说明依据"),
@@ -815,7 +864,9 @@ def check_lesson(state: dict) -> list[dict]:
         ("C8", "课型专属底线", c8, "补上「%s」的课型底线" % COURSE_TYPE_BOTTOM_LINES.get(course_type, "课型底线"), "按课型加一条可检查的追问或动作"),
         ("C9", "引用有出处", c9, "给课标/课文引用补出处标记", "在参考来源里写出 KB 出处，查不到标 ⚠️待核对"),
     ]
-    return [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix, "optional": rule in OPTIONAL_CHECK_RULES} for rule, title, ok, message, fix in checks]
+    result = [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix, "mandatory": True, "optional": False} for rule, title, ok, message, fix in mandatory]
+    result += [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix, "mandatory": False, "optional": True} for rule, title, ok, message, fix in checks]
+    return result
 
 
 def set_reflection(db: Database, lesson_id: str, text: str, expected_revision: int | None = None) -> dict:
@@ -834,9 +885,10 @@ def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None =
         raise BadRequest("反思未写不能归档", code="reflection_required")
     state["status"] = "archived"
     text = " ".join(_section_text(state, sid) for sid in (4, 5, 6, 7, 9))
-    state["archive"] = {
-        "archived_at": now_iso(), "scope": scope if scope in ("all", "workflow", "format", "style") else "all",
-        "style": {
+    scope = scope if scope in ("all", "workflow", "format", "style", "workflow_style", "format_style") else "all"
+    archive_data = {"archived_at": now_iso(), "scope": scope}
+    if scope in ("all", "style", "workflow_style", "format_style"):
+        archive_data["style"] = {
             "verbs": [word for word in OBSERVABLE if word in text][:3],
             "measure": "比例/数量/句式" if re.search(r"(至少|八成|句|处|个|条)", _section_text(state, 4) + _section_text(state, 7)) else "待补",
             "question": "依据在哪一句？" if "依据" in text else "先说出你的判断",
@@ -846,8 +898,8 @@ def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None =
             "insight": state["reflection"]["text"][:120],
             "summary": "这节课的取舍与追问已记录",
             "reusable": True,
-        },
-    }
+        }
+    state["archive"] = archive_data
     _append_event(state, "archived", {})
     return _persist(db, state, expected_revision)
 
@@ -1378,9 +1430,9 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     state = load_lesson(db, lesson_id)
     checks = check_lesson(state)
     failed = [item for item in checks if item["status"] == "fail"]
-    blocking = [item for item in failed if not item.get("optional")]
+    blocking = [item for item in failed if item.get("mandatory")]
     if blocking and not override:
-        raise BadRequest("必做项未通过，先修正：" + "、".join(item["rule"] for item in blocking), code="checks_failed")
+        raise BadRequest("关键结构不完整，先补齐或勾选强制导出：" + "、".join(item["rule"] for item in blocking), code="checks_failed")
     from docx import Document
     from docx.shared import Pt
     template = _template_row(db, state["meta"].get("template_id") or "")
@@ -1584,8 +1636,9 @@ def archived_options(db: Database) -> list[dict]:
             "id": state.get("id"), "topic": meta.get("topic") or "未命名",
             "course_type": meta.get("course_type") or "", "grade": meta.get("grade") or "",
             "scope": scope, "skipped_sections": skipped,
-            "can_workflow": scope in ("all", "workflow"),
-            "can_format": scope in ("all", "format") and template is not None,
+            "can_workflow": scope in ("all", "workflow", "workflow_style"),
+            "can_format": scope in ("all", "format", "format_style") and template is not None,
+            "can_style": scope in ("all", "style", "workflow_style", "format_style") and bool((state.get("archive") or {}).get("style")),
             "template_id": meta.get("template_id") or "",
             "template_name": template.get("filename") if template else "",
             "archived_at": archive.get("archived_at") or "",

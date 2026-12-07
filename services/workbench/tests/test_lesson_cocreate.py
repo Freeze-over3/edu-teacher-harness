@@ -282,3 +282,42 @@ def test_template_mapping_can_be_confirmed(client):
     saved = client.patch("/api/lesson-cocreate/templates/" + uploaded["id"], json={"mapping": mapping})
     assert saved.status_code == 200, saved.text
     assert saved.json()["sections"][0]["heading"] == structure["labels"][0]
+
+
+def test_checks_distinguish_mandatory_structure_and_suggestions(client):
+    state = _create(client)
+    checks = client.post("/api/lesson-cocreate/" + state["id"] + "/check", json={"expected_revision": state["revision"]}).json()["checks"]
+    mandatory = [item for item in checks if item.get("mandatory")]
+    suggestions = [item for item in checks if not item.get("mandatory")]
+    assert {item["rule"] for item in mandatory} == {"M1", "M2", "M3", "M4"}
+    assert suggestions and all(item.get("optional") for item in suggestions)
+    blocked = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={})
+    assert blocked.status_code == 400
+    assert blocked.json()["error"]["code"] == "checks_failed"
+
+
+def test_custom_sections_can_be_reordered(client):
+    state = _create(client)
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/custom-sections", json={
+        "name": "课堂观察", "purpose": "看学生独立任务", "expected_revision": state["revision"],
+    }).json()
+    loop = [int(item["id"]) for item in state["sections"] if int(item["id"]) in (3, 4, 5, 6, 7, 8, 9) or item.get("custom")]
+    reversed_order = list(reversed(loop))
+    reordered = client.patch("/api/lesson-cocreate/" + state["id"] + "/sections/order", json={
+        "order": reversed_order, "expected_revision": state["revision"],
+    })
+    assert reordered.status_code == 200, reordered.text
+    actual = [int(item["id"]) for item in reordered.json()["sections"] if int(item["id"]) in (3, 4, 5, 6, 7, 8, 9) or item.get("custom")]
+    assert actual == reversed_order
+
+
+def test_style_can_be_archived_and_reused(client):
+    source = client.post("/api/lesson-cocreate", json={"topic": "风格来源课"}).json()
+    source = client.post("/api/lesson-cocreate/" + source["id"] + "/reflection", json={"text": "风格反思", "expected_revision": source["revision"]}).json()
+    source = client.post("/api/lesson-cocreate/" + source["id"] + "/archive", json={"scope": "style", "expected_revision": source["revision"]}).json()
+    assert (source.get("archive") or {}).get("style")
+    options = client.get("/api/lesson-cocreate/archived-options").json()["items"]
+    assert any(item["id"] == source["id"] and item["can_style"] for item in options)
+    reused = client.post("/api/lesson-cocreate", json={"topic": "复用风格课", "style_source_id": source["id"]}).json()
+    assert reused["meta"]["style_source_id"] == source["id"]
+    assert reused.get("inherited_style")

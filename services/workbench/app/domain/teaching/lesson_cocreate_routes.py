@@ -133,6 +133,11 @@ def skip_section(lesson_id: str, section_id: int, payload: dict = Body(default_f
     return lesson_cocreate.skip_section(db, lesson_id, section_id, str(payload.get("reason") or ""), _expected(payload))
 
 
+@router.patch("/lesson-cocreate/{lesson_id}/sections/order")
+def reorder_sections(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.reorder_sections(db, lesson_id, payload.get("order") or [], _expected(payload))
+
+
 @router.post("/lesson-cocreate/{lesson_id}/chat-actions")
 def chat_action(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
     return lesson_cocreate.chat_action(db, lesson_id, str(payload.get("message_id") or ""), str(payload.get("action") or ""), _expected(payload))
