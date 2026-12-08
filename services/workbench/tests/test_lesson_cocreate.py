@@ -367,6 +367,25 @@ def test_custom_section_can_be_deleted_but_standard_cannot(client):
     assert rejected.json()["error"]["code"] == "section_not_deletable"
 
 
+def test_archive_scope_can_remove_template_element(client):
+    state = _create(client)
+    saved = client.post("/api/lesson-cocreate/" + state["id"] + "/reflection", json={
+        "text": "学生独处时动脑；我讲多了；明天先删一段讲解。", "expected_revision": state["revision"],
+    }).json()
+    archived = client.post("/api/lesson-cocreate/" + state["id"] + "/archive", json={
+        "scope": "all", "expected_revision": saved["revision"],
+    }).json()
+    reduced = client.patch("/api/lesson-cocreate/" + state["id"] + "/archive-scope", json={
+        "elements": ["workflow", "format"], "expected_revision": archived["revision"],
+    })
+    assert reduced.status_code == 200, reduced.text
+    assert reduced.json()["archive"]["scope"] == "workflow_format"
+    listed = client.get("/api/lesson-cocreate").json()["items"]
+    item = next(entry for entry in listed if entry["id"] == state["id"])
+    assert item["template_elements"] == ["workflow", "format"]
+    assert item["reflection_saved"] is True
+
+
 def test_reflection_can_be_polished_from_keywords(client):
     state = _create(client)
     polished = client.post("/api/lesson-cocreate/" + state["id"] + "/reflection/polish", json={

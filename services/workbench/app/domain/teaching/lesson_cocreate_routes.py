@@ -158,6 +158,11 @@ def add_custom_section(lesson_id: str, payload: dict = Body(default_factory=dict
     return lesson_cocreate.add_custom_section(db, lesson_id, str(payload.get("name") or ""), str(payload.get("purpose") or ""), _expected(payload), settings)
 
 
+@router.patch("/lesson-cocreate/{lesson_id}/archive-scope")
+def update_archive_scope(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
+    return lesson_cocreate.update_archive_scope(db, lesson_id, payload.get("elements") or [], _expected(payload))
+
+
 @router.post("/lesson-cocreate/{lesson_id}/advance")
 def advance_section(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
     return lesson_cocreate.advance_section(db, lesson_id, _expected(payload))
@@ -201,5 +206,5 @@ def download_lesson_file(lesson_id: str, db: Database = Depends(get_db), setting
 
 
 @router.post("/lesson-cocreate/{lesson_id}/archive")
-def archive_lesson(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
-    return lesson_cocreate.archive_lesson(db, lesson_id, _expected(payload), str(payload.get("scope") or "all"))
+def archive_lesson(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    return lesson_cocreate.archive_lesson(db, lesson_id, _expected(payload), str(payload.get("scope") or "all"), settings)

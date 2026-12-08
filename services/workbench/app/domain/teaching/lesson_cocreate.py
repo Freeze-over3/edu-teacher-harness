@@ -1083,7 +1083,7 @@ def polish_reflection(db: Database, lesson_id: str, text: str, settings: Setting
     return {"text": raw}
 
 
-def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None = None, scope: str = "all") -> dict:
+def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None = None, scope: str = "all", settings: Settings | None = None) -> dict:
     state = load_lesson(db, lesson_id)
     if not (state.get("reflection") or {}).get("written"):
         raise BadRequest("反思未写不能归档", code="reflection_required")
@@ -1103,8 +1103,55 @@ def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None =
             "summary": "这节课的取舍与追问已记录",
             "reusable": True,
         }
+        style_text = " ".join(_section_text(state, sid) for sid in (3, 4, 5, 6, 7, 9))
+        description = ""
+        if settings is not None:
+            try:
+                prompt = (
+                    "课题：%s\n课型：%s\n教案环节内容：\n%s\n"
+                    "请总结这节教案体现出的教学风格，只输出一段不超过80字的中文描述，"
+                    "聚焦可复用的教学取向、课堂组织与提问方式，不要评价，不要标题。"
+                ) % (state["meta"].get("topic"), state["meta"].get("course_type"), style_text[:5000])
+                description = _llm_text(settings, "你是教学风格总结助手，只提炼可复用的教学取向。", prompt, 300).strip()[:300]
+            except Exception:
+                description = ""
+        archive_data["style"]["description"] = description
+        if description:
+            archive_data["style"]["summary"] = description
     state["archive"] = archive_data
     _append_event(state, "archived", {})
+    return _persist(db, state, expected_revision)
+
+
+TEMPLATE_ELEMENT_ORDER = ("workflow", "format", "style")
+TEMPLATE_ELEMENT_LABELS = {"workflow": "工作流", "format": "教案格式", "style": "教学风格"}
+
+
+def _scope_elements(scope: str) -> list[str]:
+    if scope == "all":
+        return list(TEMPLATE_ELEMENT_ORDER)
+    return [key for key in TEMPLATE_ELEMENT_ORDER if key in str(scope or "").split("_")]
+
+
+def _elements_scope(elements: list[str]) -> str:
+    chosen = [key for key in TEMPLATE_ELEMENT_ORDER if key in elements]
+    if len(chosen) == 3:
+        return "all"
+    return "_".join(chosen) if chosen else "none"
+
+
+def update_archive_scope(db: Database, lesson_id: str, elements: list[str], expected_revision: int | None = None) -> dict:
+    state = load_lesson(db, lesson_id)
+    scope = _elements_scope([str(item) for item in elements or []])
+    if scope == "none":
+        state["archive"] = None
+        state["status"] = "done"
+    else:
+        if not state.get("archive"):
+            state["archive"] = {"archived_at": now_iso()}
+        state["archive"]["scope"] = scope
+        state["status"] = "archived"
+    _append_event(state, "archive_scope_updated", {"scope": scope, "elements": [str(item) for item in elements or []]})
     return _persist(db, state, expected_revision)
 
 
@@ -1675,7 +1722,7 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     out_dir = Path(settings_documents_dir) / "lesson-cocreate"
     out_dir.mkdir(parents=True, exist_ok=True)
     safe = re.sub(r"[^\w\u4e00-\u9fff-]+", "_", state["meta"]["topic"])[:40] or "lesson"
-    path = out_dir / (state["id"] + "-" + safe + ".docx")
+    path = out_dir / ("《" + safe + "》教案.docx")
     doc.save(str(path))
     state["status"] = "done"
     state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(blocking and override), "override_reason": _text(override_reason) if blocking else "", "template_used": template_used}
@@ -1843,6 +1890,7 @@ def archived_options(db: Database) -> list[dict]:
             "can_workflow": scope in ("all", "workflow", "workflow_format", "workflow_style"),
             "can_format": scope in ("all", "format", "workflow_format", "format_style") and template is not None,
             "can_style": scope in ("all", "style", "workflow_style", "format_style") and bool((state.get("archive") or {}).get("style")),
+            "style_description": str(((state.get("archive") or {}).get("style") or {}).get("description") or ""),
             "template_id": meta.get("template_id") or "",
             "template_name": template.get("filename") if template else "",
             "archived_at": archive.get("archived_at") or "",
@@ -1851,5 +1899,17 @@ def archived_options(db: Database) -> list[dict]:
 
 
 def list_lessons(db: Database, limit: int = 30) -> list[dict]:
-    rows = db.query("SELECT id, topic, subject, grade, status, revision, updated_at FROM lesson_cocreate ORDER BY updated_at DESC LIMIT ?", (limit,))
-    return [dict(row) for row in rows]
+    rows = db.query("SELECT id, topic, subject, grade, status, revision, updated_at, payload FROM lesson_cocreate ORDER BY updated_at DESC LIMIT ?", (limit,))
+    items = []
+    for row in rows:
+        item = dict(row)
+        item.pop("payload", None)
+        try:
+            state = json.loads(row["payload"] or "{}")
+        except ValueError:
+            state = {}
+        scope = str((state.get("archive") or {}).get("scope") or "")
+        item["template_elements"] = _scope_elements(scope) if state.get("status") == "archived" else []
+        item["reflection_saved"] = bool((state.get("reflection") or {}).get("written"))
+        items.append(item)
+    return items
