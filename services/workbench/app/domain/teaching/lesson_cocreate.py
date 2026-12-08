@@ -198,8 +198,9 @@ def _question_list(sid: int, layer: int, mode: str = "standard", course_type: st
 
 LESSON_SETTINGS_KEY = "lesson_cocreate_settings"
 LESSON_SETTINGS_DEFAULTS = {
-    "teacher_name": "", "school": "", "default_template_id": "",
-    "default_duration_min": 45, "default_layer": 2, "default_mode": "standard",
+    "teacher_name": "", "school": "", "default_template_id": "", "default_textbook": "",
+    "default_duration_min": 45, "default_layer": 2, "default_mode": "normal",
+    "teaching_style_tags": [], "fireworks_enabled": True,
 }
 
 
@@ -215,6 +216,8 @@ def get_lesson_settings(db: Database) -> dict:
             if key in stored:
                 result[key] = stored[key]
         result["updated_at"] = row.get("updated_at") or ""
+    if result.get("default_mode") in ("standard", "quick"):
+        result["default_mode"] = "normal"
     template = _template_row(db, result.get("default_template_id") or "")
     result["default_template_name"] = template.get("filename") if template else ""
     return result
@@ -239,12 +242,21 @@ def save_lesson_settings(db: Database, payload: dict) -> dict:
         layer = 2
     if layer not in (1, 2, 3, 4):
         layer = 2
-    mode = str(payload.get("default_mode", current["default_mode"]) or "standard")
-    if mode not in ("standard", "quick"):
-        mode = "standard"
+    textbook = _text(payload.get("default_textbook"), 80) if "default_textbook" in payload else current.get("default_textbook", "")
+    mode = str(payload.get("default_mode", current["default_mode"]) or "normal")
+    if mode in ("standard", "quick"):
+        mode = "normal"
+    if mode not in ("public", "normal"):
+        mode = "normal"
+    tags = payload.get("teaching_style_tags", current.get("teaching_style_tags") or [])
+    if not isinstance(tags, list):
+        tags = []
+    tags = [str(item).strip()[:20] for item in tags if str(item).strip()][:10]
+    fireworks = bool(payload.get("fireworks_enabled", current.get("fireworks_enabled", True)))
     value = {
-        "teacher_name": teacher_name, "school": school, "default_template_id": template_id,
+        "teacher_name": teacher_name, "school": school, "default_template_id": template_id, "default_textbook": textbook,
         "default_duration_min": duration, "default_layer": layer, "default_mode": mode,
+        "teaching_style_tags": tags, "fireworks_enabled": fireworks,
     }
     db.execute(
         """INSERT INTO local_meta (key, value, updated_at) VALUES (?, ?, ?)
@@ -333,7 +345,10 @@ def create_lesson(db: Database, payload: dict) -> dict:
             "id": lesson_id, "topic": topic, "subject": subject, "grade": grade,
             "class_id": _text(payload.get("class_id"), 80), "class_name": _text(payload.get("class_name")),
             "duration_min": presets["duration_min"], "lesson_type": _text(payload.get("lesson_type")) or "新授",
-            "course_type": presets["course_type"], "mode": _text(payload.get("mode")) or stored.get("default_mode") or "standard", "layer": layer,
+            "course_type": presets["course_type"], "mode": ("public" if (_text(payload.get("mode")) or stored.get("default_mode") or "normal") in ("public", "open") else "normal"),
+            "courseware_pages": 8 if (_text(payload.get("mode")) or stored.get("default_mode") or "normal") in ("public", "open") else 5,
+            "layer": layer, "textbook": _text(payload.get("textbook")) or stored.get("default_textbook") or "",
+            "teaching_style_tags": stored.get("teaching_style_tags") or [],
             "template_id": effective_template_id,
             "teacher_name": _text(payload.get("teacher_name")) or stored.get("teacher_name") or "",
             "school": _text(payload.get("school")) or stored.get("school") or "", "status": "collecting", "current_section": 3,
@@ -806,7 +821,7 @@ def skip_section(db: Database, lesson_id: str, sid: int, reason: str = "", expec
     return _persist(db, state, expected_revision)
 
 
-def chat_action(db: Database, lesson_id: str, message_id: str, action: str, text: str = "", expected_revision: int | None = None) -> dict:
+def chat_action(db: Database, lesson_id: str, message_id: str, action: str, text: str = "", expected_revision: int | None = None, settings: Settings | None = None) -> dict:
     state = load_lesson(db, lesson_id)
     message = next((item for item in state.get("chat") or [] if str(item.get("id")) == str(message_id)), None)
     if message is None:
@@ -824,10 +839,30 @@ def chat_action(db: Database, lesson_id: str, message_id: str, action: str, text
                 section = candidate
                 break
     if kind == "question":
-        if action == "rephrase":
-            _append_chat(state, "ai", "supplement", "换个问法：先让学生说清这一步具体做什么，再补一句你看到什么证据就算完成。")
-        elif action == "explain_meaning":
-            _append_chat(state, "ai", "supplement", "这题的意义是帮教师把本节的判断说具体，后面写初稿和检查课堂证据都会用到。")
+        if action == "regenerate_question" and question is not None:
+            answers = "；".join(str(item["answer"].get("text") or "") for item in section.get("questions") or [] if item.get("answer"))
+            old_text = str(question.get("text") or "")
+            generated = ""
+            if settings is not None:
+                try:
+                    prompt = "课题：%s\n环节：%s\n原问题：%s\n教师已答：%s\n请把这个问题换一种更清楚、更贴近课堂的说法，或给一句话解释它为什么值得问。只输出一句不超过45字的中文，不要引号。" % (
+                        state["meta"].get("topic"), section.get("name"), old_text, answers or "（尚未回答）")
+                    generated = _llm_text(settings, "你是备课共创助手，输出短、具体、可直接问教师。", prompt, 160).strip().splitlines()[0][:80]
+                except Exception:
+                    generated = ""
+            if not generated:
+                fallback = [
+                    "先说说这一步学生具体做什么，再说什么算完成。",
+                    "如果只保留一个学生动作，这个环节最该问什么？",
+                    "你希望学生在课堂上留下什么证据？",
+                ]
+                index = int(question.get("_regen_index") or 0)
+                generated = fallback[index % len(fallback)]
+                question["_regen_index"] = index + 1
+            question["text"] = generated
+            for item in state.get("chat") or []:
+                if str(item.get("id")) == str(message_id) or any(isinstance(ref, dict) and ref.get("type") == "question" and str(ref.get("id")) == str(question.get("id")) for ref in item.get("refs") or []):
+                    item["text"] = generated
         else:
             raise BadRequest("不支持的问题操作", code="bad_chat_action")
     elif kind == "answer" and question is not None and section is not None:

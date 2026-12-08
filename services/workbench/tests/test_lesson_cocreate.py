@@ -193,7 +193,9 @@ def test_lesson_settings_are_reused_for_new_lessons(client):
         "default_template_id": template_id,
         "default_duration_min": 40,
         "default_layer": 1,
-        "default_mode": "quick",
+        "default_mode": "normal",
+        "default_textbook": "统编版",
+        "teaching_style_tags": ["少讲多练"],
     })
     assert saved.status_code == 200, saved.text
     profile = client.get("/api/lesson-cocreate/settings").json()
@@ -205,7 +207,9 @@ def test_lesson_settings_are_reused_for_new_lessons(client):
     assert state["meta"]["template_id"] == template_id
     assert state["meta"]["duration_min"] == 40
     assert state["meta"]["layer"] == 1
-    assert state["meta"]["mode"] == "quick"
+    assert state["meta"]["mode"] == "normal"
+    assert state["meta"]["textbook"] == "统编版"
+    assert state["meta"]["teaching_style_tags"] == ["少讲多练"]
 
 
 def test_required_sections_cannot_be_skipped(client):
@@ -263,10 +267,10 @@ def test_chat_message_can_be_quoted_with_preset_action(client):
     state = _create(client)
     message_id = next(item["id"] for item in state["chat"] if item.get("type") == "question")
     result = client.post("/api/lesson-cocreate/" + state["id"] + "/chat-actions", json={
-        "message_id": message_id, "action": "rephrase", "expected_revision": state["revision"],
+        "message_id": message_id, "action": "regenerate_question", "expected_revision": state["revision"],
     })
     assert result.status_code == 200, result.text
-    assert any(item.get("type") == "supplement" for item in result.json()["chat"])
+    assert next(item for item in result.json()["chat"] if item["id"] == message_id)["text"] != next(item for item in state["chat"] if item["id"] == message_id)["text"]
 
 
 def test_template_mapping_can_be_confirmed(client):
