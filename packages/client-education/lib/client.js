@@ -8357,7 +8357,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 		// ---------- 成绩诊断 ----------
 
-		function ScoreTab({ initialClassId = "", focusStudentId = "", focusStudentName = "", onClose } = {}) {
+		function ScoreTab({ initialClassId = "", focusStudentId = "", focusStudentName = "", onClose, embedded = false } = {}) {
 			const [org] = useApi("/edu/api/org/classes");
 			const classes = ((org.data && org.data.items) || []);
 			const [classId, setClassId] = useState(initialClassId || "");
@@ -8546,10 +8546,10 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				return [item.name || "未命名", item.subject, item.exam_on].filter(Boolean).join(" · ");
 			}
 
-			return h("div", { className: "edu-page" },
-				h("div", { className: "edu-page-head" },
+			return h("div", { className: "edu-page", style: embedded ? { padding: "0", maxWidth: "none", background: "transparent" } : null },
+				embedded ? null : h("div", { className: "edu-page-head" },
 						h("h1", null, "大考 / 段考诊断")),
-				h("div", { className: "edu-body" },
+				h("div", { className: "edu-body", style: embedded ? { padding: "0" } : null },
 					h("div", { className: "edu-card" },
 						h("div", { className: "edu-import-row" },
 							h("div", { style: { flex: "1 1 220px" } },
@@ -8615,10 +8615,30 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 
 		function ScoreDiagnosisOverlay({ initialClassId = "", focusStudentId = "", focusStudentName = "", onClose }) {
 			const dark = typeof document !== "undefined" && (!!(document.documentElement && document.documentElement.hasAttribute("data-ds-dark-theme")) || !!(document.body && document.body.hasAttribute("data-ds-dark-theme")));
+			const dialogRef = React.useRef(null);
+			React.useEffect(() => {
+				const dialog = dialogRef.current;
+				if (!dialog) return undefined;
+				if (!dialog.open) {
+					if (typeof dialog.showModal === "function") dialog.showModal();
+					else dialog.setAttribute("open", "");
+				}
+				return () => { if (dialog.open) dialog.close(); };
+			}, []);
 			return ReactDOM.createPortal(
-				h("div", { className: "edu-diagnosis-overlay", style: { position: "fixed", inset: 0, zIndex: 320, overflow: "auto", background: dark ? "#141416" : "#fafafa", color: dark ? "#f5f5f7" : "#171717" } },
-					h("button", { type: "button", className: "edu-btn edu-btn-sm", onClick: onClose, style: { position: "fixed", right: "22px", top: "18px", zIndex: 2 } }, "关闭诊断"),
-					h(ScoreTab, { initialClassId, focusStudentId, focusStudentName, onClose })),
+				h("dialog", {
+					ref: dialogRef,
+					className: "edu-native-dialog edu-score-dialog",
+					onCancel: (event) => { event.preventDefault(); onClose(); },
+					onClick: (event) => { if (event.target === dialogRef.current) onClose(); },
+				},
+					h("div", { className: "edu-dialog-backdrop", style: { position: "fixed", inset: 0, display: "grid", placeItems: "center", padding: "24px", background: "rgba(17,18,20,.32)", zIndex: "auto" }, onClick: onClose },
+						h("div", { className: "edu-dialog", style: { width: "min(1040px, 96vw)", maxHeight: "88vh", padding: "22px 24px", background: dark ? "#242427" : "#fff", color: dark ? "#f5f5f7" : "#171717", backdropFilter: "none" }, onClick: (event) => event.stopPropagation(), role: "dialog", "aria-label": "成绩诊断" },
+							h("div", { className: "edu-dialog-head" },
+								h("h3", null, "成绩诊断"),
+								h("button", { type: "button", className: "edu-dialog-close", onClick: onClose, "aria-label": "关闭成绩诊断" }, "×")),
+							h("div", { className: "edu-dialog-body edu-score-dialog-body", style: { overflow: "auto", maxHeight: "calc(88vh - 76px)" } },
+								h(ScoreTab, { initialClassId, focusStudentId, focusStudentName, onClose, embedded: true }))))),
 				document.body);
 		}
 
