@@ -9104,7 +9104,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			React.useEffect(() => {
 				if (!state || boardTab !== "style") return;
 				const loop = (state.sections || []).filter((item) => [3, 4, 5, 6, 7, 8, 9].includes(Number(item.id)) || item.custom);
-				const count = loop.filter((item) => ["confirmed", "skipped"].includes(item.status)).length;
+				const count = loop.filter((item) => ["confirmed", "skipped"].includes(item.status) || item.advanced).length;
 				if (loop.length > 0 && count < loop.length && !["done", "archived"].includes(state.status)) {
 					setBoardTab("board");
 					return;
