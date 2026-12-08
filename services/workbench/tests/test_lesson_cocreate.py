@@ -82,6 +82,21 @@ def test_generation_requires_reflection_only_for_archive(client):
     assert download.content[:2] == b"PK"
 
 
+def test_default_lesson_plan_uses_bundled_docx_template(client):
+    from io import BytesIO
+    from docx import Document
+
+    state = _create(client)
+    generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={"override": True, "override_reason": "测试默认模板"})
+    assert generated.status_code == 200, generated.text
+    content = client.get("/api/lesson-cocreate/" + state["id"] + "/file").content
+    document = Document(BytesIO(content))
+    assert document.tables, "默认教案应使用表格版式"
+    table_text = " ".join(cell.text for row in document.tables[0].rows for cell in row.cells)
+    assert "课题" in table_text
+    assert "教学环节" in table_text
+
+
 def test_template_upload_and_lesson_uses_it(client):
     import base64
     uploaded = client.post("/api/lesson-cocreate/templates", json={"filename": "school.md", "content_base64": base64.b64encode(b"# Basic\n# Objectives\n# Process").decode()})

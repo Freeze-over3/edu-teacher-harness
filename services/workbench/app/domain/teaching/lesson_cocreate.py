@@ -143,6 +143,9 @@ def _preset_value(key: str, payload: dict) -> tuple[str, str]:
     return "待确认", "待填"
 
 
+DEFAULT_TEMPLATE_PATH = Path(__file__).resolve().parent / "assets" / "default-lesson-template.docx"
+
+
 DEFAULT_PRESETS = {
     "textbook": "部编版", "unit": "第三单元", "lesson_no": "第 1 课时",
     "unit_element": "通过细节把握人物", "standard": "⚠️待核对：课标条目出处",
@@ -332,7 +335,8 @@ def create_lesson(db: Database, payload: dict) -> dict:
                 style_source = candidate
         except NotFound:
             style_source = None
-    effective_template_id = _text(payload.get("template_id")) or (format_source["meta"].get("template_id") if format_source else "") or stored.get("default_template_id") or ""
+    use_default_template = bool(payload.get("use_default_template"))
+    effective_template_id = "" if use_default_template else (_text(payload.get("template_id")) or (format_source["meta"].get("template_id") if format_source else "") or stored.get("default_template_id") or "")
     sections = []
     for sid, _, kind in SECTION_DEFS:
         if kind == "loop":
@@ -349,7 +353,7 @@ def create_lesson(db: Database, payload: dict) -> dict:
             "courseware_pages": 8 if (_text(payload.get("mode")) or stored.get("default_mode") or "normal") in ("public", "open") else 5,
             "layer": layer, "textbook": _text(payload.get("textbook")) or stored.get("default_textbook") or "",
             "teaching_style_tags": stored.get("teaching_style_tags") or [],
-            "template_id": effective_template_id,
+            "template_id": effective_template_id, "use_default_template": use_default_template,
             "teacher_name": _text(payload.get("teacher_name")) or stored.get("teacher_name") or "",
             "school": _text(payload.get("school")) or stored.get("school") or "", "status": "collecting", "current_section": 3,
             "workflow_source_id": workflow_source_id, "workflow_source_topic": workflow_source["meta"].get("topic") if workflow_source else "",
@@ -1755,13 +1759,19 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
         raise BadRequest("关键结构不完整，先补齐或勾选强制导出：" + "、".join(item["rule"] for item in blocking), code="checks_failed")
     from docx import Document
     from docx.shared import Pt
-    template = _template_row(db, state["meta"].get("template_id") or "")
+    template = None if state["meta"].get("use_default_template") else _template_row(db, state["meta"].get("template_id") or "")
     state["_template_row"] = template
     doc = None
     template_used = False
     if template is not None and str(template.get("kind") or "") == "docx":
         try:
             doc = _render_template_document(Path(template["path"]), state, blocking)
+            template_used = True
+        except Exception:
+            doc = None
+    if doc is None and DEFAULT_TEMPLATE_PATH.exists():
+        try:
+            doc = _render_template_document(DEFAULT_TEMPLATE_PATH, state, blocking)
             template_used = True
         except Exception:
             doc = None
@@ -1794,7 +1804,7 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     path = out_dir / ("《" + safe + "》教案.docx")
     doc.save(str(path))
     state["status"] = "done"
-    state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(blocking and override), "override_reason": _text(override_reason) if blocking else "", "template_used": template_used}
+    state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(blocking and override), "override_reason": _text(override_reason) if blocking else "", "template_used": template_used, "default_template_used": bool(template_used and state["meta"].get("use_default_template"))}
     _append_event(state, "docx_generated", {"file": path.name})
     _persist(db, state)
     return state, path
