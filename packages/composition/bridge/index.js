@@ -180,6 +180,7 @@ export const LOCAL_RULES = [
   { method: 'GET', pattern: /^\/api\/class-edu\/students$/ },
   { method: 'POST', pattern: /^\/api\/class-edu\/students$/ },
   { method: 'GET', pattern: new RegExp(`^/api/class-edu/students/${ID}/(notes|cards)$`) },
+  { method: 'PATCH', pattern: new RegExp(`^/api/class-edu/students/${ID}$`) },
   { method: 'GET', pattern: /^\/api\/class-edu\/activity$/ },
   { method: 'POST', pattern: new RegExp(`^/api/class-edu/activity/${ID}/read$`) },
   { method: 'POST', pattern: new RegExp(`^/api/class-edu/students/${ID}/(notes|cards)$`) },

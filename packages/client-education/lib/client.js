@@ -6545,10 +6545,14 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			});
 		}
 
-function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
+function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis, onStudentUpdated }) {
 		const demo = (state.students || []).find((student) => student.id === sid) || {};
 		const realId = demo.realId || "";
 		const [tab, setTab] = React.useState("overview");
+		const [editing, setEditing] = React.useState(false);
+		const [saving, setSaving] = React.useState(false);
+		const [editError, setEditError] = React.useState("");
+		const [draft, setDraft] = React.useState({ name: demo.name || "", no: demo.no || "", seat: demo.seat || "" });
 		const [parentOpen, setParentOpen] = React.useState(false);
 		const [notes] = useApi(realId ? "/edu/api/class-edu/students/" + realId + "/notes" : "/edu/api/class-edu/students/0000/notes", [realId]);
 		const noteItems = (notes.data && notes.data.items) || [];
@@ -6610,6 +6614,29 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 		const tabList = [["overview", "概览"], ["profile", "档案"], ["scores", "成绩"], ["analysis", "学情分析"]]
 			.filter(([key]) => key !== "analysis" || !!realId);
 
+		const beginEdit = () => {
+			if (!realId) return;
+			setTab("profile");
+			setDraft({ name: demo.name || "", no: demo.no || "", seat: demo.seat || "" });
+			setEditError("");
+			setEditing(true);
+		};
+		const cancelEdit = () => { setEditing(false); setEditError(""); };
+		const saveStudent = async () => {
+			if (!realId) return;
+			if (!draft.name.trim()) { setEditError("姓名不能为空"); return; }
+			setSaving(true); setEditError("");
+			try {
+				const updated = await api("PATCH", "/edu/api/class-edu/students/" + encodeURIComponent(realId), {
+					name: draft.name.trim(), student_no: draft.no.trim(), seat_no: draft.seat.trim(),
+				});
+				if (onStudentUpdated) onStudentUpdated(updated);
+				setEditing(false);
+			} catch (failure) {
+				setEditError(failure && failure.message ? failure.message : "保存失败");
+			} finally { setSaving(false); }
+		};
+
 		const trendChart = () => {
 			if (!trend.some((item) => item.rate !== null)) return h("div", { className: "muted", style: { padding: "24px 0" } }, "暂无成绩");
 			const width = 620;
@@ -6669,8 +6696,17 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 
 		const profile = () => h(React.Fragment, null,
 			h("div", { className: "panel", style: { marginTop: "18px" } },
-				h("div", { className: "panel-title", style: { marginBottom: "12px" } }, "基本信息"),
-				h("div", { className: "info-grid" },
+				h("div", { className: "panel-title", style: { marginBottom: "12px" } }, editing ? "编辑基本信息" : "基本信息"),
+				editing ? h("div", null,
+					h("label", { className: "field" }, h("label", null, "姓名"), h("input", { className: "inp", value: draft.name, onChange: (event) => setDraft({ ...draft, name: event.target.value }) })),
+					h("div", { className: "row2" },
+						h("label", { className: "field" }, h("label", null, "学号"), h("input", { className: "inp", value: draft.no, onChange: (event) => setDraft({ ...draft, no: event.target.value }) })),
+						h("label", { className: "field" }, h("label", null, "座位号"), h("input", { className: "inp", value: draft.seat, onChange: (event) => setDraft({ ...draft, seat: event.target.value }) }))),
+					editError ? h("div", { className: "edu-error", role: "alert" }, editError) : null,
+					h("div", { className: "edu-row", style: { justifyContent: "flex-end" } },
+						h("button", { type: "button", className: "btn btn-sm btn-light", disabled: saving, onClick: cancelEdit }, "取消"),
+						h("button", { type: "button", className: "btn btn-sm btn-dark", disabled: saving || !draft.name.trim(), onClick: saveStudent }, saving ? "保存中…" : "保存")))
+				: h("div", { className: "info-grid" },
 					h("div", { className: "k" }, "姓名"), h("div", null, demo.name || "—"),
 					h("div", { className: "k" }, "学号"), h("div", { className: "num" }, demo.no || "—"),
 					h("div", { className: "k" }, "性别"), h("div", null, demo.gender === "F" ? "女" : "男"),
@@ -6792,7 +6828,7 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 						h("div", { className: "dr-meta" }, [(demo.no || ""), demo.gender === "F" ? "女" : "男", seatText, groupName].filter(Boolean).join(" · "))),
 					h("div", { className: "dr-tools" },
 						h("button", { className: "btn btn-sm btn-light", disabled: !realId, onClick: () => setParentOpen(true) }, "家长沟通"),
-						h("button", { className: "btn btn-sm btn-dark", onClick: () => setTab("profile") }, "编辑档案"),
+						h("button", { className: "btn btn-sm btn-dark", disabled: !realId, onClick: editing ? cancelEdit : beginEdit }, editing ? "取消编辑" : "编辑档案"),
 						h("button", { className: "modal-x", "aria-label": "关闭", onClick: onClose }, "×"))),
 				h("div", { className: "tabs", role: "tablist", "aria-label": "学生档案" }, tabList.map(([key, label]) => h("button", {
 					key, type: "button", role: "tab",
@@ -7272,7 +7308,14 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 								onKeyDown: onModeKeyDown,
 							}, label)))),
 					openStudent
-						? h(ClassroomStudentDrawer, { state, sid: openStudent.id, classId, onClose: () => setOpenSid(""), onDiagnosis: setDiagnosisStudent })
+						? h(ClassroomStudentDrawer, {
+							state, sid: openStudent.id, classId,
+							onClose: () => setOpenSid(""),
+							onDiagnosis: setDiagnosisStudent,
+							onStudentUpdated: (updated) => updateState((current) => {
+								current.students = current.students.map((student) => student.realId === updated.id ? { ...student, name: updated.name, no: updated.student_no, seat: updated.seat_no } : student);
+							}),
+						})
 						: null,
 					diagnosisStudent
 						? h(ScoreDiagnosisOverlay, { initialClassId: classId, focusStudentId: diagnosisStudent.id, focusStudentName: diagnosisStudent.name, onClose: () => setDiagnosisStudent(null) })
@@ -9230,7 +9273,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 								h("option", { value: "public" }, "公开课"), h("option", { value: "normal" }, "普通课"))),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "教案格式"),
 							h(Combo, { id: "co-format", value: setup.format_option || "builtin", onChange: (value) => setSetup({ ...setup, format_option: value }), ariaLabel: "教案格式", options: [
-								{ value: "builtin", label: "默认教案格式" },
+								{ value: "builtin", label: "默认" },
 								...((templates.data && templates.data.items) || []).map((item) => ({ value: "template:" + item.id, label: item.filename })),
 								...((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_format).map((item) => ({ value: "archive:" + item.id, label: "模板 · " + item.topic })),
 							] })),
