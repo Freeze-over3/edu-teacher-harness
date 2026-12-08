@@ -788,9 +788,9 @@ def confirm_section(db: Database, lesson_id: str, sid: int, rationale: str, expe
     return _persist(db, state, expected_revision)
 
 
-def advance_section(db: Database, lesson_id: str, expected_revision: int | None = None) -> dict:
+def advance_section(db: Database, lesson_id: str, expected_revision: int | None = None, section_id: int | None = None) -> dict:
     state = load_lesson(db, lesson_id)
-    current = int(state["meta"].get("current_section") or 3)
+    current = int(section_id or state["meta"].get("current_section") or 3)
     section = _section_by_id(state, current)
     if section["status"] not in ("reviewing", "confirmed", "skipped"):
         raise BadRequest("先生成初稿或跳过当前节，再进入下一节", code="section_not_ready")
@@ -819,8 +819,9 @@ def _section_integrity_warning(settings: Settings | None, state: dict, section: 
             prompt = (
                 "教案最小完整性要求覆盖：基本信息、课标依据、教材与学情、教学目标、重难点、教学过程、评价设计、板书设计、作业设计。\n"
                 "当前环节修改：%s / %s → %s / %s\n全部环节：%s\n"
-                "请判断这次修改是否会导致教案最小完整性缺失；只输出 JSON："
-                "{\"affected\": true/false, \"reason\": \"...\", \"suggestions\": [\"...\"]}。"
+                "请按内容和语义判断，不要求字面用词逐字对应；只要该环节在意义上仍承担相应教学功能、没有造成必备内容缺失，就判为完整。\n"
+                "只输出 JSON：{\"affected\": true/false, \"reason\": \"...\", \"suggestions\": [\"...\"]}。"
+                "suggestions 每条必须以「建议」开头，用可选做法陈述，不要用命令口吻。"
             ) % (old_name, old_purpose or "（无）", section.get("name"), section.get("purpose") or "（无）", json.dumps(sections, ensure_ascii=False))
             raw = _llm_text(settings, "你是教案结构审校助手，只判断修改是否破坏最小完整性。", prompt, 500)
             match = re.search(r"\{.*\}", raw, re.S)
@@ -832,7 +833,7 @@ def _section_integrity_warning(settings: Settings | None, state: dict, section: 
                 return {"affected": True, "reason": _text(data.get("reason"), 300) or "修改可能影响教案最小完整性。", "suggestions": suggestions, "section_id": int(section["id"]), "section_name": section.get("name") or ""}
         except Exception:
             pass
-    return {"affected": True, "reason": "已修改自带环节，需复核是否仍覆盖教案最小完整性。", "suggestions": ["确认该环节仍承担原来的教学功能", "检查相邻环节是否出现重复或遗漏", "必要时补回被删除的核心教学动作"], "section_id": int(section["id"]), "section_name": section.get("name") or ""}
+    return {"affected": True, "reason": "已修改自带环节，需复核是否仍覆盖教案最小完整性。", "suggestions": ["建议确认该环节仍承担原来的教学功能", "建议检查相邻环节是否出现重复或遗漏", "建议必要时补回被删除的核心教学动作"], "section_id": int(section["id"]), "section_name": section.get("name") or ""}
 
 
 def edit_section(db: Database, lesson_id: str, sid: int, name: str = "", purpose: str = "", expected_revision: int | None = None, settings: Settings | None = None) -> dict:
@@ -1086,21 +1087,21 @@ def check_lesson(state: dict) -> list[dict]:
     text11 = _section_text(state, 11)
     c9 = ("出处" in text11) or ("KB" in text11) or ("⚠️" in text11)
     mandatory = [
-        ("M1", "教学目标有内容", _structure_ready(state, 4), "先完成教学目标，再生成教案", "写出这节课学生要完成的可观察动作"),
-        ("M2", "教学过程有内容", _structure_ready(state, 6), "先完成教学过程，再生成教案", "写清环节、学生动作和教师动作"),
-        ("M3", "评价设计有内容", _structure_ready(state, 7), "先完成评价设计，再生成教案", "写出一道出口题和判断标准"),
-        ("M4", "作业设计有内容", _structure_ready(state, 9), "先完成作业设计，再生成教案", "写清基础、提升和拓展作业"),
+        ("M1", "教学目标有内容", _structure_ready(state, 4), "建议先完成教学目标，再生成教案", "建议写出这节课学生要完成的可观察动作"),
+        ("M2", "教学过程有内容", _structure_ready(state, 6), "建议先完成教学过程，再生成教案", "建议写清环节、学生动作和教师动作"),
+        ("M3", "评价设计有内容", _structure_ready(state, 7), "建议先完成评价设计，再生成教案", "建议写出一道出口题和判断标准"),
+        ("M4", "作业设计有内容", _structure_ready(state, 9), "建议先完成作业设计，再生成教案", "建议写清基础、提升和拓展作业"),
     ]
     checks = [
-        ("C1", "目标动词可观察", c1, "写一个学生课堂上看得到的动作", "把「体会父爱」换成「圈出两处动作，说出父亲当时的难处」"),
-        ("C2", "判断标准含比例/数量/句式", c2, "补「至少八成学生能…」或「用『这里写出…』说完整」", "至少八成学生能独立完成，并用一句话说明依据"),
-        ("C3", "学生动作至少一项独处", c3, "加一段「独立圈画 4 分钟」", "独处 5 分钟，教师不说话，只巡视"),
-        ("C4", "教师开口 ≤10 分钟", c4, "当前约 %d 分钟，砍掉一段教师讲解" % c4_value, "对话环节教师只追问依据，不评价"),
-        ("C5", "每课至少砍一项", c5, "写清这节课不教什么", "删掉一段教师逐句讲解，保留学生圈画"),
-        ("C6", "三套预案齐全", c6, "补齐时间紧/学生秒会/全班卡住三条", "时间紧删对话；秒会换同类片段；卡住退到圈一处"),
-        ("C7", "时间合计 = 课时", c7, "当前为 %d 分钟，按课时重排" % duration, "3+5+3+10+10+5+9=45"),
-        ("C8", "课型专属底线", c8, "补上「%s」的课型底线" % COURSE_TYPE_BOTTOM_LINES.get(course_type, "课型底线"), "按课型加一条可检查的追问或动作"),
-        ("C9", "引用有出处", c9, "给课标/课文引用补出处标记", "在参考来源里写出 KB 出处，查不到标 ⚠️待核对"),
+        ("C1", "目标动词可观察", c1, "建议写一个学生课堂上看得到的动作", "建议把「体会父爱」换成「圈出两处动作，说出父亲当时的难处」"),
+        ("C2", "判断标准含比例/数量/句式", c2, "建议补「至少八成学生能…」或「用『这里写出…』说完整」", "建议至少八成学生能独立完成，并用一句话说明依据"),
+        ("C3", "学生动作至少一项独处", c3, "建议加一段「独立圈画 4 分钟」", "建议独处 5 分钟，教师不说话，只巡视"),
+        ("C4", "教师开口 ≤10 分钟", c4, "建议压缩到 10 分钟内，当前约 %d 分钟" % c4_value, "建议对话环节教师只追问依据，不评价"),
+        ("C5", "每课至少砍一项", c5, "建议写清这节课不教什么", "建议删掉一段教师逐句讲解，保留学生圈画"),
+        ("C6", "三套预案齐全", c6, "建议补齐时间紧/学生秒会/全班卡住三条", "建议时间紧删对话；秒会换同类片段；卡住退到圈一处"),
+        ("C7", "时间合计 = 课时", c7, "建议按课时重排，当前为 %d 分钟" % duration, "建议 3+5+3+10+10+5+9=45"),
+        ("C8", "课型专属底线", c8, "建议补上「%s」的课型底线" % COURSE_TYPE_BOTTOM_LINES.get(course_type, "课型底线"), "建议按课型加一条可检查的追问或动作"),
+        ("C9", "引用有出处", c9, "建议给课标/课文引用补出处标记", "建议在参考来源里写出 KB 出处，查不到标 ⚠️待核对"),
     ]
     result = [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix, "mandatory": True, "optional": False} for rule, title, ok, message, fix in mandatory]
     result += [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix, "mandatory": False, "optional": True} for rule, title, ok, message, fix in checks]

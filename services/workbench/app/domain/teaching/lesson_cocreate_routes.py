@@ -165,7 +165,9 @@ def update_archive_scope(lesson_id: str, payload: dict = Body(default_factory=di
 
 @router.post("/lesson-cocreate/{lesson_id}/advance")
 def advance_section(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
-    return lesson_cocreate.advance_section(db, lesson_id, _expected(payload))
+    raw_section = payload.get("section_id")
+    section_id = int(raw_section) if str(raw_section or "").isdigit() else None
+    return lesson_cocreate.advance_section(db, lesson_id, _expected(payload), section_id)
 
 
 @router.post("/lesson-cocreate/{lesson_id}/reflection/polish")
