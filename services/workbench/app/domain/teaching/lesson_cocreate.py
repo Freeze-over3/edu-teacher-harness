@@ -401,6 +401,24 @@ def _persist_new(db: Database, state: dict) -> None:
     )
 
 
+LEGACY_REPHRASE_PREFIXES = (
+    "把这个问题问得更直白：", "换一种更清楚的说法：", "请用一句话说明：",
+    "用更直白的说法讲，", "用更直白的说法讲：", "换个说法：", "换一种更直白的说法：",
+)
+
+
+def _clean_question_text(text: str) -> str:
+    value = str(text or "").strip()
+    changed = True
+    while changed:
+        changed = False
+        for prefix in LEGACY_REPHRASE_PREFIXES:
+            if value.startswith(prefix):
+                value = value[len(prefix):].strip()
+                changed = True
+    return value
+
+
 def load_lesson(db: Database, lesson_id: str) -> dict:
     row = db.query_one("SELECT * FROM lesson_cocreate WHERE id = ?", (lesson_id,))
     if row is None:
@@ -408,6 +426,16 @@ def load_lesson(db: Database, lesson_id: str) -> dict:
     state = json.loads(row["payload"])
     state["revision"] = int(row["revision"])
     state["status"] = row["status"]
+    for section in state.get("sections") or []:
+        for question in section.get("questions") or []:
+            cleaned = _clean_question_text(question.get("text"))
+            if cleaned != question.get("text"):
+                question["text"] = cleaned
+    for message in state.get("chat") or []:
+        if message.get("type") == "question":
+            cleaned = _clean_question_text(message.get("text"))
+            if cleaned != message.get("text"):
+                message["text"] = cleaned
     return state
 
 
@@ -881,8 +909,9 @@ def _rephrase_question(settings: Settings | None, state: dict, section: dict, qu
             prompt = (
                 "课题：%s\n环节：%s\n原问题：%s\n原选项：%s\n教师已答：%s\n"
                 "请只把提问句换一种更自然、更容易理解的说法，问题目的和要收集的信息完全不变；"
+                "直接给出改写后的完整问题，不要加“换个说法/更直白/请用一句话说明”等提示词，也不要解释。"
                 "同时把每个选项改写成与新的提问句自然衔接的说法，选项含义和数量不变。"
-                "只输出 JSON：{\"question\":\"...\",\"options\":[\"...\",...]}，不要解释。"
+                "只输出 JSON：{\"question\":\"...\",\"options\":[\"...\",...]}。"
             ) % (
                 state["meta"].get("topic"), section.get("name"), old_text,
                 json.dumps(option_texts, ensure_ascii=False), answers or "（尚未回答）")
@@ -898,12 +927,31 @@ def _rephrase_question(settings: Settings | None, state: dict, section: dict, qu
             pass
     index = int(question.get("_rephrase_index") or 0)
     question["_rephrase_index"] = index + 1
-    frames = ["换一种更清楚的说法：%s", "把这个问题问得更直白：%s", "请用一句话说明：%s"]
-    base = old_text.rstrip("？?")
-    new_text = frames[index % len(frames)] % base
-    if not new_text.endswith("？"):
-        new_text += "？"
-    return new_text, option_texts
+    return _rephrase_fallback(old_text, index), option_texts
+
+
+def _rephrase_fallback(text: str, index: int) -> str:
+    origin = text.strip()
+    if not origin:
+        return origin
+    parts = [part.strip() for part in re.split(r"[？?]+", origin) if part.strip()]
+    if len(parts) >= 2:
+        shift = index % len(parts)
+        rotated = parts[shift:] + parts[:shift]
+        candidate = "？".join(rotated) + "？"
+        if candidate != origin:
+            return candidate
+    replacements = [
+        [("本课", "这一课"), ("这节课", "这一节课"), ("怎么", "怎样"), ("什么", "哪些"), ("请写", "请列出"), ("希望", "期待"), ("上次", "之前"), ("最可能", "最容易")],
+        [("这节", "这一节"), ("怎么", "如何"), ("哪些", "什么"), ("请给出", "请说出"), ("希望", "希望"), ("上次", "上一次"), ("最可能", "可能最")],
+    ]
+    candidate = origin
+    for old, new in replacements[index % len(replacements)]:
+        if old != new:
+            candidate = candidate.replace(old, new)
+    if not candidate.endswith(("？", "?")):
+        candidate += "？"
+    return candidate
 
 
 def _explain_question(settings: Settings | None, state: dict, section: dict, question: dict) -> str:
@@ -1138,6 +1186,20 @@ def _elements_scope(elements: list[str]) -> str:
     if len(chosen) == 3:
         return "all"
     return "_".join(chosen) if chosen else "none"
+
+
+def _archive_elements(state: dict) -> list[str]:
+    archive = state.get("archive") or {}
+    elements = _scope_elements(str(archive.get("scope") or ""))
+    if elements:
+        return elements
+    if archive:
+        elements = ["workflow"]
+        if (state.get("meta") or {}).get("template_id"):
+            elements.append("format")
+        if archive.get("style"):
+            elements.append("style")
+    return elements
 
 
 def update_archive_scope(db: Database, lesson_id: str, elements: list[str], expected_revision: int | None = None) -> dict:
@@ -1880,16 +1942,17 @@ def archived_options(db: Database) -> list[dict]:
             continue
         meta = state.get("meta") or {}
         archive = state.get("archive") or {}
-        scope = archive.get("scope") or "all"
+        elements = _archive_elements(state)
+        scope = _elements_scope(elements)
         skipped = [int(section["id"]) for section in state.get("sections") or [] if section.get("status") == "skipped"]
         template = _template_row(db, meta.get("template_id") or "")
         items.append({
             "id": state.get("id"), "topic": meta.get("topic") or "未命名",
             "course_type": meta.get("course_type") or "", "grade": meta.get("grade") or "",
             "scope": scope, "skipped_sections": skipped,
-            "can_workflow": scope in ("all", "workflow", "workflow_format", "workflow_style"),
-            "can_format": scope in ("all", "format", "workflow_format", "format_style") and template is not None,
-            "can_style": scope in ("all", "style", "workflow_style", "format_style") and bool((state.get("archive") or {}).get("style")),
+            "can_workflow": "workflow" in elements,
+            "can_format": "format" in elements and template is not None,
+            "can_style": "style" in elements and bool((state.get("archive") or {}).get("style")),
             "style_description": str(((state.get("archive") or {}).get("style") or {}).get("description") or ""),
             "template_id": meta.get("template_id") or "",
             "template_name": template.get("filename") if template else "",
@@ -1908,8 +1971,7 @@ def list_lessons(db: Database, limit: int = 30) -> list[dict]:
             state = json.loads(row["payload"] or "{}")
         except ValueError:
             state = {}
-        scope = str((state.get("archive") or {}).get("scope") or "")
-        item["template_elements"] = _scope_elements(scope) if state.get("status") == "archived" else []
+        item["template_elements"] = _archive_elements(state) if state.get("status") == "archived" else []
         item["reflection_saved"] = bool((state.get("reflection") or {}).get("written"))
         items.append(item)
     return items

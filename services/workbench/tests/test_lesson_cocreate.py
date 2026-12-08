@@ -270,7 +270,9 @@ def test_chat_message_can_be_quoted_with_preset_action(client):
         "message_id": message_id, "action": "rephrase_question", "expected_revision": state["revision"],
     })
     assert result.status_code == 200, result.text
-    assert next(item for item in result.json()["chat"] if item["id"] == message_id)["text"] != next(item for item in state["chat"] if item["id"] == message_id)["text"]
+    new_text = next(item for item in result.json()["chat"] if item["id"] == message_id)["text"]
+    assert new_text != next(item for item in state["chat"] if item["id"] == message_id)["text"]
+    assert not any(prefix in new_text for prefix in ("换个说法", "更直白", "请用一句话说明"))
 
 
 def test_question_can_be_explained_without_rewriting(client):
