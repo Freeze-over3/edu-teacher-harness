@@ -25,7 +25,7 @@ const toolsFile = join(repoRoot, 'packages', 'composition', 'tools', 'index.js')
 const SKILLS = ['lesson-prep', 'homework-review', 'class-education', 'meeting-notes', 'k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis', 'parent-communication']
 
 // 外部提供的技能包保留其原有章节结构，只校验 frontmatter 与工具引用。
-const EXTERNAL_SKILLS = new Set(['k12-student-analysis', 'score-diagnosis'])
+const EXTERNAL_SKILLS = new Set(['k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis'])
 
 // 七个小节是技能对模型的硬约束：缺一节就说明这份技能还没有把某类信息说清。
 const REQUIRED_SECTIONS = [

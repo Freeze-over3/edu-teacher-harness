@@ -1,0 +1,130 @@
+{
+  "name": "KB-Retrieve",
+  "version": "1.0",
+  "description": "初中语文知识库检索契约。事实层专用，不用于判断层。",
+  "scopes": [
+    {
+      "id": "general",
+      "name": "通用知识库",
+      "visibility": "全体",
+      "inEvidenceList": true
+    },
+    {
+      "id": "school",
+      "name": "校内知识库",
+      "visibility": "本校教师",
+      "inEvidenceList": true
+    },
+    {
+      "id": "personal",
+      "name": "教师个人知识库",
+      "visibility": "本人",
+      "inEvidenceList": false,
+      "note": "对外材料只标类型，不列路径"
+    }
+  ],
+  "types": [
+    "textbook",
+    "standard",
+    "unitElement",
+    "background",
+    "any"
+  ],
+  "request": {
+    "method": "POST",
+    "path": "/api/kb/search",
+    "fields": {
+      "query": {
+        "type": "string",
+        "required": true
+      },
+      "scope": {
+        "type": "string",
+        "enum": [
+          "general",
+          "school",
+          "personal",
+          "any"
+        ],
+        "default": "any"
+      },
+      "type": {
+        "type": "string",
+        "enum": [
+          "textbook",
+          "standard",
+          "unitElement",
+          "background",
+          "any"
+        ],
+        "default": "any"
+      },
+      "grade": {
+        "type": "string"
+      },
+      "unit": {
+        "type": "string"
+      },
+      "lesson": {
+        "type": "string"
+      },
+      "limit": {
+        "type": "integer",
+        "default": 5,
+        "max": 20
+      }
+    }
+  },
+  "response": {
+    "fields": {
+      "ok": {
+        "type": "boolean"
+      },
+      "provider": {
+        "type": "string"
+      },
+      "items": {
+        "type": "array",
+        "item": {
+          "id": "string",
+          "scope": "string",
+          "type": "string",
+          "title": "string",
+          "path": "string",
+          "citation": "string",
+          "snippet": "string",
+          "meta": "object"
+        }
+      },
+      "unresolved": {
+        "type": "boolean"
+      }
+    }
+  },
+  "rules": [
+    "每条命中必须带 citation，缺失即丢弃",
+    "items 为空视为未命中，流程继续并标 ⚠️待核对",
+    "接口失败返回 ok:false 与空 items，不阻塞备课",
+    "教案正文只写出处标记，不整篇收录原文",
+    "personal 库命中不进入对外材料的证据清单",
+    "检索不得跨出知识库根目录"
+  ],
+  "adapters": [
+    {
+      "id": "deeptotur",
+      "config": [
+        "KB_BASE_URL",
+        "KB_TOKEN"
+      ],
+      "note": "scope 映射到 deeptotur 三类库"
+    },
+    {
+      "id": "local",
+      "config": [
+        "KB_ROOT"
+      ],
+      "note": "读本地目录，同名优先"
+    }
+  ],
+  "fallback": "未配置或失败时：原文标 ⚠️待核对由教师提供；课标留空标 ⚠️待核对；其余流程照常。"
+}
