@@ -8393,6 +8393,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			}, [classId]);
 
 			useEffect(() => {
+				if (!paperId && (papers.items || []).length === 1) { setPaperId(String(papers.items[0].id)); return; }
 				if (!paperId) { setStats({ loading: false, data: null, error: "" }); return; }
 				let alive = true;
 				setStats({ loading: true, data: null, error: "" });
@@ -8400,7 +8401,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					.then((data) => { if (alive) setStats({ loading: false, data, error: "" }); })
 					.catch((error) => { if (alive) setStats({ loading: false, data: null, error: error.message }); });
 				return () => { alive = false; };
-			}, [paperId]);
+			}, [paperId, papers.items]);
 
 			const currentPaper = (papers.items || []).find((item) => String(item.id) === String(paperId)) || null;
 			const stat = stats.data;
@@ -8445,7 +8446,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				if (!paperId || !focusStudentId) { setMessage("请先选择试卷"); return; }
 				setMessage("正在准备个体诊断…");
 				try {
-					const data = await api("GET", "/api/analysis/exam-papers/" + encodeURIComponent(paperId) + "/students/" + encodeURIComponent(focusStudentId) + "/stats");
+					const data = await api("GET", "/edu/api/analysis/exam-papers/" + encodeURIComponent(paperId) + "/students/" + encodeURIComponent(focusStudentId) + "/stats");
 					const facts = { paper: data.paper, position: data.position, knowledge: data.knowledge, misses: data.misses, trend: data.trend };
 					const prompt = [
 						"先加载 score-diagnosis 技能。",

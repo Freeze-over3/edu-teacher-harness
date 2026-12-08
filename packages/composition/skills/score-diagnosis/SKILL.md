@@ -1,6 +1,7 @@
 ---
 name: score-diagnosis
 description: 中小学成绩诊断报告生成技能。把大考/段考（试卷形式）与平时作业的确定性统计数据，转化成面向任课老师的可执行教学诊断报告。覆盖两个模块、四类报告：①大考/段考班级诊断 ②大考/段考个体诊断 ③平时作业班级诊断 ④平时作业个体诊断。数据先由统计层（score_statistics）算好，本技能只负责用通用角色约束把统计量写成规范 Markdown 报告。当用户要做成绩分析、考试分析、试卷诊断、段考总结、作业正确率分析、成绩诊断报告、需重点关注学生帮扶、知识点失分诊断时使用。触发词：成绩诊断、考试分析、试卷分析、段考分析、成绩报告、作业诊断、失分归因、知识点得分率、临界生帮扶（检索别名，正文用「需重点关注」）。不用于成绩排名公布、学生评语、心理测评、给家长/学生直接下发排名，也不用于给学生贴标签。
+whenToUse: 需要生成大考/段考班级或个体诊断、平时作业班级或个体诊断、成绩分析报告，或分析知识点失分与需重点关注学生时。
 agent_created: true
 ---
 
@@ -193,7 +194,7 @@ agent_created: true
 
 ## 数据流
 
-`exam_papers`（试卷）→ `score_statistics.class_exam_stats` / `student_exam_stats` → `edu_exam_*` 工具 → 本技能成文。详见 `references/data-flow.md`。
+`exam_papers`（试卷）→ `score_statistics.class_exam_stats` / `student_exam_stats` → `edu_exam_class_stats` / `edu_exam_student_stats` 工具 → 本技能成文。详见 `references/data-flow.md`。
 
 ## 自检清单
 
