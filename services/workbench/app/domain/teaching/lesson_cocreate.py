@@ -779,6 +779,47 @@ def advance_section(db: Database, lesson_id: str, expected_revision: int | None 
     return _persist(db, state, expected_revision)
 
 
+def _section_integrity_warning(settings: Settings | None, state: dict, section: dict, old_name: str, old_purpose: str) -> dict | None:
+    sections = [{"id": int(item["id"]), "name": item.get("name"), "status": item.get("status"), "custom": bool(item.get("custom"))} for item in state.get("sections") or []]
+    if settings is not None:
+        try:
+            prompt = (
+                "教案最小完整性要求覆盖：基本信息、课标依据、教材与学情、教学目标、重难点、教学过程、评价设计、板书设计、作业设计。\n"
+                "当前环节修改：%s / %s → %s / %s\n全部环节：%s\n"
+                "请判断这次修改是否会导致教案最小完整性缺失；只输出 JSON："
+                "{\"affected\": true/false, \"reason\": \"...\", \"suggestions\": [\"...\"]}。"
+            ) % (old_name, old_purpose or "（无）", section.get("name"), section.get("purpose") or "（无）", json.dumps(sections, ensure_ascii=False))
+            raw = _llm_text(settings, "你是教案结构审校助手，只判断修改是否破坏最小完整性。", prompt, 500)
+            match = re.search(r"\{.*\}", raw, re.S)
+            if match:
+                data = json.loads(match.group(0))
+                if not bool(data.get("affected")):
+                    return None
+                suggestions = [str(value).strip()[:120] for value in (data.get("suggestions") or []) if str(value).strip()][:5]
+                return {"affected": True, "reason": _text(data.get("reason"), 300) or "修改可能影响教案最小完整性。", "suggestions": suggestions, "section_id": int(section["id"]), "section_name": section.get("name") or ""}
+        except Exception:
+            pass
+    return {"affected": True, "reason": "已修改自带环节，需复核是否仍覆盖教案最小完整性。", "suggestions": ["确认该环节仍承担原来的教学功能", "检查相邻环节是否出现重复或遗漏", "必要时补回被删除的核心教学动作"], "section_id": int(section["id"]), "section_name": section.get("name") or ""}
+
+
+def edit_section(db: Database, lesson_id: str, sid: int, name: str = "", purpose: str = "", expected_revision: int | None = None, settings: Settings | None = None) -> dict:
+    state = load_lesson(db, lesson_id)
+    section = _section_by_id(state, sid)
+    old_name = str(section.get("name") or "")
+    old_purpose = str(section.get("purpose") or "")
+    new_name = _text(name, 60) or old_name
+    new_purpose = _text(purpose, 500)
+    changed = new_name != old_name or new_purpose != old_purpose
+    section["name"] = new_name
+    section["purpose"] = new_purpose
+    if section.get("custom"):
+        section["integrity_warning"] = None
+    elif changed:
+        section["integrity_warning"] = _section_integrity_warning(settings, state, section, old_name, old_purpose)
+    _append_event(state, "section_edited", {"section_id": int(sid), "name": new_name, "custom": bool(section.get("custom"))})
+    return _persist(db, state, expected_revision)
+
+
 def delete_section(db: Database, lesson_id: str, sid: int, expected_revision: int | None = None) -> dict:
     state = load_lesson(db, lesson_id)
     section = _section_by_id(state, sid)

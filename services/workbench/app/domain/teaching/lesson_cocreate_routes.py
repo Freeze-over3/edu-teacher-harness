@@ -133,6 +133,11 @@ def skip_section(lesson_id: str, section_id: int, payload: dict = Body(default_f
     return lesson_cocreate.skip_section(db, lesson_id, section_id, str(payload.get("reason") or ""), _expected(payload))
 
 
+@router.patch("/lesson-cocreate/{lesson_id}/sections/{sid}/edit")
+def edit_section(lesson_id: str, sid: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    return lesson_cocreate.edit_section(db, lesson_id, sid, str(payload.get("name") or ""), str(payload.get("purpose") or ""), _expected(payload), settings)
+
+
 @router.delete("/lesson-cocreate/{lesson_id}/sections/{sid}")
 def delete_section(lesson_id: str, sid: int, db: Database = Depends(get_db)) -> dict:
     return lesson_cocreate.delete_section(db, lesson_id, sid)

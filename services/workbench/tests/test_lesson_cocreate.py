@@ -367,6 +367,34 @@ def test_custom_section_can_be_deleted_but_standard_cannot(client):
     assert rejected.json()["error"]["code"] == "section_not_deletable"
 
 
+def test_custom_section_can_be_edited_without_integrity_warning(client):
+    state = _create(client)
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/custom-sections", json={
+        "name": "可编辑环节", "purpose": "旧目的", "expected_revision": state["revision"],
+    }).json()
+    custom = next(item for item in state["sections"] if item.get("custom"))
+    edited = client.patch("/api/lesson-cocreate/" + state["id"] + "/sections/" + str(custom["id"]) + "/edit", json={
+        "name": "新环节名", "purpose": "新目的", "expected_revision": state["revision"],
+    })
+    assert edited.status_code == 200, edited.text
+    changed = next(item for item in edited.json()["sections"] if item["id"] == custom["id"])
+    assert changed["name"] == "新环节名"
+    assert changed["purpose"] == "新目的"
+    assert changed.get("integrity_warning") is None
+
+
+def test_standard_section_edit_reports_integrity_warning(client):
+    state = _create(client)
+    edited = client.patch("/api/lesson-cocreate/" + state["id"] + "/sections/3/edit", json={
+        "name": "教材与学情分析（改）", "purpose": "补充学情判断", "expected_revision": state["revision"],
+    })
+    assert edited.status_code == 200, edited.text
+    changed = next(item for item in edited.json()["sections"] if item["id"] == 3)
+    assert changed["name"] == "教材与学情分析（改）"
+    assert changed["integrity_warning"]["affected"] is True
+    assert changed["integrity_warning"]["suggestions"]
+
+
 def test_teacher_answer_can_be_undone_from_chat(client):
     state = _create(client)
     question = next(item for item in state["sections"] if item["id"] == 3)["questions"][0]

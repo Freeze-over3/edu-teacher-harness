@@ -73,6 +73,7 @@ export const LOCAL_RULES = [
   { method: 'POST', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/(answers|advance|reflection|check|generate|archive|custom-sections|chat-actions)$`) },
   { method: 'POST', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/sections/\\d+/(draft|feedback|confirm|skip)$`) },
   { method: 'PATCH', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/sections/\\d+/draft$`) },
+  { method: 'PATCH', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/sections/\\d+/edit$`) },
   { method: 'GET', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/file$`) },
   { method: 'GET', pattern: /^\/api\/lesson-plans$/ },
   { method: 'POST', pattern: /^\/api\/lesson-plans$/ },
