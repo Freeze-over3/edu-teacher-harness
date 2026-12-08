@@ -197,6 +197,22 @@ def test_student_roster_crud(client):
     ).json()
     assert patched["seat_no"] == "8"
 
+    profiled = client.patch(
+        f"/api/class-edu/students/{created['id']}",
+        json={"profile": {
+            "gender": "F", "birthday": "2012-03-04", "role": "语文课代表", "boarding": True,
+            "family": "三口之家", "family_note": "家长晚间可联系", "study": "阅读理解稳定",
+            "personality": "细心", "health": "无特殊",
+            "parents": [{"name": "李女士", "rel": "母亲", "phone": "13800000000"}],
+        }},
+    ).json()
+    assert profiled["gender"] == "F"
+    assert profiled["birthday"] == "2012-03-04"
+    assert profiled["boarding"] is True
+    assert profiled["parents"][0]["name"] == "李女士"
+    fetched_profile = client.get(f"/api/class-edu/students/{created['id']}").json()
+    assert fetched_profile["study"] == "阅读理解稳定"
+
     other = create_student(client, class_id, name="王小红", student_no="06")
     duplicate_no = client.patch(
         f"/api/class-edu/students/{created['id']}",

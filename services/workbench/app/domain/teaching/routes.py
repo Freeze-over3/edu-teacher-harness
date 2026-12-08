@@ -78,6 +78,7 @@ class StudentPatch(BaseModel):
     name: str | None = Field(default=None, max_length=40)
     student_no: str | None = Field(default=None, max_length=32)
     seat_no: str | None = Field(default=None, max_length=16)
+    profile: dict | None = None
 
 
 class NoteIn(BaseModel):
@@ -327,6 +328,7 @@ def update_student(student_id: str, payload: StudentPatch, db: Database = Depend
         name=payload.name,
         student_no=payload.student_no,
         seat_no=payload.seat_no,
+        profile=payload.profile,
     )
 
 

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 
 from app.core.clock import now_iso
@@ -107,6 +108,39 @@ def get_student(db: Database, student_id: str) -> dict:
     return _student_view(_student_row(db, student_id))
 
 
+PROFILE_TEXT_FIELDS = {
+    "gender": 8, "birthday": 10, "role": 40, "family": 500,
+    "family_note": 500, "health": 500, "study": 500, "personality": 500,
+}
+
+
+def _clean_profile(profile: dict) -> dict:
+    if not isinstance(profile, dict):
+        raise BadRequest("档案内容格式不正确", code="bad_profile")
+    clean: dict = {}
+    for key, limit in PROFILE_TEXT_FIELDS.items():
+        value = profile.get(key)
+        if value is not None:
+            clean[key] = str(value).strip()[:limit]
+    clean["boarding"] = bool(profile.get("boarding"))
+    parents = profile.get("parents")
+    if isinstance(parents, list):
+        clean_parents = []
+        for parent in parents[:8]:
+            if not isinstance(parent, dict):
+                continue
+            name = str(parent.get("name") or "").strip()[:40]
+            rel = str(parent.get("rel") or "").strip()[:20]
+            phone = str(parent.get("phone") or "").strip()[:32]
+            if name or rel or phone:
+                clean_parents.append({"name": name, "rel": rel, "phone": phone})
+        clean["parents"] = clean_parents
+    encoded = json.dumps(clean, ensure_ascii=False)
+    if len(encoded) > 12000:
+        raise BadRequest("档案内容过长", code="profile_too_large")
+    return clean
+
+
 def update_student(
     db: Database,
     student_id: str,
@@ -114,6 +148,7 @@ def update_student(
     name: str | None = None,
     student_no: str | None = None,
     seat_no: str | None = None,
+    profile: dict | None = None,
 ) -> dict:
     row = _student_row(db, student_id)
     fields: list[str] = []
@@ -136,6 +171,9 @@ def update_student(
     if seat_no is not None:
         fields.append("seat_no = ?")
         params.append(_text(seat_no, "座位号", 16, required=False))
+    if profile is not None:
+        fields.append("profile = ?")
+        params.append(json.dumps(_clean_profile(profile), ensure_ascii=False))
     if fields:
         fields.append("updated_at = ?")
         params.extend([now_iso(), student_id])
@@ -393,12 +431,28 @@ def _text(value: str, field: str, limit: int, *, required: bool = True) -> str:
 
 
 def _student_view(row: dict) -> dict:
+    try:
+        profile = json.loads(row["profile"] or "{}")
+    except (KeyError, ValueError, TypeError):
+        profile = {}
+    if not isinstance(profile, dict):
+        profile = {}
     return {
         "id": str(row["id"]),
         "class_id": str(row["class_id"]),
         "name": str(row["name"]),
         "student_no": str(row["student_no"]),
         "seat_no": str(row["seat_no"]),
+        "gender": str(profile.get("gender") or ""),
+        "birthday": str(profile.get("birthday") or ""),
+        "role": str(profile.get("role") or ""),
+        "boarding": bool(profile.get("boarding")),
+        "family": str(profile.get("family") or ""),
+        "family_note": str(profile.get("family_note") or ""),
+        "health": str(profile.get("health") or ""),
+        "study": str(profile.get("study") or ""),
+        "personality": str(profile.get("personality") or ""),
+        "parents": profile.get("parents") if isinstance(profile.get("parents"), list) else [],
         "updated_at": str(row["updated_at"]),
     }
 
