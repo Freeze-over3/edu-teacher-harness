@@ -792,16 +792,21 @@ def advance_section(db: Database, lesson_id: str, expected_revision: int | None 
     state = load_lesson(db, lesson_id)
     current = int(state["meta"].get("current_section") or 3)
     section = _section_by_id(state, current)
-    if section["status"] not in ("confirmed", "skipped"):
-        raise BadRequest("先定稿或跳过当前节，再进入下一节", code="section_not_confirmed")
+    if section["status"] not in ("reviewing", "confirmed", "skipped"):
+        raise BadRequest("先生成初稿或跳过当前节，再进入下一节", code="section_not_ready")
     loop_ids = _loop_section_ids(state)
     try: index = loop_ids.index(current)
     except ValueError: index = len(loop_ids) - 1
+    section["advanced"] = True
     if index >= len(loop_ids) - 1:
-        return state
+        _append_event(state, "lesson_advanced_finished", {"section_id": current})
+        return _persist(db, state, expected_revision)
     next_id = loop_ids[index + 1]
+    state["meta"]["current_section"] = next_id
     _ensure_section_questions(state, next_id)
     next_section = _section_by_id(state, next_id)
+    if next_section.get("status") == "locked":
+        next_section["status"] = "asking"
     _append_chat(state, "ai", "section", "进入下一节：%s。一次只问一个，你决定什么时候进入下一节。" % next_section["name"])
     _append_event(state, "section_advanced", {"section_id": next_id})
     return _persist(db, state, expected_revision)
@@ -934,7 +939,8 @@ def _rephrase_fallback(text: str, index: int) -> str:
     origin = text.strip()
     if not origin:
         return origin
-    parts = [part.strip() for part in re.split(r"[？?]+", origin) if part.strip()]
+    parts = [part.strip().rstrip("。；，、") for part in re.split(r"[？?]+", origin) if part.strip()]
+    parts = [part for part in parts if part]
     if len(parts) >= 2:
         shift = index % len(parts)
         rotated = parts[shift:] + parts[:shift]
@@ -945,7 +951,7 @@ def _rephrase_fallback(text: str, index: int) -> str:
         [("本课", "这一课"), ("这节课", "这一节课"), ("怎么", "怎样"), ("什么", "哪些"), ("请写", "请列出"), ("希望", "期待"), ("上次", "之前"), ("最可能", "最容易")],
         [("这节", "这一节"), ("怎么", "如何"), ("哪些", "什么"), ("请给出", "请说出"), ("希望", "希望"), ("上次", "上一次"), ("最可能", "可能最")],
     ]
-    candidate = origin
+    candidate = origin.rstrip("。；，、")
     for old, new in replacements[index % len(replacements)]:
         if old != new:
             candidate = candidate.replace(old, new)

@@ -52,6 +52,23 @@ def test_question_answer_draft_confirm_and_advance(client):
     assert advanced.json()["meta"]["current_section"] == 4
 
 
+def test_advance_without_confirm_keeps_generated_section_editable(client):
+    state = _create(client)
+    section = next(item for item in state["sections"] if item["id"] == 3)
+    question = section["questions"][0]
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/answers", json={
+        "question_id": question["id"], "answer": "先看教材位置，再做方法迁移。", "expected_revision": state["revision"],
+    }).json()
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/3/draft", json={"expected_revision": state["revision"]}).json()
+    advanced = client.post("/api/lesson-cocreate/" + state["id"] + "/advance", json={"expected_revision": state["revision"]})
+    assert advanced.status_code == 200, advanced.text
+    result = advanced.json()
+    assert result["meta"]["current_section"] == 4
+    section = next(item for item in result["sections"] if item["id"] == 3)
+    assert section["status"] == "reviewing"
+    assert section["advanced"] is True
+
+
 def test_generation_requires_reflection_only_for_archive(client):
     state = _create(client)
     archived = client.post("/api/lesson-cocreate/" + state["id"] + "/archive", json={"expected_revision": state["revision"]})

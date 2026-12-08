@@ -2287,7 +2287,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 
 		const HOVER_TIMING = Object.freeze({ labelOpen: 500, labelSkip: 400, labelClose: 60, cardOpen: 700, cardClose: 300, previewOpen: 900, previewClose: 400, swap: 60 });
 
-		const CO_CREATE_CSS = ".edu-cocreate{display:flex;flex-direction:column;gap:14px;max-width:1280px;margin:0 auto;padding:24px 32px 40px;box-sizing:border-box}\n.edu-cocreate-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}\n.edu-cocreate-head h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}\n.edu-cocreate-layout{display:grid;grid-template-columns:minmax(300px,.78fr) minmax(0,1.7fr);gap:16px;align-items:stretch;height:calc(100vh - 210px);min-height:520px}\n.edu-cocreate-chat{min-width:0;height:100%;padding:0;overflow:hidden;display:flex;flex-direction:column}\n.edu-cocreate-chat-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding:2px 0}\n.edu-cocreate-msg{padding:8px 10px;border-radius:10px;background:#f5f5f4;font-size:12.5px;line-height:1.5}\n.edu-cocreate-msg.is-teacher{background:#171717;color:#fff;margin-left:24px}\n.edu-cocreate-msg-role{font-size:10.5px;opacity:.6;margin-bottom:3px}\n.edu-cocreate-msg-text{white-space:pre-wrap;overflow-wrap:anywhere}\n.edu-cocreate-board{height:100%;overflow:hidden;min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid #e7e7e3;border-radius:32px;box-shadow:0 2px 10px rgba(0,0,0,.04);padding:14px 16px 0;box-sizing:border-box;transition:box-shadow .3s ease,transform .3s cubic-bezier(.22,1,.36,1);transform:translateZ(0)}.edu-cocreate-board-head{flex:0 0 auto;background:#fff;padding:0 4px 8px 0;border-bottom:1px solid #eee;margin-bottom:8px;border-radius:32px 32px 0 0}.edu-cocreate-work-head{display:flex;justify-content:space-between;align-items:center;padding:10px 2px 8px}.edu-cocreate-work-brand{display:flex;align-items:center;gap:8px}.edu-cocreate-work-avatar{width:26px;height:26px;border-radius:8px;background:#171717;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}.edu-cocreate-work-brand b{display:block;font-size:13px}.edu-cocreate-work-brand span{display:block;font-size:10.5px;color:#8b8a85}.edu-cocreate-board-body{flex:1 1 auto;min-height:0;overflow:auto;padding:0 4px 14px 0}.edu-cocreate-tabs{display:flex;gap:6px;margin-bottom:0;flex-wrap:wrap;background:#fff;padding:0 0 8px}\n.edu-cocreate-tabs button{border:1px solid #dededb;background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}\n.edu-cocreate-tabs button.on{background:#171717;color:#fff;border-color:#171717}\n.edu-cocreate-section-strip{display:flex;align-items:stretch;gap:8px;margin-top:2px}.edu-cocreate-sections{flex:1 1 auto;min-width:0;display:flex;gap:6px;overflow:auto;padding-bottom:4px;scrollbar-width:thin}.edu-cocreate-add-frozen{flex:0 0 auto;display:flex;align-items:center;justify-content:center;min-width:104px;padding:0 12px;border:1px dashed #d7d7d2;border-radius:9px;background:#fafaf8;color:#5c5c5a;font-size:12px;cursor:pointer;position:sticky;right:0;z-index:2}.edu-cocreate-add-frozen:hover{border-color:#171717;color:#171717;background:#f4f4f2}.edu-cocreate-dropzones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.edu-cocreate-dropzone{padding:11px 10px;border:1px dashed #d7d7d2;border-radius:22px;background:#fafaf8;color:#8b8a85;text-align:center;font-size:12px;transition:background-color .16s ease,border-color .16s ease,color .16s ease}.edu-cocreate-dropzone.is-delete.is-active{border-color:#b42318;background:#fff8f6;color:#b42318}.edu-cocreate-dropzone.is-edit.is-active{border-color:#171717;background:#f4f4f2;color:#171717}.edu-cocreate-integrity-warning{margin:8px 0;padding:11px 13px;border:1px solid #e8b4ae;border-left:4px solid #b42318;border-radius:14px;background:#fff8f6;color:#7a271a;font-size:12px;line-height:1.65}.edu-cocreate-integrity-warning b{display:block;margin-bottom:2px;color:#b42318}.edu-cocreate-integrity-warning ul{margin:4px 0 0 18px;padding:0}\n.edu-cocreate-section{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;min-width:82px;padding:7px 8px;border:1px solid #e4e4e1;border-radius:9px;background:#fff;text-align:left;cursor:pointer;font-size:11px;color:#5c5c5a}\n.edu-cocreate-section.on{border-color:#171717;box-shadow:inset 0 0 0 1px #171717}\n.edu-cocreate-section.done{background:#f5f5f4;color:#171717}\n.edu-cocreate-section b{font-size:12px;color:#171717}\n.edu-cocreate-section small{font-size:10px;color:#8b8a85}.edu-cocreate-add-section{align-items:center;justify-content:center;min-width:76px;border-style:dashed;color:#77766f}.edu-cocreate-add-section b{font-size:18px;line-height:1}.edu-cocreate-trash{margin-top:8px;padding:12px;border:1px dashed #d7d7d2;border-radius:32px;background:#fafaf8;color:#8b8a85;text-align:center;font-size:12px;transition:background-color .16s ease,border-color .16s ease,color .16s ease}.edu-cocreate-trash.is-active{border-color:#b42318;background:#fff8f6;color:#b42318}.edu-cocreate-modal-backdrop{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(23,23,23,.28);padding:20px}.edu-cocreate-modal{width:min(420px,100%);padding:18px;box-sizing:border-box}.edu-cocreate-modal h3{margin:0 0 6px}.edu-cocreate-fireworks{position:fixed;inset:0;z-index:65;pointer-events:none;background:rgba(0,0,0,.10)}.edu-cocreate-fireworks i{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.9);animation:edu-firework 1200ms cubic-bezier(.15,.75,.3,1) forwards}@keyframes edu-firework{0%{transform:translate(-50%,-50%) scale(.6);opacity:1}100%{transform:translate(calc(-50% + var(--tx)),calc(-50% + var(--ty))) scale(.15);opacity:0}}.edu-cocreate-toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;background:#171717;color:#fff;padding:12px 20px;border-radius:16px;font-size:14px;font-weight:500;box-shadow:0 18px 40px -16px rgba(0,0,0,.45);animation:edu-cocreate-toast-in .18s ease-out}@keyframes edu-cocreate-toast-in{from{opacity:0;transform:translate(-50%,-46%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}.edu-cocreate-section.is-sortable{touch-action:none;user-select:none;cursor:grab}.edu-cocreate-section.is-dragging{opacity:.55;border-style:dashed}.edu-cocreate-section.is-drag-over{border-color:#171717;box-shadow:0 0 0 2px #17171722}.edu-cocreate-drag-hint{color:#a3a29d}.edu-cocreate-subpage{min-height:100%;padding:4px 2px}.edu-cocreate-subpage h3{margin:0 0 4px;font-size:16px}.edu-cocreate-subpage .edu-card{margin-top:12px;max-width:640px}.edu-item.is-draft{background:#f7f7f4;border-left:3px solid #171717;padding-left:8px;box-shadow:inset 0 0 0 1px #e7e7e2}.edu-template-element{display:inline-flex;align-items:center;gap:4px;background:#f2f2ef;border:1px solid #e4e4e0;color:#4b4b47}.edu-template-element button{border:0;background:transparent;color:#8b8a85;font-size:13px;line-height:1;padding:0 1px;cursor:pointer}.edu-template-element button:hover{color:#b42318}.edu-cocreate-export-warning{margin-top:10px;padding:10px 11px;border:1px solid #c9c8c2;border-left:3px solid #171717;border-radius:8px;background:#fafaf8;font-size:12px;line-height:1.55}\n.edu-cocreate-question{padding:10px 0;border-top:1px solid #eee}\n.edu-cocreate-answer{margin-top:6px;padding:7px 9px;background:#f5f5f4;border-radius:8px;font-size:12px;white-space:pre-wrap}\n.edu-cocreate-block{padding:9px 10px;border:1px solid #e8e8e5;border-radius:10px;margin:8px 0;background:#fff}\n.edu-cocreate-block>div:first-child{font-size:13px;line-height:1.6}\n.edu-cocreate-evidence{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}\n.edu-cocreate-evidence .edu-tag{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.edu-cocreate-analysis{margin-top:8px;padding:9px 10px;border-left:2px solid #171717;background:#fafafa;font-size:12px;line-height:1.6}\n.edu-cocreate-analysis p{margin:0 0 4px}\n.edu-cocreate-check{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:7px 0;border-top:1px solid #eee;font-size:12px}\n.edu-cocreate-check b{min-width:72px}.edu-cocreate-check span{font-size:11px;padding:1px 5px;border-radius:5px;background:#f0f0ed}\n.edu-cocreate-check.fail span{background:#171717;color:#fff}.edu-cocreate-check small{display:block;width:100%;color:#6b6b68;font-size:11px}\n@media(max-width:1000px){.edu-cocreate-layout{display:flex;flex-direction:column;height:auto}.edu-cocreate-chat,.edu-cocreate-board{height:auto}.edu-cocreate-chat-list{max-height:40vh}}\n@media(prefers-reduced-motion:reduce){.edu-cocreate *{transition:none!important}}\n";
+		const CO_CREATE_CSS = ".edu-cocreate{display:flex;flex-direction:column;gap:14px;max-width:1280px;margin:0 auto;padding:24px 32px 40px;box-sizing:border-box}\n.edu-cocreate-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}\n.edu-cocreate-head h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}\n.edu-cocreate-layout{display:grid;grid-template-columns:minmax(300px,.78fr) minmax(0,1.7fr);gap:16px;align-items:stretch;height:calc(100vh - 210px);min-height:520px}\n.edu-cocreate-chat{min-width:0;height:100%;padding:0;overflow:hidden;display:flex;flex-direction:column}\n.edu-cocreate-chat-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding:2px 0}\n.edu-cocreate-msg{padding:8px 10px;border-radius:10px;background:#f5f5f4;font-size:12.5px;line-height:1.5}\n.edu-cocreate-msg.is-teacher{background:#171717;color:#fff;margin-left:24px}\n.edu-cocreate-msg-role{font-size:10.5px;opacity:.6;margin-bottom:3px}\n.edu-cocreate-msg-text{white-space:pre-wrap;overflow-wrap:anywhere}\n.edu-cocreate-board{height:100%;overflow:hidden;min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid #e7e7e3;border-radius:32px;box-shadow:0 2px 10px rgba(0,0,0,.04);padding:14px 16px 0;box-sizing:border-box;transition:box-shadow .3s ease,transform .3s cubic-bezier(.22,1,.36,1);transform:translateZ(0)}.edu-cocreate-board-head{flex:0 0 auto;background:#fff;padding:0 4px 8px 0;border-bottom:1px solid #eee;margin-bottom:8px;border-radius:32px 32px 0 0}.edu-cocreate-work-head{display:flex;justify-content:space-between;align-items:center;padding:10px 2px 8px}.edu-cocreate-work-brand{display:flex;align-items:center;gap:8px}.edu-cocreate-work-avatar{width:26px;height:26px;border-radius:8px;background:#171717;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}.edu-cocreate-work-brand b{display:block;font-size:13px}.edu-cocreate-work-brand span{display:block;font-size:10.5px;color:#8b8a85}.edu-cocreate-board-body{flex:1 1 auto;min-height:0;overflow:auto;padding:0 4px 14px 0}.edu-cocreate-tabs{display:flex;gap:6px;margin-bottom:0;flex-wrap:wrap;background:#fff;padding:0 0 8px}\n.edu-cocreate-tabs button{border:1px solid #dededb;background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}\n.edu-cocreate-tabs button.on{background:#171717;color:#fff;border-color:#171717}\n.edu-cocreate-section-strip{display:flex;align-items:stretch;gap:8px;margin-top:2px}.edu-cocreate-sections{flex:1 1 auto;min-width:0;display:flex;gap:6px;overflow:auto;padding-bottom:4px;scrollbar-width:thin}.edu-cocreate-add-frozen{flex:0 0 auto;display:flex;align-items:center;justify-content:center;min-width:104px;padding:0 12px;border:1px dashed #d7d7d2;border-radius:9px;background:#fafaf8;color:#5c5c5a;font-size:12px;cursor:pointer;position:sticky;right:0;z-index:2}.edu-cocreate-add-frozen:hover{border-color:#171717;color:#171717;background:#f4f4f2}.edu-cocreate-dropzones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.edu-cocreate-dropzone{padding:11px 10px;border:1px dashed #d7d7d2;border-radius:22px;background:#fafaf8;color:#8b8a85;text-align:center;font-size:12px;transition:background-color .16s ease,border-color .16s ease,color .16s ease}.edu-cocreate-dropzone.is-delete.is-active{border-color:#b42318;background:#fff8f6;color:#b42318}.edu-cocreate-dropzone.is-edit.is-active{border-color:#171717;background:#f4f4f2;color:#171717}.edu-cocreate-integrity-warning{margin:8px 0;padding:11px 13px;border:1px solid #e8b4ae;border-left:4px solid #b42318;border-radius:14px;background:#fff8f6;color:#7a271a;font-size:12px;line-height:1.65}.edu-cocreate-integrity-warning b{display:block;margin-bottom:2px;color:#b42318}.edu-cocreate-integrity-warning ul{margin:4px 0 0 18px;padding:0}\n.edu-cocreate-section{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;min-width:82px;padding:7px 8px;border:1px solid #e4e4e1;border-radius:9px;background:#fff;text-align:left;cursor:pointer;font-size:11px;color:#5c5c5a}\n.edu-cocreate-section.on{border-color:#171717;box-shadow:inset 0 0 0 1px #171717}\n.edu-cocreate-section.done{background:#f5f5f4;color:#171717}\n.edu-cocreate-section b{font-size:12px;color:#171717}\n.edu-cocreate-section small{font-size:10px;color:#8b8a85}.edu-cocreate-add-section{align-items:center;justify-content:center;min-width:76px;border-style:dashed;color:#77766f}.edu-cocreate-add-section b{font-size:18px;line-height:1}.edu-cocreate-trash{margin-top:8px;padding:12px;border:1px dashed #d7d7d2;border-radius:32px;background:#fafaf8;color:#8b8a85;text-align:center;font-size:12px;transition:background-color .16s ease,border-color .16s ease,color .16s ease}.edu-cocreate-trash.is-active{border-color:#b42318;background:#fff8f6;color:#b42318}.edu-cocreate-modal-backdrop{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(23,23,23,.28);padding:20px}.edu-cocreate-modal{width:min(420px,100%);padding:18px;box-sizing:border-box}.edu-cocreate-modal h3{margin:0 0 6px}.edu-cocreate-fireworks{position:fixed;inset:0;z-index:65;pointer-events:none;background:rgba(0,0,0,.10)}.edu-cocreate-fireworks i{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.9);animation:edu-firework 1200ms cubic-bezier(.15,.75,.3,1) forwards}@keyframes edu-firework{0%{transform:translate(-50%,-50%) scale(.6);opacity:1}100%{transform:translate(calc(-50% + var(--tx)),calc(-50% + var(--ty))) scale(.15);opacity:0}}.edu-cocreate-toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;background:#171717;color:#fff;padding:12px 20px;border-radius:16px;font-size:14px;font-weight:500;box-shadow:0 18px 40px -16px rgba(0,0,0,.45);animation:edu-cocreate-toast-in .18s ease-out}@keyframes edu-cocreate-toast-in{from{opacity:0;transform:translate(-50%,-46%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}.edu-cocreate-section.is-sortable{touch-action:none;user-select:none;cursor:grab}.edu-cocreate-section.is-dragging{opacity:.55;border-style:dashed}.edu-cocreate-section.is-drag-over{border-color:#171717;box-shadow:0 0 0 2px #17171722}.edu-cocreate-drag-hint{color:#a3a29d}.edu-cocreate-subpage{min-height:100%;padding:4px 2px}.edu-cocreate-subpage h3{margin:0 0 4px;font-size:16px}.edu-cocreate-subpage .edu-card{margin-top:12px;max-width:640px}.edu-item.is-draft{background:#f7f7f4;border-left:3px solid #171717;padding-left:8px;box-shadow:inset 0 0 0 1px #e7e7e2}.edu-template-element{display:inline-flex;align-items:center;gap:4px;background:#f2f2ef;border:1px solid #e4e4e0;color:#4b4b47}.edu-template-remove{border:1px solid #dddcd6;background:#fff;border-radius:999px;color:#8b8a85;font-size:10px;line-height:1.2;padding:2px 6px;cursor:pointer}.edu-template-remove:hover{color:#b42318;border-color:#e7c4c0}.edu-cocreate-export-warning{margin-top:10px;padding:10px 11px;border:1px solid #c9c8c2;border-left:3px solid #171717;border-radius:8px;background:#fafaf8;font-size:12px;line-height:1.55}\n.edu-cocreate-question{padding:10px 0;border-top:1px solid #eee}\n.edu-cocreate-answer{margin-top:6px;padding:7px 9px;background:#f5f5f4;border-radius:8px;font-size:12px;white-space:pre-wrap}\n.edu-cocreate-block{padding:9px 10px;border:1px solid #e8e8e5;border-radius:10px;margin:8px 0;background:#fff}\n.edu-cocreate-block>div:first-child{font-size:13px;line-height:1.6}\n.edu-cocreate-evidence{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}\n.edu-cocreate-evidence .edu-tag{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.edu-cocreate-analysis{margin-top:8px;padding:9px 10px;border-left:2px solid #171717;background:#fafafa;font-size:12px;line-height:1.6}\n.edu-cocreate-analysis p{margin:0 0 4px}\n.edu-cocreate-check{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:7px 0;border-top:1px solid #eee;font-size:12px}\n.edu-cocreate-check b{min-width:72px}.edu-cocreate-check span{font-size:11px;padding:1px 5px;border-radius:5px;background:#f0f0ed}\n.edu-cocreate-check.fail span{background:#171717;color:#fff}.edu-cocreate-check small{display:block;width:100%;color:#6b6b68;font-size:11px}\n@media(max-width:1000px){.edu-cocreate-layout{display:flex;flex-direction:column;height:auto}.edu-cocreate-chat,.edu-cocreate-board{height:auto}.edu-cocreate-chat-list{max-height:40vh}}\n@media(prefers-reduced-motion:reduce){.edu-cocreate *{transition:none!important}}\n";
 
 		function ensureStyle() {
 			let homework = document.getElementById("edu-homework-question-style");
@@ -3746,6 +3746,17 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 		// ---------- 作业 ----------
 
 
+		function ChatTime({ value }) {
+			const [detail, setDetail] = React.useState(false);
+			let text = "";
+			try {
+				const date = new Date(value);
+				const dateText = date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+				text = detail ? (date.getFullYear() + "年" + (date.getMonth() + 1) + "月" + date.getDate() + "日 " + dateText) : dateText;
+			} catch (ignored) { text = ""; }
+			return h("button", { type: "button", className: "edu-cocreate-time", title: "切换时间显示", onClick: () => setDetail((current) => !current) }, text);
+		}
+
 		function Combo({ id, value, onChange, options, placeholder, ariaLabel }) {
 			const list = options || [];
 			const searchable = list.length > 5;
@@ -3754,7 +3765,21 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			const [open, setOpen] = React.useState(false);
 			const [typed, setTyped] = React.useState(false);
 			const [activeIndex, setActiveIndex] = React.useState(-1);
+			const anchorRef = React.useRef(null);
+			const [anchorRect, setAnchorRect] = React.useState(null);
 			const signature = list.map((item) => String(item.value)).join("|");
+			React.useEffect(() => {
+				if (!open) { setAnchorRect(null); return; }
+				const measure = () => {
+					if (!anchorRef.current) return;
+					const rect = anchorRef.current.getBoundingClientRect();
+					setAnchorRect({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+				};
+				measure();
+				window.addEventListener("resize", measure);
+				window.addEventListener("scroll", measure, true);
+				return () => { window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+			}, [open]);
 			React.useEffect(() => { setText(current ? current.label : ""); setTyped(false); }, [value, signature]);
 			const filtered = searchable && typed
 				? list.filter((item) => !text || item.label.includes(text) || String(item.value) === text)
@@ -3792,6 +3817,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			const optionId = (index) => id + "-option-" + index;
 			return h("div", { className: "edu-combo" },
 				h("input", {
+					ref: anchorRef,
 					id, className: "edu-input", value: text,
 					placeholder: searchable ? (placeholder || "输入或选择") : "请选择",
 					readOnly: !searchable,
@@ -3815,21 +3841,23 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 						if (hit) onChange(String(hit.value));
 					},
 				}),
-				open && filtered.length
-					? h("div", { className: "edu-combo-list", id: id + "-listbox", role: "listbox" },
-						filtered.slice(0, 100).map((item, index) =>
-							h("button", {
-								type: "button", key: item.value, id: optionId(index),
-								className: "edu-combo-item",
-								role: "option",
-								"aria-selected": String(item.value) === String(value) ? "true" : "false",
-								"data-active": index === activeIndex || String(item.value) === String(value) ? "true" : "false",
-								onMouseEnter: () => setActiveIndex(index),
-								onMouseDown: (event) => { event.preventDefault(); choose(item); },
-							}, item.label)))
-					: open && searchable
-						? h("div", { className: "edu-combo-list", id: id + "-listbox", role: "status" }, "无匹配结果")
-						: null);
+				open && anchorRect
+					? ReactDOM.createPortal(
+						filtered.length
+							? h("div", { className: "edu-combo-list", id: id + "-listbox", role: "listbox", style: { position: "fixed", top: anchorRect.top, left: anchorRect.left, width: anchorRect.width, zIndex: 2147483000 } },
+								filtered.slice(0, 100).map((item, index) =>
+									h("button", {
+										type: "button", key: item.value, id: optionId(index),
+										className: "edu-combo-item",
+										role: "option",
+										"aria-selected": String(item.value) === String(value) ? "true" : "false",
+										"data-active": index === activeIndex || String(item.value) === String(value) ? "true" : "false",
+										onMouseEnter: () => setActiveIndex(index),
+										onMouseDown: (event) => { event.preventDefault(); choose(item); },
+									}, item.label)))
+							: h("div", { className: "edu-combo-list", id: id + "-listbox", role: "status", style: { position: "fixed", top: anchorRect.top, left: anchorRect.left, width: anchorRect.width, zIndex: 2147483000 } }, "无匹配结果"),
+						document.body)
+					: null);
 		}
 
 		async function homeworkUploadFile(file) {
@@ -8682,7 +8710,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			".edu-cocreate-turn.is-teacher .edu-cocreate-turn-foot{justify-content:flex-end}\n" +
 			".edu-cocreate-quote-btn{border:0;background:none;padding:0;font-size:9.5px;color:#8b8a85;cursor:pointer;text-decoration:underline;text-underline-offset:2px}\n" +
 			".edu-cocreate-quote-btn:hover{color:#171717}\n" +
-			".edu-cocreate-quote-bar{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;margin-bottom:8px;padding:9px 11px;border:1px solid #deded9;border-left:3px solid #171717;border-radius:8px;background:#fafaf8}.edu-cocreate-quote-ref{display:block;width:100%;text-align:left;margin:5px 0 0;padding:6px 8px;border:0;border-left:2px solid #d3d2cc;border-radius:0 6px 6px 0;background:#f3f3f0;color:#96958f;font-size:11px;line-height:1.55;cursor:pointer}.edu-cocreate-quote-ref b{display:block;margin-bottom:2px;color:#aaa9a2;font-weight:500;font-size:10px}.edu-cocreate-quote-ref span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}.edu-cocreate-quote-ref:hover{background:#ecece8;color:#6b6a64}.edu-cocreate-turn.is-flash .edu-cocreate-bubble{animation:edu-chat-flash 1.4s ease}@keyframes edu-chat-flash{0%,100%{box-shadow:0 0 0 0 rgba(23,23,23,0)}20%{box-shadow:0 0 0 3px rgba(23,23,23,.18)}}\n" +
+			".edu-cocreate-quote-bar{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;margin-bottom:8px;padding:9px 11px;border:1px solid #deded9;border-left:3px solid #171717;border-radius:8px;background:#fafaf8}.edu-cocreate-quote-ref{display:block;width:100%;text-align:left;margin:4px 0 0;padding:5px 7px;border:0;border-left:2px solid #deddd8;border-radius:0 4px 4px 0;background:#f6f6f3;color:#a3a29b;font-size:10.5px;line-height:1.5;cursor:pointer}.edu-cocreate-quote-ref span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}.edu-cocreate-quote-ref:hover{background:#efefeb;color:#7a7972}.edu-cocreate-time{border:0;background:none;padding:0;color:#a3a29d;font-size:10.5px;line-height:1.4;cursor:pointer}.edu-cocreate-time:hover{color:#6b6b68;text-decoration:underline}.edu-cocreate-turn.is-flash .edu-cocreate-bubble{animation:edu-chat-flash 1.4s ease}@keyframes edu-chat-flash{0%,100%{box-shadow:0 0 0 0 rgba(23,23,23,0)}20%{box-shadow:0 0 0 3px rgba(23,23,23,.18)}}\n" +
 			".edu-cocreate-quote-text{font-size:11.5px;color:#55544f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n" +
 			".edu-cocreate-quote-actions{display:flex;gap:6px;flex-wrap:wrap}.edu-cocreate-turn.is-selectable .edu-cocreate-bubble{cursor:pointer;border:1px solid #c9c8c2;box-shadow:0 0 0 2px #f4f4f1;transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}.edu-cocreate-turn.is-selectable .edu-cocreate-bubble:hover{border-color:#171717;box-shadow:0 0 0 2px #e8e8e3;transform:translateY(-1px);background:#efefeb}.edu-cocreate-turn.is-teacher.is-selectable .edu-cocreate-bubble:hover{background:#2a2a2a;border-color:#fff;box-shadow:0 0 0 2px #444}.edu-cocreate-turn.is-teacher.is-selectable .edu-cocreate-bubble{border-color:#6b6b68;box-shadow:0 0 0 2px #d8d8d3}.edu-cocreate-turn.is-selected .edu-cocreate-bubble{outline:2px solid #171717;outline-offset:2px}.edu-cocreate-select-hint{font-size:9.5px;color:#8b8a85}.edu-cocreate-chat-actionbar{padding:10px 12px;border-top:1px solid #eee;background:#fafaf8;display:flex;flex-direction:column;gap:7px}\n" +
 			".edu-cocreate-mapping-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:8px}\n" +
@@ -8703,8 +8731,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			return { tx: Math.round(Math.cos(angle) * distance), ty: Math.round(Math.sin(angle) * distance), delay: (index % 4) * 30 };
 		});
 		const CO_CREATE_COURSE_TYPES = ["字词积累", "古诗词", "文言文", "叙事类现代文", "说明类现代文", "议论类现代文", "写作课", "名著阅读", "口语交际", "综合性学习", "单元整合", "试卷讲评", "写字书法"];
-		const CO_CREATE_TEXTBOOKS = ["统编版（2024）", "统编版", "人教版", "北师大版", "苏教版", "沪教版", "鄂教版", "冀教版", "湘教版", "鲁教版", "长春版", "语文版", "其他"];
-		const CO_CREATE_SECTION_STATUS = { auto: "自动", locked: "还没到", asking: "请回答", drafting: "可生成初稿", reviewing: "读初稿并定稿", confirmed: "已完成", skipped: "已跳过" };
+		const CO_CREATE_TEXTBOOKS = ["统编版", "人教版", "北师大版", "苏教版", "沪教版", "鄂教版", "冀教版", "湘教版", "鲁教版", "长春版", "语文版", "其他"];
+		const CO_CREATE_SECTION_STATUS = { auto: "自动", locked: "还没到", asking: "请回答", drafting: "可生成初稿", reviewing: "读初稿，进入下一节", confirmed: "已完成", skipped: "已跳过" };
 		const CO_CREATE_LAYER_LABEL = { 1: "更细致", 2: "标准", 3: "标准", 4: "精简" };
 		const CO_CREATE_LESSON_STATUS = { collecting: "收集预设", drafting: "逐节共创", checking: "体检", generating: "生成中", done: "已生成", archived: "已保存模板" };
 
@@ -8806,7 +8834,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				if (!items.length) return;
 				setSetup((current) => {
 					const found = items.find((item) => String(item.id) === String(current.class_id)) || items[0];
-					const fallbackTextbook = ((settings.data && settings.data.default_textbook) || "统编版（2024）");
+					const fallbackTextbook = ((settings.data && settings.data.default_textbook) || "统编版");
 					return { ...current, class_id: String(found.id), class_name: found.name || "", grade: found.grade || current.grade || "", textbook: found.textbook || current.textbook || fallbackTextbook };
 				});
 			}, [classes.data]);
@@ -9127,7 +9155,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							h("label", { className: "edu-field", style: { flex: "2 1 280px" } }, h("span", null, "学校"),
 								h("input", { className: "edu-input", value: settingsDraft.school || "", onChange: (event) => setSettingsDraft({ ...settingsDraft, school: event.target.value }) })),
 							h("label", { className: "edu-field", style: { flex: "1 1 220px" } }, h("span", null, "教材版本"),
-								h("input", { className: "edu-input", value: settingsDraft.default_textbook || "", placeholder: "如：统编版（2024）", onChange: (event) => setSettingsDraft({ ...settingsDraft, default_textbook: event.target.value }) })))),
+								h(Combo, { id: "settings-textbook", value: settingsDraft.default_textbook || "", ariaLabel: "默认教材版本", placeholder: "未设置", options: [{ value: "", label: "未设置" }, ...CO_CREATE_TEXTBOOKS.map((item) => ({ value: item, label: item }))], onChange: (value) => setSettingsDraft({ ...settingsDraft, default_textbook: value }) })))),
 					h("div", { className: "edu-card", style: { marginTop: "12px" } },
 						h("h3", null, "默认教案"),
 						h("div", { className: "edu-row" },
@@ -9177,12 +9205,12 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							h("select", { className: "edu-select", value: setup.class_id, onChange: (event) => {
 								const items = (classes.data && classes.data.items) || [];
 								const found = items.find((item) => String(item.id) === event.target.value);
-								const fallbackTextbook = ((settings.data && settings.data.default_textbook) || "统编版（2024）");
+								const fallbackTextbook = ((settings.data && settings.data.default_textbook) || "统编版");
 								setSetup({ ...setup, class_id: event.target.value, class_name: found ? found.name : "", grade: found ? found.grade || setup.grade : setup.grade, textbook: (found && found.textbook) || fallbackTextbook });
 							} }, ((classes.data && classes.data.items) || []).map((item) => h("option", { key: item.id, value: String(item.id) }, item.name))),
 							h("small", { className: "edu-meta" }, [setup.grade, setup.subject].filter(Boolean).join(" · "))),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "教材版本"),
-							h(Combo, { id: "co-textbook", value: setup.textbook || "统编版（2024）", onChange: (value) => setSetup({ ...setup, textbook: value }), ariaLabel: "教材版本", options: (CO_CREATE_TEXTBOOKS.includes(setup.textbook) ? CO_CREATE_TEXTBOOKS : [setup.textbook, ...CO_CREATE_TEXTBOOKS]).filter(Boolean).map((item) => ({ value: item, label: item })) })),
+							h(Combo, { id: "co-textbook", value: setup.textbook || "统编版", onChange: (value) => setSetup({ ...setup, textbook: value }), ariaLabel: "教材版本", options: (CO_CREATE_TEXTBOOKS.includes(setup.textbook) ? CO_CREATE_TEXTBOOKS : [setup.textbook, ...CO_CREATE_TEXTBOOKS]).filter(Boolean).map((item) => ({ value: item, label: item })) })),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "课型"),
 							h(Combo, { id: "co-course-type", value: setup.course_type, onChange: (value) => setSetup({ ...setup, course_type: value }), ariaLabel: "课型", options: CO_CREATE_COURSE_TYPES.map((item) => ({ value: item, label: item })) })),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "课时"),
@@ -9217,8 +9245,8 @@ h(ErrorLine, { error: error }),
 							return h("li", { key: item.id, className: "edu-item" + (isDraft ? " is-draft" : ""), style: { cursor: "pointer" }, onClick: () => load(item.id) },
 								h("div", null, item.topic || "未命名课题", h("span", { className: "edu-tag" }, isDraft ? "未完成草稿" : (CO_CREATE_LESSON_STATUS[item.status] || item.status))),
 								h("div", { className: "edu-meta" }, [item.grade, item.subject, String(item.updated_at || "").replace("T", " ").slice(0, 16)].filter(Boolean).join(" · ")),
-								elements.length || item.reflection_saved ? h("div", { className: "edu-row", style: { marginTop: "6px", gap: "5px" } },
-									elements.map((kind) => h("span", { key: kind, className: "edu-tag edu-template-element" }, TEMPLATE_ELEMENT_LABELS[kind] || kind, h("button", { type: "button", "aria-label": "删除" + (TEMPLATE_ELEMENT_LABELS[kind] || kind), onClick: (event) => { event.stopPropagation(); removeTemplateElement(item, kind); } }, "×"))),
+								elements.length || item.reflection_saved ? h("div", { className: "edu-row", style: { marginTop: "6px", gap: "5px", justifyContent: "flex-end" } },
+									elements.map((kind) => h("span", { key: kind, className: "edu-tag edu-template-element" }, TEMPLATE_ELEMENT_LABELS[kind] || kind, h("button", { type: "button", className: "edu-template-remove", "aria-label": "移除" + (TEMPLATE_ELEMENT_LABELS[kind] || kind), onClick: (event) => { event.stopPropagation(); removeTemplateElement(item, kind); } }, "移除"))),
 									item.reflection_saved ? h("span", { className: "edu-tag" }, "已保存反思") : null) : null);
 						}))) : null);
 			}
@@ -9229,14 +9257,14 @@ h(ErrorLine, { error: error }),
 			const presetCount = (state.presets || []).filter((item) => item.value && item.value !== "待确认" && item.value !== "待定课题").length;
 			const confirmedCount = sections.filter((item) => item.status === "confirmed").length;
 			const loopSections = sections.filter((item) => [3, 4, 5, 6, 7, 8, 9].includes(Number(item.id)) || item.custom);
-			const settledCount = loopSections.filter((item) => ["confirmed", "skipped"].includes(item.status)).length;
+			const settledCount = loopSections.filter((item) => ["confirmed", "skipped"].includes(item.status) || item.advanced).length;
 			const isSettled = (loopSections.length > 0 && settledCount >= loopSections.length) || ["done", "archived"].includes(state.status);
 			const answered = (section.questions || []).some((item) => item.answer);
 			const hasDraft = !!(section.draft && (section.draft.blocks || []).length);
 			const sectionDone = ["confirmed", "skipped"].includes(section.status);
 			const sectionAuto = section.status === "auto";
 			const stage = sectionAuto ? "auto" : sectionDone ? "done" : hasDraft ? "review" : answered ? "draft" : section.status === "locked" ? "locked" : "answer";
-			const stepLabels = ["回答", "初稿", "定稿", "下一节"];
+			const stepLabels = ["回答", "初稿", "进入下一节", "生成教案"];
 			const activeStep = isSettled ? 3 : stage === "answer" ? 0 : stage === "draft" ? 1 : stage === "review" ? 2 : stage === "done" ? 3 : -1;
 			const currentSection = sections.find((item) => Number(item.id) === Number(state.meta.current_section)) || section;
 			const selectedIndex = Math.max(0, displaySections.findIndex((item) => Number(item.id) === Number(selected)));
@@ -9261,10 +9289,6 @@ h(ErrorLine, { error: error }),
 				target.classList.add("is-flash");
 				setTimeout(() => target.classList.remove("is-flash"), 1400);
 			};
-			const chatTime = (value) => {
-				try { return new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }); }
-				catch (ignored) { return ""; }
-			};
 			const chat = h("div", { className: "edu-card edu-cocreate-chat" },
 				h("div", { className: "edu-cocreate-chat-head" },
 					h("div", { className: "edu-cocreate-chat-brand" },
@@ -9280,8 +9304,8 @@ h(ErrorLine, { error: error }),
 						h("span", { className: "edu-cocreate-turn-avatar" }, teacher ? "我" : "AI"),
 						h("div", { className: "edu-cocreate-turn-main" },
 							h("div", { className: "edu-cocreate-bubble", onClick: selectable ? () => selectChatMessage(message) : undefined }, message.text),
-							explainQuestion ? h("button", { type: "button", className: "edu-cocreate-quote-ref", onClick: () => scrollToChatMessage(explainQuestion.id) }, h("b", null, "引用问题"), h("span", null, explainQuestion.text)) : null,
-							h("div", { className: "edu-cocreate-turn-foot" }, h("span", null, chatTime(message.at)))));
+							explainQuestion ? h("button", { type: "button", className: "edu-cocreate-quote-ref", onClick: () => scrollToChatMessage(explainQuestion.id) }, h("span", null, explainQuestion.text)) : null,
+							h("div", { className: "edu-cocreate-turn-foot" }, h(ChatTime, { value: message.at }))));
 				})),
 				quotedMessage ? h("div", { className: "edu-cocreate-chat-actionbar" },
 					h("div", { className: "edu-cocreate-quote-text" }, (quotedMessage.type === "answer" ? "教师回答：" : "AI 问题：") + String(quotedMessage.text || "").slice(0, 80)),
@@ -9296,7 +9320,7 @@ h(ErrorLine, { error: error }),
 							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("rephrase_question") }, "换个问法"),
 							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("explain_question") }, "解释问题")
 						]))) : null,
-				h("div", { className: "edu-cocreate-chat-foot" }, "AI 先问再写；是否定稿由你决定"));
+				h("div", { className: "edu-cocreate-chat-foot" }, "AI 先问再写；进入下一节后仍可返回修改"));
 
 			const integrityWarnings = (state.sections || []).map((item) => item.integrity_warning).filter((item) => item && item.affected);
 			const sectionBar = h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center", marginBottom: "8px" } },
@@ -9413,10 +9437,9 @@ h(ErrorLine, { error: error }),
 								h("p", null, analysis.understood),
 								h("p", null, "我认为好的：" + (analysis.good || []).join("；")),
 								h("p", null, "风险：" + (analysis.risk || []).join("；")),
-								h("p", null, "可选改法：" + (analysis.options || []).map((item) => item.text + "（收益：" + item.benefit + "；代价：" + item.cost + "）").join("；"))) : null,
-							h("div", { className: "edu-row", style: { marginTop: "8px" } },
-								h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "本节的取舍理由（选填）", value: rationale, onChange: (event) => setRationale(event.target.value) }),
-								h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: confirm }, "定稿"))) : null,
+								h("p", null, "可选改法：" + (analysis.options || []).map((item) => item.text + "（收益：" + item.benefit + "；代价：" + item.cost + "）").join("；"))) : null) : null,
+						stage === "review" || stage === "done" ? h("div", { className: "edu-cocreate-advance-row" },
+							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || isSettled, onClick: advance }, "进入下一节")) : null,
 						checks.length && isSettled ? h("details", { className: "edu-cocreate-checks" },
 							h("summary", null, "体检 · 关键结构 " + (mandatoryChecks.length - blockingChecks.length) + "/" + mandatoryChecks.length + " · 建议 " + (optionalChecks.length - (failedChecks.length - blockingChecks.length)) + "/" + optionalChecks.length),
 							h("div", { className: "edu-row", style: { justifyContent: "flex-end", marginTop: "6px" } }, h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: runCheck }, "再查一次")),
@@ -9448,8 +9471,6 @@ h(ErrorLine, { error: error }),
 										h("input", { type: "checkbox", checked: override, onChange: (event) => setOverride(event.target.checked) }), "我已知晓，强制导出")) : null,
 								(failedChecks.length - blockingChecks.length) > 0 ? h("p", { className: "edu-meta", style: { marginTop: "8px" } }, "另有 " + (failedChecks.length - blockingChecks.length) + " 条建议未通过，不影响生成。") : null,
 								h("button", { className: "edu-btn edu-btn-sm", style: { marginTop: "8px" }, disabled: busy || (blockingChecks.length > 0 && !override), onClick: generate }, blockingChecks.length ? "强制导出草稿" : "生成教案 .docx"))) : null),
-					!isSettled && stage === "done" ? h("div", { className: "edu-cocreate-next-section" },
-						h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: advance }, "进入下一节")) : null,
 				);
 
 			const editModal = editingSection ? h("div", { className: "edu-cocreate-modal-backdrop", onClick: () => setEditingSection(null) },
