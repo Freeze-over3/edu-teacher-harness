@@ -752,7 +752,7 @@ const CLASSROOM_ART = (function () {
         rowS += rect(x + 2, y - 6, L.DW - 4, L.ROW - 4, 10, 'transparent', { 'class': 'hit' });
         rowS += '<g class="desk-g">' + desk(L, x, y);
         if (v.tint) rowS += rect(x, y, L.DW, L.DD, 3, v.tint, { 'class': 'tint' });
-        rowS += deskProps(x, y, L.DW, hash(key + (st ? st.id : '')));
+        if (data.mode !== "grade") rowS += deskProps(x, y, L.DW, hash(key + (st ? st.id : '')));
         rowS += '</g>';
         if (st) {
           rowS += txt(cx, y + 12.5, escx(st.name), { 'class': 'lbl', 'text-anchor': 'middle' });
@@ -6432,13 +6432,6 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 		}
 
 
-		function MonthlyReviewPanel({ classId, studentName }) {
-			return h("div", { className: "edu-iframe-monthly" },
-				h("div", { className: "edu-card edu-analysis-card" },
-					h("h3", null, "情意自评" + (studentName ? " · " + studentName : "")),
-					h(SurveyLaunchPanel, { classId })));
-		}
-
 		// ---------------------------------------------------------------------------
 		// 班级育人：原 iframe 教室页的 React 原生实现
 		// 复用原教室页的 SVG 场景生成器与 CSS，保留座位图、班级切换、首页/成绩/排座
@@ -6513,6 +6506,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 				teacher: { gender: state.settings.teacher.gender, label: state.settings.teacher.name + " · 班主任" },
 				board: {},
 				seatNos: mode === "seat",
+				mode,
 			});
 		}
 
@@ -6578,7 +6572,7 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 		})();
 		const records = (state.records || []).filter((record) => record.sid === sid).sort((a, b) => String(a.date) < String(b.date) ? 1 : -1);
 		const parents = demo.parents || [];
-		const tabList = [["overview", "概览"], ["profile", "档案"], ["scores", "成绩"], ["analysis", "学情分析"], ["monthly", "月度点评"]]
+		const tabList = [["overview", "概览"], ["profile", "档案"], ["scores", "成绩"], ["analysis", "学情分析"]]
 			.filter(([key]) => key !== "analysis" || !!realId);
 
 		const trendChart = () => {
@@ -6734,7 +6728,6 @@ function ClassroomStudentDrawer({ state, sid, classId, onClose, onDiagnosis }) {
 		else if (tab === "profile") body = profile();
 		else if (tab === "scores") body = scores();
 		else if (tab === "analysis") body = realId ? h(SixDimensionCard, { classId, studentId: realId, studentName: demo.name }) : h("div", { className: "panel" }, h("div", { className: "empty" }, "该座位还没有绑定真实学生"));
-		else if (tab === "monthly") body = h(MonthlyReviewPanel, { classId, studentName: demo.name });
 
 		const onTabKeyDown = (event) => {
 			const keys = tabList.map(([key]) => key);
@@ -7359,7 +7352,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		function ClassroomNative({ classId, className, classItems, onClassChange, studentItems }) {
 			const hostRef = React.useRef(null);
 			const [analysisOpen, setAnalysisOpen] = React.useState(false);
-			const [scoreOpen, setScoreOpen] = React.useState(false);
 			const rootRef = React.useRef(null);
 			const propsRef = React.useRef({ classId, className, classItems, onClassChange, studentItems });
 			propsRef.current = { classId, className, classItems, onClassChange, studentItems };
@@ -7499,14 +7491,10 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					h("span", null, "班级"),
 					h("select", { className: "edu-select", value: classId, onChange: (event) => { if (onClassChange) onClassChange(event.target.value); } },
 						classItems.map((item) => h("option", { key: item.id, value: item.id }, item.name))),
-					h("button", { type: "button", className: "edu-btn edu-btn-sm", disabled: !classId, onClick: () => setAnalysisOpen(true) }, "班级学情"),
-					h("button", { type: "button", className: "edu-btn edu-btn-sm", disabled: !classId, onClick: () => setScoreOpen(true) }, "成绩诊断")),
+					h("button", { type: "button", className: "edu-btn edu-btn-sm", disabled: !classId, onClick: () => setAnalysisOpen(true) }, "班级学情")),
 				h("div", { ref: hostRef, style: { position: "absolute", inset: 0, overflow: "hidden", borderRadius: "20px" } }),
 				analysisOpen && classId
 					? h(ClassroomAnalysisDialog, { classId, className, onClose: () => setAnalysisOpen(false) })
-					: null,
-				scoreOpen && classId
-					? h(ScoreDiagnosisOverlay, { initialClassId: classId, onClose: () => setScoreOpen(false) })
 					: null);
 		}
 
