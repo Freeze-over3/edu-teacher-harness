@@ -6,7 +6,39 @@ window.__ModuleLoader__.load({
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 		const React = require("react");
 		const ReactDOM = require("react-dom");
-		const h = React.createElement;
+		const nativeH = React.createElement;
+		const selectOptionText = (node) => {
+			if (node == null || node === false) return "";
+			if (Array.isArray(node)) return node.map(selectOptionText).join("");
+			if (typeof node === "string" || typeof node === "number") return String(node);
+			return node.props ? selectOptionText(node.props.children) : "";
+		};
+		const collectSelectOptions = (children, out = []) => {
+			(children || []).forEach((node) => {
+				if (node == null || node === false) return;
+				if (Array.isArray(node)) { collectSelectOptions(node, out); return; }
+				if (node.type === "option") {
+					out.push({ value: String(node.props.value ?? ""), label: selectOptionText(node.props.children).trim() });
+					return;
+				}
+				if (node.props && node.props.children) collectSelectOptions([].concat(node.props.children), out);
+			});
+			return out;
+		};
+		const h = (type, props, ...children) => {
+			if (type === "select") {
+				const options = collectSelectOptions(children);
+				if (options.length > 5) {
+					return nativeH(Combo, {
+						...props,
+						options,
+						ariaLabel: (props && (props["aria-label"] || props.ariaLabel)) || "选择",
+						onChange: (value) => { if (props && props.onChange) props.onChange({ target: { value } }); },
+					});
+				}
+			}
+			return nativeH(type, props, ...children);
+		};
 		const { useState, useEffect } = React;
 		let FileTypeIcon = null;
 		let fileSizeText = null;
@@ -816,7 +848,7 @@ const CLASSROOM_ART = (function () {
   background:var(--edu-paper);border:1px solid var(--edu-line);border-radius:8px;
   padding:20px 22px;box-shadow:none;
 }.edu-card h3{margin:0 0 12px;font-size:14px;font-weight:500;letter-spacing:.02em;color:var(--edu-ink)}.edu-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.edu-lesson{display:flex;flex-direction:column;gap:12px}.edu-lesson-top{display:grid;grid-template-columns:minmax(300px,400px) minmax(320px,1fr);gap:18px;align-items:start}.edu-lesson-top>h3,.edu-lesson-top>p{grid-column:1;margin:0}.edu-lesson-top>.edu-form{grid-column:1;grid-row:2/span 20;display:flex;flex-direction:column;gap:10px}.edu-lesson-top>.edu-row{grid-column:2}.edu-lesson-top>.edu-progress{grid-column:2}.edu-lesson-top>.edu-field{grid-column:1}.edu-lesson-top>.edu-advanced{grid-column:1;grid-row:auto}.edu-lesson-top>.edu-advanced .edu-form{display:flex;flex-direction:column;gap:10px}.edu-lesson-top>.edu-error{grid-column:2}.edu-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;max-width:var(--edu-control)}.edu-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;max-width:none}.edu-file-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);min-width:0}.edu-file-glyph{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;border-radius:8px;background:#1a1a1a;color:#fff;font-weight:600;font-size:13px}.edu-file-main{flex:1 1 auto;min-width:0}.edu-file-main>div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}.edu-file-actions{display:flex;gap:8px;flex:0 0 auto;margin-left:auto}.edu-homework-layout>.edu-file-card{grid-column:1/-1}.edu-generate-cell{grid-column:1/-1;display:flex;align-items:flex-end;gap:10px;margin-top:2px;padding-top:14px;border-top:1px solid var(--edu-line)}.edu-generate-cell .edu-field{gap:2px;margin:0}.edu-generate-cell .edu-field .edu-select{height:40px;min-height:40px}.edu-generate-cell .edu-btn{height:40px}.edu-field{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--edu-muted)}.edu-field>span{color:var(--edu-muted)}.edu-field .edu-input,.edu-field .edu-select{width:100%;max-width:var(--edu-control);box-sizing:border-box;display:block}.edu-field .edu-combo{width:100%;max-width:var(--edu-control);box-sizing:border-box}.edu-combo{position:relative;min-width:0}.edu-field>.edu-combo{width:100%;box-sizing:border-box}.edu-combo-list{
-  position:absolute;z-index:120;top:calc(100% + 6px);left:0;right:0;max-height:260px;overflow:auto;
+  position:absolute;z-index:120;top:calc(100% + 6px);left:0;right:0;max-height:192px;overflow:auto;
   background:var(--edu-paper);border:1px solid var(--edu-line-strong);border-radius:6px;
   box-shadow:0 12px 32px rgba(0,0,0,.10);padding:4px;
 }.edu-combo-item{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;cursor:pointer}.edu-combo-item:hover,.edu-combo-item:focus{background:var(--edu-soft-strong);outline:none}.edu-combo-item[data-active="true"]{background:var(--edu-soft-strong);font-weight:500}.edu-preview-modal.edu-quiz-modal{width:min(920px,94vw);height:auto;max-height:88vh;padding:0;display:flex;flex-direction:column}.edu-quiz-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 24px 16px;border-bottom:1px solid var(--edu-line)}.edu-quiz-head h3{margin:0 0 4px;font-size:16px;font-weight:500}.edu-quiz-head .edu-meta{margin:0}.edu-quiz-body{min-height:0;overflow:auto;padding:4px 24px 20px}.edu-quiz-section{margin:20px 0 2px;font-size:11px;letter-spacing:.08em;color:var(--edu-muted);font-weight:500}.edu-quiz-row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:start;padding:14px 0;border-bottom:1px solid var(--edu-line)}.edu-quiz-label{font-size:12.5px;line-height:1.5;color:var(--edu-ink);padding-top:8px}.edu-quiz-opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.edu-quiz-opt{display:flex;align-items:flex-start;gap:6px;min-height:54px;padding:7px 8px;border:1px solid var(--edu-line-strong);border-radius:6px;background:var(--edu-paper);color:var(--edu-ink);font:inherit;font-size:11.5px;line-height:1.35;text-align:left;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}.edu-quiz-opt:hover{background:var(--edu-soft)}.edu-quiz-opt[data-active="true"]{border-color:var(--edu-ink);background:var(--edu-ink);color:var(--edu-paper)}.edu-quiz-score{flex:0 0 16px;font-size:10px;line-height:1.6;color:var(--edu-muted)}.edu-target-opt{display:inline-flex;align-items:center;justify-content:center;min-height:30px;height:30px;padding:4px 12px;font-size:12px;gap:0;border-radius:6px}.edu-quiz-opt[data-active="true"] .edu-quiz-score{color:var(--edu-paper)}.edu-quiz-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 24px;border-top:1px solid var(--edu-line);background:var(--edu-paper)}.edu-quiz-foot .edu-meta{margin-right:auto}@media (max-width:760px){
@@ -3715,7 +3747,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 
 		function Combo({ id, value, onChange, options, placeholder, ariaLabel }) {
 			const list = options || [];
-			const searchable = list.length > 10;
+			const searchable = list.length > 5;
 			const current = list.find((item) => String(item.value) === String(value));
 			const [text, setText] = React.useState(current ? current.label : "");
 			const [open, setOpen] = React.useState(false);
@@ -8649,7 +8681,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			".edu-cocreate-turn.is-teacher .edu-cocreate-turn-foot{justify-content:flex-end}\n" +
 			".edu-cocreate-quote-btn{border:0;background:none;padding:0;font-size:9.5px;color:#8b8a85;cursor:pointer;text-decoration:underline;text-underline-offset:2px}\n" +
 			".edu-cocreate-quote-btn:hover{color:#171717}\n" +
-			".edu-cocreate-quote-bar{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;margin-bottom:8px;padding:9px 11px;border:1px solid #deded9;border-left:3px solid #171717;border-radius:8px;background:#fafaf8}\n" +
+			".edu-cocreate-quote-bar{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;gap:6px;margin-bottom:8px;padding:9px 11px;border:1px solid #deded9;border-left:3px solid #171717;border-radius:8px;background:#fafaf8}.edu-cocreate-quote-ref{display:flex;flex-wrap:wrap;gap:6px;width:100%;text-align:left;margin:0 0 5px;padding:7px 9px;border:0;border-left:2px solid #b9b8b2;border-radius:6px;background:#efefeb;color:#5c5b56;font-size:11px;line-height:1.5;cursor:pointer}.edu-cocreate-quote-ref b{flex:0 0 auto;color:#8b8a85;font-weight:500}.edu-cocreate-quote-ref span{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.edu-cocreate-quote-ref:hover{background:#e8e8e3;color:#171717}.edu-cocreate-turn.is-flash .edu-cocreate-bubble{animation:edu-chat-flash 1.4s ease}@keyframes edu-chat-flash{0%,100%{box-shadow:0 0 0 0 rgba(23,23,23,0)}20%{box-shadow:0 0 0 3px rgba(23,23,23,.18)}}\n" +
 			".edu-cocreate-quote-text{font-size:11.5px;color:#55544f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n" +
 			".edu-cocreate-quote-actions{display:flex;gap:6px;flex-wrap:wrap}.edu-cocreate-turn.is-selectable .edu-cocreate-bubble{cursor:pointer;border:1px solid #c9c8c2;box-shadow:0 0 0 2px #f4f4f1;transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}.edu-cocreate-turn.is-selectable .edu-cocreate-bubble:hover{border-color:#171717;box-shadow:0 0 0 2px #e8e8e3;transform:translateY(-1px);background:#efefeb}.edu-cocreate-turn.is-teacher.is-selectable .edu-cocreate-bubble:hover{background:#2a2a2a;border-color:#fff;box-shadow:0 0 0 2px #444}.edu-cocreate-turn.is-teacher.is-selectable .edu-cocreate-bubble{border-color:#6b6b68;box-shadow:0 0 0 2px #d8d8d3}.edu-cocreate-turn.is-selected .edu-cocreate-bubble{outline:2px solid #171717;outline-offset:2px}.edu-cocreate-select-hint{font-size:9.5px;color:#8b8a85}.edu-cocreate-chat-actionbar{padding:10px 12px;border-top:1px solid #eee;background:#fafaf8;display:flex;flex-direction:column;gap:7px}\n" +
 			".edu-cocreate-mapping-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:8px}\n" +
@@ -8672,7 +8704,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 		const CO_CREATE_COURSE_TYPES = ["字词积累", "古诗词", "文言文", "叙事类现代文", "说明类现代文", "议论类现代文", "写作课", "名著阅读", "口语交际", "综合性学习", "单元整合", "试卷讲评", "写字书法"];
 		const CO_CREATE_SECTION_STATUS = { auto: "自动", locked: "还没到", asking: "请回答", drafting: "可生成初稿", reviewing: "读初稿并定稿", confirmed: "已完成", skipped: "已跳过" };
 		const CO_CREATE_LAYER_LABEL = { 1: "更细致", 2: "标准", 3: "标准", 4: "精简" };
-		const CO_CREATE_LESSON_STATUS = { collecting: "收集预设", drafting: "逐节共创", checking: "体检", generating: "生成中", done: "已生成", archived: "已归档" };
+		const CO_CREATE_LESSON_STATUS = { collecting: "收集预设", drafting: "逐节共创", checking: "体检", generating: "生成中", done: "已生成", archived: "已保存模板" };
 
 		function LessonCocreateTab() {
 			const [profile] = useApi("/edu/api/profile");
@@ -8704,7 +8736,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [presetDraft, setPresetDraft] = React.useState({});
 			const [showSections, setShowSections] = React.useState(false);
 			const [settingsView, setSettingsView] = React.useState(false);
-			const [archiveScope, setArchiveScope] = React.useState("all");
+			const [archiveScopes, setArchiveScopes] = React.useState({ workflow: true, format: true, style: true });
+			const [polishBusy, setPolishBusy] = React.useState(false);
 			const [customOpen, setCustomOpen] = React.useState(false);
 			const [customName, setCustomName] = React.useState("");
 			const [customPurpose, setCustomPurpose] = React.useState("");
@@ -8728,7 +8761,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [styleTagDraft, setStyleTagDraft] = React.useState("");
 			const settingsAppliedRef = React.useRef(false);
 			const chatListRef = React.useRef(null);
-			const [setup, setSetup] = React.useState({ topic: "", grade: "", subject: "", duration_min: 45, lesson_type: "新授", course_type: "叙事类现代文", mode: "normal", layer: 2, class_id: "", class_name: "", template_id: "", format_option: "", workflow_source_id: "", format_source_id: "", style_source_id: "" });
+			const [setup, setSetup] = React.useState({ topic: "", grade: "", subject: "", duration_min: 45, lesson_type: "新授", course_type: "叙事类现代文", mode: "normal", layer: 2, class_id: "", class_name: "", template_id: "", textbook: "", format_option: "", workflow_source_id: "", format_source_id: "", style_source_id: "" });
 			const [templateName, setTemplateName] = React.useState("");
 			const [uploading, setUploading] = React.useState(false);
 
@@ -8771,7 +8804,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				if (!items.length) return;
 				setSetup((current) => {
 					const found = items.find((item) => String(item.id) === String(current.class_id)) || items[0];
-					return { ...current, class_id: String(found.id), class_name: found.name || "", grade: found.grade || current.grade || "" };
+					const fallbackTextbook = ((settings.data && settings.data.default_textbook) || "统编版（2024）");
+					return { ...current, class_id: String(found.id), class_name: found.name || "", grade: found.grade || current.grade || "", textbook: found.textbook || current.textbook || fallbackTextbook };
 				});
 			}, [classes.data]);
 
@@ -9000,7 +9034,24 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				if (next && next.output) { setBoardTab("style"); celebrate(); }
 			};
 			const saveReflection = async () => { await call("POST", "/reflection", { text: reflection }); };
-			const archive = async () => { const next = await call("POST", "/archive", { scope: archiveScope }); if (next) { refreshStats(); refreshStyles(); refreshArchivedOptions(); } };
+			const polishReflection = async () => {
+				const current = stateRef.current;
+				const text = String(reflection || (current && current.reflection && current.reflection.text) || "").trim();
+				if (!current || !text) { setError("请先输入关键词或初稿，再点 AI 润色"); return; }
+				setError(""); setPolishBusy(true);
+				try {
+					const result = await api("POST", "/edu/api/lesson-cocreate/" + encodeURIComponent(current.id) + "/reflection/polish", { text });
+					if (result && result.text) setReflection(result.text);
+				} catch (failure) { setError(failure.message || "润色失败"); }
+				finally { setPolishBusy(false); }
+			};
+			const archive = async () => {
+				const chosen = ["workflow", "format", "style"].filter((key) => archiveScopes[key]);
+				if (!chosen.length) { setError("至少选择一个保存内容"); return; }
+				const scope = chosen.length === 3 ? "all" : chosen.join("_");
+				const next = await call("POST", "/archive", { scope });
+				if (next) { refreshStats(); refreshStyles(); refreshArchivedOptions(); }
+			};
 
 			React.useEffect(() => {
 				if (!state || boardTab !== "style") return;
@@ -9062,19 +9113,17 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						h("h3", null, "默认教案"),
 						h("div", { className: "edu-row" },
 							h("label", { className: "edu-field", style: { flex: "2 1 280px" } }, h("span", null, "默认模板"),
-								h("select", { className: "edu-select", value: settingsDraft.default_template_id || "", onChange: (event) => {
-									const item = templateItems.find((entry) => entry.id === event.target.value);
-									setSettingsDraft({ ...settingsDraft, default_template_id: event.target.value, default_template_name: item ? item.filename : "" });
-								} },
-									h("option", { value: "" }, "不使用模板"),
-									templateItems.map((item) => h("option", { key: item.id, value: item.id }, item.filename)))),
+								h(Combo, { id: "settings-template", value: settingsDraft.default_template_id || "", ariaLabel: "默认模板", placeholder: "不使用模板", options: [{ value: "", label: "不使用模板" }, ...templateItems.map((item) => ({ value: item.id, label: item.filename }))], onChange: (value) => {
+									const item = templateItems.find((entry) => entry.id === value);
+									setSettingsDraft({ ...settingsDraft, default_template_id: value, default_template_name: item ? item.filename : "" });
+								} })),
 							h("label", { className: "edu-btn edu-btn-sm", style: { cursor: "pointer", flex: "0 0 auto" } }, uploading ? "上传中…" : "上传新模板",
 								h("input", { type: "file", accept: ".docx,.md", style: { display: "none" }, disabled: uploading, onChange: (event) => uploadSettingsTemplate(event.target.files && event.target.files[0]) }))),
 						h("div", { className: "edu-row", style: { marginTop: "8px" } },
 							h("label", { className: "edu-field", style: { flex: "0 1 130px" } }, h("span", null, "默认课时"),
 								h("select", { className: "edu-select", value: settingsDraft.default_duration_min || 45, onChange: (event) => setSettingsDraft({ ...settingsDraft, default_duration_min: Number(event.target.value) }) },
 									[40, 45, 50, 60].map((item) => h("option", { key: item, value: item }, item + " 分钟")))),
-							h("label", { className: "edu-field", style: { flex: "0 1 160px" } }, h("span", null, "提问细度"),
+							h("label", { className: "edu-field", style: { flex: "0 1 160px" } }, h("span", null, "提问数量"),
 								h("select", { className: "edu-select", value: settingsDraft.default_layer || 2, onChange: (event) => setSettingsDraft({ ...settingsDraft, default_layer: Number(event.target.value) }) },
 									h("option", { value: 1 }, "更细致"), h("option", { value: 2 }, "标准"), h("option", { value: 4 }, "精简"))),
 							h("label", { className: "edu-field", style: { flex: "0 1 220px" } }, h("span", null, "默认模式"),
@@ -9109,12 +9158,14 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							h("select", { className: "edu-select", value: setup.class_id, onChange: (event) => {
 								const items = (classes.data && classes.data.items) || [];
 								const found = items.find((item) => String(item.id) === event.target.value);
-								setSetup({ ...setup, class_id: event.target.value, class_name: found ? found.name : "", grade: found ? found.grade || setup.grade : setup.grade });
+								const fallbackTextbook = ((settings.data && settings.data.default_textbook) || "统编版（2024）");
+								setSetup({ ...setup, class_id: event.target.value, class_name: found ? found.name : "", grade: found ? found.grade || setup.grade : setup.grade, textbook: (found && found.textbook) || fallbackTextbook });
 							} }, ((classes.data && classes.data.items) || []).map((item) => h("option", { key: item.id, value: String(item.id) }, item.name))),
 							h("small", { className: "edu-meta" }, [setup.grade, setup.subject].filter(Boolean).join(" · "))),
+						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "教材版本"),
+							h("input", { className: "edu-input", value: setup.textbook || "", placeholder: "如：统编版（2024）", onChange: (event) => setSetup({ ...setup, textbook: event.target.value }) })),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "课型"),
-							h("select", { className: "edu-select", value: setup.course_type, onChange: (event) => setSetup({ ...setup, course_type: event.target.value }) },
-								CO_CREATE_COURSE_TYPES.map((item) => h("option", { key: item, value: item }, item)))),
+							h(Combo, { id: "co-course-type", value: setup.course_type, onChange: (value) => setSetup({ ...setup, course_type: value }), ariaLabel: "课型", options: CO_CREATE_COURSE_TYPES.map((item) => ({ value: item, label: item })) })),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "课时"),
 							h("select", { className: "edu-select", value: setup.duration_min, onChange: (event) => setSetup({ ...setup, duration_min: Number(event.target.value) || 45 }) },
 								[40, 45, 50, 60].map((item) => h("option", { key: item, value: item }, item + " 分钟")))),
@@ -9122,14 +9173,16 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							h("select", { className: "edu-select", value: setup.mode, onChange: (event) => setSetup({ ...setup, mode: event.target.value }) },
 								h("option", { value: "public" }, "公开课（课件约 8 页）"), h("option", { value: "normal" }, "普通课（课件约 5 页）"))),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "教案格式"),
-							h("select", { className: "edu-select", value: setup.format_option || "", onChange: (event) => setSetup({ ...setup, format_option: event.target.value }) },
-								((templates.data && templates.data.items) || []).length ? null : h("option", { value: "" }, "当前默认格式"),
-								((templates.data && templates.data.items) || []).map((item) => h("option", { key: "template:" + item.id, value: "template:" + item.id }, item.filename)),
-								((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_format).map((item) => h("option", { key: "archive:" + item.id, value: "archive:" + item.id }, "归档 · " + item.topic)))),
+							h(Combo, { id: "co-format", value: setup.format_option || "", onChange: (value) => setSetup({ ...setup, format_option: value }), ariaLabel: "教案格式", options: [
+								...((templates.data && templates.data.items) || []).length ? [] : [{ value: "", label: "当前默认格式" }],
+								...((templates.data && templates.data.items) || []).map((item) => ({ value: "template:" + item.id, label: item.filename })),
+								...((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_format).map((item) => ({ value: "archive:" + item.id, label: "模板 · " + item.topic })),
+							] })),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "工作流来源"),
-							h("select", { className: "edu-select", value: setup.workflow_source_id || "", onChange: (event) => setSetup({ ...setup, workflow_source_id: event.target.value }) },
-								h("option", { value: "" }, "默认"),
-								((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_workflow).map((item) => h("option", { key: item.id, value: item.id }, [item.topic, item.grade, item.course_type].filter(Boolean).join(" · "))))),
+							h(Combo, { id: "co-workflow", value: setup.workflow_source_id || "", onChange: (value) => setSetup({ ...setup, workflow_source_id: value }), ariaLabel: "工作流来源", options: [
+								{ value: "", label: "默认" },
+								...((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_workflow).map((item) => ({ value: item.id, label: [item.topic, item.grade, item.course_type].filter(Boolean).join(" · ") })),
+							] })),
 						h("label", { className: "edu-cocreate-setup-field" }, h("span", null, "教学风格"),
 							h("div", { className: "edu-cocreate-style-tags" },
 								((settings.data && settings.data.teaching_style_tags) || []).length ? ((settings.data && settings.data.teaching_style_tags) || []).map((tag) => h("span", { key: tag, className: "edu-tag" }, tag)) : h("span", { className: "edu-meta" }, "未设置，在默认设置中添加")))),
@@ -9171,6 +9224,18 @@ h(ErrorLine, { error: error }),
 			const blockEvidence = (block) => (block.evidence_ids || []).map((id) => (section.evidence || []).find((item) => item.id === id)).filter(Boolean);
 
 			const chatMessages = (state.chat || []).filter((message) => ["question", "answer", "explanation"].includes(message.type));
+			const findQuestionMessage = (message) => {
+				const questionRef = (message.refs || []).find((ref) => ref && ref.type === "question");
+				if (!questionRef) return null;
+				return chatMessages.find((item) => item.type === "question" && (String(item.id) === String(questionRef.id) || (item.refs || []).some((ref) => ref && ref.type === "question" && String(ref.id) === String(questionRef.id)))) || null;
+			};
+			const scrollToChatMessage = (id) => {
+				const target = document.getElementById("edu-chat-msg-" + id);
+				if (!target) return;
+				target.scrollIntoView({ behavior: "smooth", block: "center" });
+				target.classList.add("is-flash");
+				setTimeout(() => target.classList.remove("is-flash"), 1400);
+			};
 			const chatTime = (value) => {
 				try { return new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }); }
 				catch (ignored) { return ""; }
@@ -9185,10 +9250,12 @@ h(ErrorLine, { error: error }),
 					const teacher = message.role === "teacher";
 					const selectable = message.type === "question" || message.type === "answer";
 					const selectedNow = quotedMessage && quotedMessage.id === message.id;
-					return h("div", { key: message.id, className: "edu-cocreate-turn" + (teacher ? " is-teacher" : "") + (selectable ? " is-selectable" : "") + (selectedNow ? " is-selected" : "") },
+					const explainQuestion = message.type === "explanation" ? findQuestionMessage(message) : null;
+					return h("div", { key: message.id, id: "edu-chat-msg-" + message.id, className: "edu-cocreate-turn" + (teacher ? " is-teacher" : "") + (selectable ? " is-selectable" : "") + (selectedNow ? " is-selected" : "") },
 						h("span", { className: "edu-cocreate-turn-avatar" }, teacher ? "我" : "AI"),
 						h("div", { className: "edu-cocreate-turn-main" },
-							h("div", { className: "edu-cocreate-bubble", onClick: selectable ? () => selectChatMessage(message) : undefined }, message.type === "analysis" ? "已给出分析。" : message.text),
+							explainQuestion ? h("button", { type: "button", className: "edu-cocreate-quote-ref", onClick: () => scrollToChatMessage(explainQuestion.id) }, h("b", null, "引用问题"), h("span", null, explainQuestion.text)) : null,
+							h("div", { className: "edu-cocreate-bubble", onClick: selectable ? () => selectChatMessage(message) : undefined }, message.text),
 							h("div", { className: "edu-cocreate-turn-foot" }, h("span", null, chatTime(message.at)))));
 				})),
 				quotedMessage ? h("div", { className: "edu-cocreate-chat-actionbar" },
@@ -9333,43 +9400,31 @@ h(ErrorLine, { error: error }),
 								h("b", null, (check.mandatory ? "必做 " : "建议 ") + check.rule + " " + check.title), h("span", null, check.status === "pass" ? "通过" : "未过"),
 								check.status === "fail" ? h("small", null, check.message + "；替换：" + check.fix) : null))) : null)
 				) : null,
-				boardTab === "style" ? h("div", null,
-					h("div", { className: "edu-card" },
-						h("h3", null, "教学风格与指标"),
-						h("div", { className: "edu-row" },
-							h("span", { className: "edu-tag" }, "总备课 " + ((stats.data && stats.data.total) || 0)),
-							h("span", { className: "edu-tag" }, "已归档 " + ((stats.data && stats.data.archived) || 0)),
-							h("span", { className: "edu-tag" }, "归档率 " + ((stats.data && stats.data.archive_rate) || 0) + "%")),
-						styles.data && styles.data.items && styles.data.items.length ? h("ul", { className: "edu-list", style: { marginTop: "8px" } }, styles.data.items.slice(0, 5).map((item) =>
-							h("li", { key: item.id, className: "edu-item" }, h("div", null, item.topic), h("div", { className: "edu-meta" }, [((item.archive || {}).style || {}).verbs, ((item.archive || {}).style || {}).insight].flat().filter(Boolean).join(" · "))))) : null,
-						monthly.data ? h("div", { className: "edu-meta", style: { marginTop: "8px" } }, "每月复盘：" + (monthly.data.prompts || []).join(" / ")) : null),
-					h("div", { className: "edu-card", style: { marginTop: "12px" } },
-						h("h3", null, "课后反思与归档"),
-						state.status === "archived" ? h("p", { className: "edu-meta" }, "这节课已归档，反思和教学风格记录已保存。") : h("div", null,
-							h("p", { className: "edu-meta" }, "反思不写不能归档。"),
-							h("textarea", { className: "edu-input", style: { width: "100%", minHeight: "90px" }, value: reflection || ((state.reflection || {}).text || ""), placeholder: "哪段真动脑？哪段讲多了？明天先改哪？", onChange: (event) => setReflection(event.target.value) }),
-							h("div", { className: "edu-row", style: { marginTop: "8px" } },
-								h("label", { className: "edu-field", style: { flex: "1 1 220px" } }, h("span", null, "归档内容"),
-									h("select", { className: "edu-select", value: archiveScope, onChange: (event) => setArchiveScope(event.target.value) },
-										h("option", { value: "all" }, "全部：工作流 + 格式 + 教学风格"),
-										h("option", { value: "workflow" }, "仅工作流"),
-										h("option", { value: "format" }, "仅教案格式"),
-										h("option", { value: "style" }, "仅个人教学风格"),
-										h("option", { value: "workflow_style" }, "工作流 + 教学风格"),
-										h("option", { value: "format_style" }, "教案格式 + 教学风格"))),
-								h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: saveReflection }, "保存反思"),
-								h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !(state.reflection || {}).written, onClick: archive }, "归档"))),
-						state.output ? h("div", { style: { marginTop: "12px" } },
-								h("p", null, "已生成：" + state.output.filename),
-								h("a", { className: "edu-btn edu-btn-sm", href: state.output.download_url || ("/edu/api/lesson-cocreate/" + state.id + "/file"), download: true }, "下载教案 .docx")) : h("div", null,
-									blockingChecks.length ? h("div", { className: "edu-cocreate-export-warning" },
-										h("b", null, "这份教案的关键结构还不完整"),
-										h("div", null, "缺少或未完成：" + blockingChecks.map((item) => item.title).join("、")),
-										h("label", { style: { display: "flex", gap: "6px", alignItems: "center", marginTop: "8px" } },
-											h("input", { type: "checkbox", checked: override, onChange: (event) => setOverride(event.target.checked) }), "我已知晓，强制导出")) : null,
-									(failedChecks.length - blockingChecks.length) > 0 ? h("p", { className: "edu-meta", style: { marginTop: "8px" } }, "另有 " + (failedChecks.length - blockingChecks.length) + " 条建议未通过，不影响生成。") : null,
-									h("button", { className: "edu-btn edu-btn-sm", style: { marginTop: "8px" }, disabled: busy || (blockingChecks.length > 0 && !override), onClick: generate }, blockingChecks.length ? "强制导出草稿" : "生成教案 .docx"))))
-					: null),
+				boardTab === "style" ? h("div", { className: "edu-card" },
+					h("h3", null, "课后反思与保存模板"),
+					state.status === "archived" ? h("p", { className: "edu-meta" }, "这节课已保存为模板，反思和教学风格记录已保存。") : h("div", null,
+						h("p", { className: "edu-meta" }, "可先写关键词或初稿，AI 润色后再保存；反思不写不能保存模板。"),
+						h("textarea", { className: "edu-input", style: { width: "100%", minHeight: "90px" }, value: reflection || ((state.reflection || {}).text || ""), placeholder: "哪段真动脑？哪段讲多了？明天先改哪？先写关键词也可以", onChange: (event) => setReflection(event.target.value) }),
+						h("div", { className: "edu-row", style: { marginTop: "8px" } },
+							h("button", { className: "edu-btn edu-btn-sm", disabled: polishBusy, onClick: polishReflection }, polishBusy ? "润色中…" : "AI 润色"),
+							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: saveReflection }, "保存反思")),
+						h("div", { className: "edu-meta", style: { marginTop: "12px", marginBottom: "4px" } }, "保存内容（可多选）"),
+						h("div", { className: "edu-row", style: { gap: "14px" } },
+							[["workflow", "工作流"], ["format", "教案格式"], ["style", "教学风格"]].map(([key, label]) =>
+								h("label", { key, className: "edu-check", style: { display: "inline-flex", gap: "6px", alignItems: "center" } },
+									h("input", { type: "checkbox", checked: !!archiveScopes[key], onChange: (event) => setArchiveScopes({ ...archiveScopes, [key]: event.target.checked }) }), label))),
+						h("div", { className: "edu-row", style: { marginTop: "10px", justifyContent: "flex-end" } },
+							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !["workflow", "format", "style"].some((key) => archiveScopes[key]) || !(state.reflection || {}).written, onClick: archive }, "保存模板"))),
+					state.output ? h("div", { style: { marginTop: "12px" } },
+							h("p", null, "已生成：" + state.output.filename),
+							h("a", { className: "edu-btn edu-btn-sm", href: state.output.download_url || ("/edu/api/lesson-cocreate/" + state.id + "/file"), download: true }, "下载教案 .docx")) : h("div", null,
+								blockingChecks.length ? h("div", { className: "edu-cocreate-export-warning" },
+									h("b", null, "这份教案的关键结构还不完整"),
+									h("div", null, "缺少或未完成：" + blockingChecks.map((item) => item.title).join("、")),
+									h("label", { style: { display: "flex", gap: "6px", alignItems: "center", marginTop: "8px" } },
+										h("input", { type: "checkbox", checked: override, onChange: (event) => setOverride(event.target.checked) }), "我已知晓，强制导出")) : null,
+								(failedChecks.length - blockingChecks.length) > 0 ? h("p", { className: "edu-meta", style: { marginTop: "8px" } }, "另有 " + (failedChecks.length - blockingChecks.length) + " 条建议未通过，不影响生成。") : null,
+								h("button", { className: "edu-btn edu-btn-sm", style: { marginTop: "8px" }, disabled: busy || (blockingChecks.length > 0 && !override), onClick: generate }, blockingChecks.length ? "强制导出草稿" : "生成教案 .docx"))) : null),
 				);
 
 			const editModal = editingSection ? h("div", { className: "edu-cocreate-modal-backdrop", onClick: () => setEditingSection(null) },
@@ -9394,7 +9449,7 @@ h(ErrorLine, { error: error }),
 			const header = h("div", { className: "edu-cocreate-head" },
 				h("div", null,
 					h("h1", null, state.meta.topic),
-					h("div", { className: "edu-meta" }, [state.meta.grade, state.meta.subject, state.meta.duration_min + " 分钟", state.meta.course_type, (CO_CREATE_LAYER_LABEL[state.meta.layer] || "标准") + "提问", state.meta.mode === "quick" ? "快速共创" : "逐步共创"].filter(Boolean).join(" · "))),
+					h("div", { className: "edu-meta" }, [state.meta.grade, state.meta.subject, state.meta.duration_min + " 分钟", state.meta.course_type, "提问数量：" + (CO_CREATE_LAYER_LABEL[state.meta.layer] || "标准"), state.meta.mode === "quick" ? "快速共创" : "逐步共创"].filter(Boolean).join(" · "))),
 				h("div", { className: "edu-row", style: { gap: "8px" } },
 					h("span", { className: "edu-tag" }, "已完成 " + settledCount + "/" + loopSections.length + " 节"),
 										h("span", { className: "edu-tag" }, CO_CREATE_LESSON_STATUS[state.status] || state.status),

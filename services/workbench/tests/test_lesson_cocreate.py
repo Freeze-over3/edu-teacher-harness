@@ -367,6 +367,27 @@ def test_custom_section_can_be_deleted_but_standard_cannot(client):
     assert rejected.json()["error"]["code"] == "section_not_deletable"
 
 
+def test_reflection_can_be_polished_from_keywords(client):
+    state = _create(client)
+    polished = client.post("/api/lesson-cocreate/" + state["id"] + "/reflection/polish", json={
+        "text": "学生独处时动脑，我讲多了",
+    })
+    assert polished.status_code == 200, polished.text
+    assert "学生独处时动脑" in polished.json()["text"]
+
+
+def test_archive_accepts_workflow_and_format_without_style(client):
+    state = _create(client)
+    saved = client.post("/api/lesson-cocreate/" + state["id"] + "/reflection", json={
+        "text": "学生独处时动脑；我讲多了；明天先删一段讲解。", "expected_revision": state["revision"],
+    }).json()
+    archived = client.post("/api/lesson-cocreate/" + state["id"] + "/archive", json={
+        "scope": "workflow_format", "expected_revision": saved["revision"],
+    })
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["archive"]["scope"] == "workflow_format"
+
+
 def test_custom_section_can_be_edited_without_integrity_warning(client):
     state = _create(client)
     state = client.post("/api/lesson-cocreate/" + state["id"] + "/custom-sections", json={

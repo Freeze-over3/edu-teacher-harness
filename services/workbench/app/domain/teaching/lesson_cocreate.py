@@ -1063,13 +1063,33 @@ def set_reflection(db: Database, lesson_id: str, text: str, expected_revision: i
     return _persist(db, state, expected_revision)
 
 
+def polish_reflection(db: Database, lesson_id: str, text: str, settings: Settings | None = None) -> dict:
+    state = load_lesson(db, lesson_id)
+    raw = _text(text, 2000)
+    if not raw:
+        raise BadRequest("请先输入关键词或初稿", code="empty_reflection")
+    if settings is not None:
+        try:
+            prompt = (
+                "课题：%s\n教师原始反思关键词/初稿：\n%s\n"
+                "请润色成 3 行课后反思，保留教师原意和具体课堂事实，不编造；"
+                "每行一句话，直接输出三行，不要标题和解释。"
+            ) % (state["meta"].get("topic"), raw)
+            polished = _llm_text(settings, "你是教学反思润色助手，保留教师语气和事实，只做通顺化。", prompt, 500).strip()
+            if polished:
+                return {"text": polished[:2000]}
+        except Exception:
+            pass
+    return {"text": raw}
+
+
 def archive_lesson(db: Database, lesson_id: str, expected_revision: int | None = None, scope: str = "all") -> dict:
     state = load_lesson(db, lesson_id)
     if not (state.get("reflection") or {}).get("written"):
         raise BadRequest("反思未写不能归档", code="reflection_required")
     state["status"] = "archived"
     text = " ".join(_section_text(state, sid) for sid in (4, 5, 6, 7, 9))
-    scope = scope if scope in ("all", "workflow", "format", "style", "workflow_style", "format_style") else "all"
+    scope = scope if scope in ("all", "workflow", "format", "style", "workflow_format", "workflow_style", "format_style") else "all"
     archive_data = {"archived_at": now_iso(), "scope": scope}
     if scope in ("all", "style", "workflow_style", "format_style"):
         archive_data["style"] = {
@@ -1820,8 +1840,8 @@ def archived_options(db: Database) -> list[dict]:
             "id": state.get("id"), "topic": meta.get("topic") or "未命名",
             "course_type": meta.get("course_type") or "", "grade": meta.get("grade") or "",
             "scope": scope, "skipped_sections": skipped,
-            "can_workflow": scope in ("all", "workflow", "workflow_style"),
-            "can_format": scope in ("all", "format", "format_style") and template is not None,
+            "can_workflow": scope in ("all", "workflow", "workflow_format", "workflow_style"),
+            "can_format": scope in ("all", "format", "workflow_format", "format_style") and template is not None,
             "can_style": scope in ("all", "style", "workflow_style", "format_style") and bool((state.get("archive") or {}).get("style")),
             "template_id": meta.get("template_id") or "",
             "template_name": template.get("filename") if template else "",

@@ -163,6 +163,11 @@ def advance_section(lesson_id: str, payload: dict = Body(default_factory=dict), 
     return lesson_cocreate.advance_section(db, lesson_id, _expected(payload))
 
 
+@router.post("/lesson-cocreate/{lesson_id}/reflection/polish")
+def polish_reflection(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    return lesson_cocreate.polish_reflection(db, lesson_id, str(payload.get("text") or ""), settings)
+
+
 @router.post("/lesson-cocreate/{lesson_id}/reflection")
 def write_reflection(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
     return lesson_cocreate.set_reflection(db, lesson_id, str(payload.get("text") or ""), _expected(payload))
