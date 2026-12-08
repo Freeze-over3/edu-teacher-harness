@@ -358,7 +358,7 @@ def create_lesson(db: Database, payload: dict) -> dict:
             "created_at": now_iso(),
         },
         "presets": _preset_records(presets), "sections": sections,
-        "chat": [{"id": _new_id("msg_"), "role": "ai", "type": "intro", "text": "已自动填入基本信息与课标。先做判断，不急着生成。", "at": now_iso()}],
+        "chat": [],
         "checks": [], "reflection": {"written": False, "text": ""}, "archive": None, "events": [],
         "class_summary": class_summary,
     }
@@ -445,7 +445,12 @@ def _append_event(state: dict, kind: str, detail: dict) -> None:
     state.setdefault("events", []).append({"type": kind, "at": now_iso(), "revision": state.get("revision", 1), "detail": detail})
 
 
+CHAT_RECORDED_TYPES = {"question", "answer", "explanation"}
+
+
 def _append_chat(state: dict, role: str, kind: str, text: str, refs: list | None = None) -> None:
+    if kind not in CHAT_RECORDED_TYPES:
+        return
     state.setdefault("chat", []).append({"id": _new_id("msg_"), "role": role, "type": kind, "text": text, "refs": refs or [], "at": now_iso()})
 
 
@@ -821,6 +826,65 @@ def skip_section(db: Database, lesson_id: str, sid: int, reason: str = "", expec
     return _persist(db, state, expected_revision)
 
 
+def _question_options(question: dict) -> list[dict]:
+    return [item for item in question.get("options") or [] if isinstance(item, dict)]
+
+
+def _rephrase_question(settings: Settings | None, state: dict, section: dict, question: dict) -> tuple[str, list[str]]:
+    old_text = str(question.get("text") or "")
+    options = _question_options(question)
+    option_texts = [str(item.get("text") or "") for item in options]
+    answers = "；".join(str(item["answer"].get("text") or "") for item in section.get("questions") or [] if item.get("answer"))
+    if settings is not None:
+        try:
+            prompt = (
+                "课题：%s\n环节：%s\n原问题：%s\n原选项：%s\n教师已答：%s\n"
+                "请只把提问句换一种更自然、更容易理解的说法，问题目的和要收集的信息完全不变；"
+                "同时把每个选项改写成与新的提问句自然衔接的说法，选项含义和数量不变。"
+                "只输出 JSON：{\"question\":\"...\",\"options\":[\"...\",...]}，不要解释。"
+            ) % (
+                state["meta"].get("topic"), section.get("name"), old_text,
+                json.dumps(option_texts, ensure_ascii=False), answers or "（尚未回答）")
+            raw = _llm_text(settings, "你是备课共创助手，只改写提问句和选项，不改问题目的。", prompt, 500)
+            match = re.search(r"\{.*\}", raw, re.S)
+            if match:
+                data = json.loads(match.group(0))
+                new_text = _text(data.get("question"), 200)
+                new_options = [str(value).strip()[:120] for value in (data.get("options") or []) if str(value).strip()]
+                if new_text:
+                    return new_text, new_options
+        except Exception:
+            pass
+    index = int(question.get("_rephrase_index") or 0)
+    question["_rephrase_index"] = index + 1
+    frames = ["换一种更清楚的说法：%s", "把这个问题问得更直白：%s", "请用一句话说明：%s"]
+    base = old_text.rstrip("？?")
+    new_text = frames[index % len(frames)] % base
+    if not new_text.endswith("？"):
+        new_text += "？"
+    return new_text, option_texts
+
+
+def _explain_question(settings: Settings | None, state: dict, section: dict, question: dict) -> str:
+    old_text = str(question.get("text") or "")
+    options = [str(item.get("text") or "") for item in _question_options(question)]
+    if settings is not None:
+        try:
+            prompt = (
+                "课题：%s\n环节：%s\n问题：%s\n选项：%s\n"
+                "请向教师详细解释这个问题：它想确认什么、为什么在这个环节问、教师可以怎样理解这些选项。"
+                "不要改写题目，不要替教师回答。输出 2–4 句中文，不超过 220 字。"
+            ) % (state["meta"].get("topic"), section.get("name"), old_text, "；".join(options) or "无固定选项")
+            text = _llm_text(settings, "你是备课共创助手，只解释问题，不改题。", prompt, 500).strip()
+            if text:
+                return text[:600]
+        except Exception:
+            pass
+    return "这道题想确认的是：%s。它出现在「%s」环节，是为了让后续初稿有具体判断，而不是先写成通用套话。%s" % (
+        old_text.rstrip("？?"), section.get("name") or "当前",
+        ("选项分别对应不同处理方向，选最接近课堂实际的一项即可。" if options else "回答时写清一个具体动作或判断即可。"))
+
+
 def chat_action(db: Database, lesson_id: str, message_id: str, action: str, text: str = "", expected_revision: int | None = None, settings: Settings | None = None) -> dict:
     state = load_lesson(db, lesson_id)
     message = next((item for item in state.get("chat") or [] if str(item.get("id")) == str(message_id)), None)
@@ -839,30 +903,24 @@ def chat_action(db: Database, lesson_id: str, message_id: str, action: str, text
                 section = candidate
                 break
     if kind == "question":
-        if action == "regenerate_question" and question is not None:
-            answers = "；".join(str(item["answer"].get("text") or "") for item in section.get("questions") or [] if item.get("answer"))
-            old_text = str(question.get("text") or "")
-            generated = ""
-            if settings is not None:
-                try:
-                    prompt = "课题：%s\n环节：%s\n原问题：%s\n教师已答：%s\n请把这个问题换一种更清楚、更贴近课堂的说法，或给一句话解释它为什么值得问。只输出一句不超过45字的中文，不要引号。" % (
-                        state["meta"].get("topic"), section.get("name"), old_text, answers or "（尚未回答）")
-                    generated = _llm_text(settings, "你是备课共创助手，输出短、具体、可直接问教师。", prompt, 160).strip().splitlines()[0][:80]
-                except Exception:
-                    generated = ""
-            if not generated:
-                fallback = [
-                    "先说说这一步学生具体做什么，再说什么算完成。",
-                    "如果只保留一个学生动作，这个环节最该问什么？",
-                    "你希望学生在课堂上留下什么证据？",
-                ]
-                index = int(question.get("_regen_index") or 0)
-                generated = fallback[index % len(fallback)]
-                question["_regen_index"] = index + 1
-            question["text"] = generated
+        if action in ("rephrase_question", "regenerate_question") and question is not None:
+            new_text, new_option_texts = _rephrase_question(settings, state, section, question)
+            question["text"] = new_text
+            options = _question_options(question)
+            for index, option in enumerate(options):
+                if index < len(new_option_texts) and new_option_texts[index]:
+                    option["text"] = new_option_texts[index]
             for item in state.get("chat") or []:
-                if str(item.get("id")) == str(message_id) or any(isinstance(ref, dict) and ref.get("type") == "question" and str(ref.get("id")) == str(question.get("id")) for ref in item.get("refs") or []):
-                    item["text"] = generated
+                if item.get("type") != "question":
+                    continue
+                if str(item.get("id")) == str(message_id) or any(
+                    isinstance(ref, dict) and ref.get("type") == "question" and str(ref.get("id")) == str(question.get("id"))
+                    for ref in item.get("refs") or []
+                ):
+                    item["text"] = new_text
+        elif action == "explain_question" and question is not None:
+            explanation = _explain_question(settings, state, section, question)
+            _append_chat(state, "ai", "explanation", explanation, [{"type": "question", "id": question.get("id")}])
         else:
             raise BadRequest("不支持的问题操作", code="bad_chat_action")
     elif kind == "answer" and question is not None and section is not None:

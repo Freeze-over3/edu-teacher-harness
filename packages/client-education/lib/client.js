@@ -6330,24 +6330,6 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 			};
 
 
-			const uploadFile = async (event) => {
-				const file = event.target.files && event.target.files[0];
-				if (!file) return;
-				setMessage("");
-				try {
-					const content = await new Promise((resolve, reject) => {
-						const reader = new FileReader();
-						reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
-						reader.onerror = () => reject(new Error("读取文件失败"));
-						reader.readAsDataURL(file);
-					});
-					const result = await api("POST", "/edu/api/analysis/students/" + studentId + "/upload", { filename: file.name, content, month });
-					setMessage("已解析 " + result.saved + " 条" + ({ exams: "成绩", behaviors: "行为", surveys: "量表", attempts: "作答", "kp-graph": "前置关系" }[result.kind] || "数据"));
-					loadReport();
-				} catch (failure) { setMessage(failure.message); }
-				finally { event.target.value = ""; }
-			};
-
 			const dimensions = (report && report.dimensions) || [];
 			const hasDimension = dimensions.some((item) => item.value !== null && item.value !== undefined);
 
@@ -6387,17 +6369,9 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 									h("img", { src: "/edu/api/analysis/students/" + studentId + "/report/pages/" + pageNo, alt: "第 " + pageNo + " 页", style: { width: "100%", display: "block" } }));
 							}))), document.body)
 					: null,
-				h("div", { style: { marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--edu-line)" } },
-					h("div", { className: "edu-meta", style: { marginBottom: "6px" } }, "数据导入（成绩 / 行为 / 作答 / 知识点关系，按表头自动识别）"),
-					h("div", { className: "edu-import-row" },
-						h("input", { className: "edu-input", type: "file", accept: ".csv,.xlsx", onChange: uploadFile }))),
 				h("button", { className: "edu-btn edu-btn-primary edu-report-generate", disabled: !studentId, onClick: downloadReport },
 					"生成学情分析报告"),
-				message ? h("p", { className: "edu-meta", role: "status", style: { marginTop: "8px" } }, message) : null,
-				h("div", { style: { marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--edu-line)" } },
-					h("div", { className: "edu-meta", style: { marginBottom: "6px" } }, "情意态度 · 学生自评"),
-					h(SurveyLaunchPanel, { classId })),
-				);
+				message ? h("p", { className: "edu-meta", role: "status", style: { marginTop: "8px" } }, message) : null);
 		}
 
 		function ClassActivityCard({ classId }) {
@@ -8997,7 +8971,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				if (!quotedMessage) return;
 				const next = await call("POST", "/chat-actions", { message_id: quotedMessage.id, action, text });
 				if (next) {
-					if (action === "regenerate_question") {
+					if (action === "rephrase_question") {
 						const updated = (next.chat || []).find((item) => item.id === quotedMessage.id);
 						if (updated) setQuotedMessage({ ...quotedMessage, text: updated.text });
 					} else {
@@ -9168,7 +9142,7 @@ h(ErrorLine, { error: error }),
 			const optionalChecks = checks.filter((item) => !item.mandatory);
 			const blockEvidence = (block) => (block.evidence_ids || []).map((id) => (section.evidence || []).find((item) => item.id === id)).filter(Boolean);
 
-			const chatMessages = state.chat || [];
+			const chatMessages = (state.chat || []).filter((message) => ["question", "answer", "explanation"].includes(message.type));
 			const chatTime = (value) => {
 				try { return new Date(value).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }); }
 				catch (ignored) { return ""; }
@@ -9177,7 +9151,7 @@ h(ErrorLine, { error: error }),
 				h("div", { className: "edu-cocreate-chat-head" },
 					h("div", { className: "edu-cocreate-chat-brand" },
 						h("span", { className: "edu-cocreate-chat-avatar" }, "AI"),
-						h("div", null, h("b", null, "对话区"), h("span", null, "备课助手会记录问答、初稿和定稿"))),
+						h("div", null, h("b", null, "对话区"), h("span", null, "只记录 AI 提问与教师回答"))),
 					h("span", { className: "edu-cocreate-chat-live" }, "记录中")),
 				h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, chatMessages.map((message) => {
 					const teacher = message.role === "teacher";
@@ -9199,7 +9173,8 @@ h(ErrorLine, { error: error }),
 							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("reanswer") }, "重新回答"),
 							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => setSupplementMode(true) }, "补充回答")
 						] : [
-							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("regenerate_question") }, "AI 换个问法 / 解释")
+							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("rephrase_question") }, "换个问法"),
+							h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => applyChatAction("explain_question") }, "解释问题")
 						]))) : null,
 				h("div", { className: "edu-cocreate-chat-foot" }, "AI 先问再写；是否定稿由你决定"));
 

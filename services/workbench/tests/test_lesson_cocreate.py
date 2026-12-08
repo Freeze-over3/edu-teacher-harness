@@ -267,10 +267,36 @@ def test_chat_message_can_be_quoted_with_preset_action(client):
     state = _create(client)
     message_id = next(item["id"] for item in state["chat"] if item.get("type") == "question")
     result = client.post("/api/lesson-cocreate/" + state["id"] + "/chat-actions", json={
-        "message_id": message_id, "action": "regenerate_question", "expected_revision": state["revision"],
+        "message_id": message_id, "action": "rephrase_question", "expected_revision": state["revision"],
     })
     assert result.status_code == 200, result.text
     assert next(item for item in result.json()["chat"] if item["id"] == message_id)["text"] != next(item for item in state["chat"] if item["id"] == message_id)["text"]
+
+
+def test_question_can_be_explained_without_rewriting(client):
+    state = _create(client)
+    question_message = next(item for item in state["chat"] if item.get("type") == "question")
+    question_id = next(ref["id"] for ref in question_message["refs"] if ref.get("type") == "question")
+    before = next(item for item in state["sections"] if item["id"] == 3)["questions"][0]["text"]
+    explained = client.post("/api/lesson-cocreate/" + state["id"] + "/chat-actions", json={
+        "message_id": question_message["id"], "action": "explain_question", "expected_revision": state["revision"],
+    })
+    assert explained.status_code == 200, explained.text
+    after = next(item for item in explained.json()["sections"] if item["id"] == 3)["questions"][0]["text"]
+    assert after == before
+    assert any(item.get("type") == "explanation" for item in explained.json()["chat"])
+
+
+def test_chat_records_only_questions_and_answers(client):
+    state = _create(client)
+    question = next(item for item in state["sections"] if item["id"] == 3)["questions"][0]
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/answers", json={
+        "question_id": question["id"], "answer": "先承接前课。", "expected_revision": state["revision"],
+    }).json()
+    state = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/3/draft", json={"expected_revision": state["revision"]}).json()
+    types = {item.get("type") for item in state["chat"]}
+    assert types <= {"question", "answer", "explanation"}
+    assert "answer" in types
 
 
 def test_template_mapping_can_be_confirmed(client):
