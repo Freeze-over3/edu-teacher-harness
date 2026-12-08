@@ -128,8 +128,8 @@ def _content(report: dict, *, student_name: str, class_name: str, month: str) ->
     return "".join(parts)
 
 
-def _odt(report: dict, *, student_name: str, class_name: str, month: str) -> bytes:
-    body = _content(report, student_name=student_name, class_name=class_name, month=month)
+def _odt(report: dict, *, student_name: str, class_name: str, month: str, body_content: str | None = None) -> bytes:
+    body = body_content if body_content is not None else _content(report, student_name=student_name, class_name=class_name, month=month)
     content = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
@@ -176,4 +176,68 @@ def _to_docx(odt_bytes: bytes) -> bytes:
 def build(report: dict, *, student_name: str, class_name: str, month: str) -> tuple[bytes, str]:
     payload = _to_docx(_odt(report, student_name=student_name, class_name=class_name, month=month))
     filename = "六维学情报告_{0}_{1}.docx".format(student_name or "学生", month or "本期")
+    return payload, filename
+
+
+
+def _class_content(report: dict, *, class_name: str, month: str) -> str:
+    structure = report.get("class_structure") or {}
+    focus = report.get("focus_counts") or {}
+    knowledge = report.get("knowledge_points") or []
+    weakest = knowledge[0] if knowledge else None
+    parts = [
+        _h("班级学情分析报告", 1),
+        _p(f"班级：{class_name or '—'}    周期：{month or '—'}"),
+        _p("本报告为 AI 辅助分析初稿，须经教师复核确认后方可用于教学决策。"),
+        _h("一、一屏结论", 2),
+    ]
+    if structure:
+        parts.append(_p(f"本班 {structure.get('count', 0)} 人，最近一次成绩均分 {structure.get('mean', '—')}，标准差 {structure.get('std', '—')}；需重点关注 {focus.get('attention_total', 0)} 人。"))
+    else:
+        parts.append(_p("当前班级结构数据不足，先看六维维度与数据门禁。"))
+    if weakest:
+        parts.append(_p(f"当前最薄弱知识点：{weakest.get('kp', '—')}（掌握度 {weakest.get('mastery', '—')}%），建议作为下一阶段课堂补救的优先项。"))
+    parts.append(_h("二、班级结构", 2))
+    parts.append(_table([
+        ["人数", "均分", "标准差", "考试周期"],
+        [str(structure.get("count", "—")), str(structure.get("mean", "—")), str(structure.get("std", "—")), str(structure.get("exam_on", "—"))],
+    ]))
+    parts.append(_p("均分只描述整体位置，标准差用于判断班级分化程度；两者需要一起看。"))
+    parts.append(_h("三、六维维度", 2))
+    parts.append(_table([["维度", "得分", "置信度", "说明"]] + [
+        [f"{item.get('key', '')} {item.get('name', '')}", _dimension_value(item), f"{round(float(item.get('conf') or 0) * 100)}%", str(item.get('note') or "")]
+        for item in report.get("dimensions", [])
+    ]))
+    parts.append(_h("四、共性短板", 2))
+    if knowledge:
+        for item in knowledge[:5]:
+            parts.append(_p(f"· {item.get('kp', '—')}：掌握度 {item.get('mastery', '—')}%"))
+    else:
+        parts.append(_p("知识点数据不足，暂不判定共性短板。"))
+    parts.append(_p("共性 vs 分化：当前数据只支持班级聚合，不输出学生个人明细；分层补救由教师在掌握名单规模后决定。"))
+    parts.append(_h("五、重点关注规模", 2))
+    parts.append(_table([
+        ["需重点关注", "距及格线", "距优秀线", "低分"],
+        [str(focus.get("attention_total", 0)), str(focus.get("pass_near", 0)), str(focus.get("excellent_near", 0)), str(focus.get("low", 0))],
+    ]))
+    parts.append(_p("只给人数与占比入口，不点名、不公开排名。"))
+    parts.append(_h("六、优势与保护因素", 2))
+    parts.append(_p("本报告只基于结构性数据，优势板块与保护因素需要教师结合课堂观察补充；不要只报问题。"))
+    parts.append(_h("七、干预建议", 2))
+    if weakest:
+        parts.append(_p(f"针对「{weakest.get('kp', '')}」：课堂补一个最小示范 → 同类变式练习 → 1–2 周内用 3–5 道题复测。"))
+        parts.append(_p("环节：课堂 / 作业 / 个别辅导；负责人：任课教师；达标判据：复测正确率达到 70% 或学生作答出现可观察改进。"))
+    else:
+        parts.append(_p("待知识点数据补齐后再生成针对性建议。"))
+    parts.append(_h("八、数据门禁与局限", 2))
+    parts.append(_table([["条件", "状态"]] + [[str(gate.get("label", "")), "通过" if gate.get("ok") else "未通过"] for gate in report.get("gates", [])]))
+    for item in report.get("limitations", []):
+        parts.append(_p("· " + str(item)))
+    return "".join(parts)
+
+
+def build_class(report: dict, *, class_name: str, month: str) -> tuple[bytes, str]:
+    body = _class_content(report, class_name=class_name, month=month)
+    payload = _to_docx(_odt(report, student_name="", class_name=class_name, month=month, body_content=body))
+    filename = "班级学情报告_{0}_{1}.docx".format(class_name or "班级", month or "本期")
     return payload, filename

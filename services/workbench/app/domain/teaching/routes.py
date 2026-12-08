@@ -869,6 +869,55 @@ def six_dimension_report(class_id: str, settings: Settings = Depends(get_setting
     return six_dimension.report(db, class_id)
 
 
+def _class_report_file_path(settings: Settings, class_id: str, month: str) -> Path:
+    safe_class = "".join(ch for ch in class_id if ch.isalnum() or ch in "-_")
+    return Path(settings.documents_dir) / "homework" / "reports" / "classes" / safe_class / (_report_month_key(month) + ".docx")
+
+
+@router.post("/analysis/classes/{class_id}/report")
+def class_six_dimension_report(class_id: str, payload: dict | None = None, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    _guard_class(db, settings, class_id, head_only=True)
+    class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (class_id,))
+    report = six_dimension.report(db, class_id)
+    month = str((payload or {}).get("month") or now_iso()[:7])
+    payload_bytes, filename = six_report.build_class(report, class_name=str(class_row["name"]) if class_row else "", month=month)
+    path = _class_report_file_path(settings, class_id, month)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload_bytes)
+    return {"filename": filename, "month": month, "download_url": "/api/analysis/classes/" + class_id + "/report/file?month=" + month, "pages_url": "/api/analysis/classes/" + class_id + "/report/pages?month=" + month}
+
+
+@router.get("/analysis/classes/{class_id}/report/file")
+def class_saved_report(class_id: str, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> Response:
+    _guard_class(db, settings, class_id, head_only=True)
+    class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (class_id,))
+    key = _report_month_key(month)
+    path = _class_report_file_path(settings, class_id, key)
+    if not path.exists():
+        raise NotFound("该班级的学情报告")
+    filename = "班级学情报告_" + (str(class_row["name"]) if class_row else "班级") + "_" + key + ".docx"
+    return Response(content=path.read_bytes(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename)})
+
+
+@router.get("/analysis/classes/{class_id}/report/pages")
+def class_report_pages(class_id: str, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    _guard_class(db, settings, class_id, head_only=True)
+    path = _class_report_file_path(settings, class_id, _report_month_key(month))
+    if not path.exists():
+        raise NotFound("该班级的学情报告")
+    return {"count": preview_pdf.page_count(settings, filename=path.name, body=path.read_bytes())}
+
+
+@router.get("/analysis/classes/{class_id}/report/pages/{page_no}")
+def class_report_page(class_id: str, page_no: int, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> Response:
+    _guard_class(db, settings, class_id, head_only=True)
+    path = _class_report_file_path(settings, class_id, _report_month_key(month))
+    if not path.exists():
+        raise NotFound("该班级的学情报告")
+    image = preview_pdf.render_page(settings, filename=path.name, body=path.read_bytes(), page_no=page_no)
+    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
 @router.post("/analysis/attempts")
 def import_attempts(payload: dict, db: Database = Depends(get_db)) -> dict:
     class_id = str(payload.get("class_id") or "")
