@@ -139,7 +139,7 @@ def create_portal(settings=None, database=None):
             migrated=db.scalar("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'")
             if not migrated or db.scalar("""SELECT COUNT(*) FROM schema_migrations WHERE filename IN
                 ('0022_homework_publication.sql','0023_homework_intake.sql','0025_homework_class_tickets.sql',
-                 '0032_homework_attempt_claims.sql','0033_homework_student_followup.sql')""") != 5:
+                 '0038_homework_attempt_claims.sql','0039_homework_student_followup.sql')""") != 5:
                 raise RuntimeError("教师数据库尚未升级作业收件和发布功能，请先从教师工作台完成迁移")
             app.state.db = db
             yield
