@@ -7,7 +7,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from app.core.errors import BadRequest
+from app.core.errors import AppError, BadRequest
 from app.domain.teaching import homework_grading
 
 logger = logging.getLogger(__name__)
@@ -103,6 +103,8 @@ class GradeJobs:
             db.execute("UPDATE homework_grade_jobs SET status='completed',done=total,written=? WHERE id=?", (result["graded"], job_id))
         except InterruptedError:
             db.execute("UPDATE homework_grade_jobs SET status='interrupted',error=? WHERE id=?", ("服务停止，可继续批改。", job_id))
+        except AppError as exc:
+            db.execute("UPDATE homework_grade_jobs SET status='failed',error=? WHERE id=?", (exc.message, job_id))
         except Exception:
             logger.exception("作业批改任务失败")
             db.execute("UPDATE homework_grade_jobs SET status='failed',error=? WHERE id=?", ("批改中断，可重试剩余作答。", job_id))

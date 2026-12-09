@@ -4,6 +4,7 @@ import json
 import re
 import unicodedata
 from io import BytesIO
+from statistics import median
 
 from app.core.errors import BadRequest
 from app.domain.teaching import homework_set
@@ -57,6 +58,7 @@ def review_insights(db, set_id: str, *, published_only: bool = False) -> dict:
     return {"set_id": set_id, "confirmed": len(rows), "questions": list(questions.values()),
             "knowledge": list(points.values()), "bands": bands,
             "mean": round(sum(totals)/len(totals), 2) if totals else None,
+            "median": median(totals) if totals else None,
             "min": min(totals, default=None), "max": max(totals, default=None),
             "pass_rate": sum(bands[1:])/len(totals) if totals else None,
             "excellent_rate": bands[3]/len(totals) if totals else None}

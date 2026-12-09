@@ -304,7 +304,10 @@ def build_message(delivery: dict) -> dict:
     for question in questions:
         stem = str(question.get("stem") or "").strip()
         if stem:
-            lines.append(f"{question.get('no', len(lines))}. {stem}")
+            points = f"（{question['score']:g} 分）" if delivery.get("document_kind") == "exam" else ""
+            lines.append(f"{question.get('no', len(lines))}. {stem}{points}")
+    if delivery.get("document_kind") == "exam":
+        lines.append(f"试卷总分：{round(sum(q['score'] for q in questions),3):g} 分")
     lines.extend([
         "",
         "请学生完成上面的题目，完成后拍照发给班主任，或在班级群回复“已完成”。",

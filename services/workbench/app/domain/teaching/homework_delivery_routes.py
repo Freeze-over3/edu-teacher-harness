@@ -15,7 +15,9 @@ router=APIRouter(prefix="/homework/sets/{set_id}",lifespan=teacher_portal_lifesp
 
 def _guard(set_id, db, settings):
     from app.domain.teaching.routes import _visible_paper
-    _visible_paper(db,settings,homework_set.get_set(db,set_id))
+    paper=homework_set.get_set(db,set_id)
+    _visible_paper(db,settings,paper)
+    return paper
 
 
 @router.get("/delivery-status")
@@ -26,6 +28,8 @@ def status(set_id:str, db:Database=Depends(get_db), settings:Settings=Depends(ge
 
 
 def _classes(db,settings,paper):
+    if paper["test_mode"]:
+        return [{"id":paper["class_id"],"name":paper["class_name"]}]
     from app.domain.teaching.routes import _homework_roles
     allowed=homework_set.desk_scope(_homework_roles(db,settings))
     return [r for r in db.query("SELECT id,name FROM org_classes WHERE deleted_at IS NULL ORDER BY name,id")
@@ -37,6 +41,7 @@ def _classes(db,settings,paper):
 def publish_selection(set_id:str,payload:dict,db:Database=Depends(get_db),settings:Settings=Depends(get_settings)):
     _guard(set_id,db,settings)
     paper=homework_set.get_set(db,set_id)
+    delivery.require_real(paper)
     if paper["status"]!="confirmed" or not paper["student_id"] and paper["layer"] in {"top","middle","bottom"}:
         raise BadRequest("请先确认套题及明确作业对象")
     classes, numbers=payload.get("class_ids"),payload.get("question_nos")
@@ -75,7 +80,7 @@ def reconcile(set_id:str,delivery_id:str,payload:dict,db:Database=Depends(get_db
 def publish(set_id:str,request:Request,db:Database=Depends(get_db),settings:Settings=Depends(get_settings)):
     _guard(set_id,db,settings)
     result=delivery.publish_grades(db,set_id)
-    if settings.center_url:
+    if settings.center_url and not homework_set.get_set(db,set_id)["test_mode"]:
         from app.domain.teaching import homework_school
         paper=homework_set.get_set(db,set_id)
         name=db.scalar("SELECT name FROM org_classes WHERE id=?",(paper["class_id"],))
@@ -127,21 +132,22 @@ def _qr(url):
 
 def _ticket_response(base, local, token, expires):
     url=base+"#"+token
-    return {"url":url,"expires_at":expires,"local_only":local,"qr":"data:image/png;base64,"+base64.b64encode(_qr(url)).decode("ascii")}
+    return {"url":url,"expires_at":expires,"local_only":local,
+            "qr":"data:image/png;base64,"+base64.b64encode(_qr(url)).decode("ascii")}
 
 
 @router.post("/student-ticket")
 def ticket(set_id:str,payload:dict,db:Database=Depends(get_db),settings:Settings=Depends(get_settings)):
-    _guard(set_id,db,settings)
+    paper=_guard(set_id,db,settings)
     base,local=portal_url(settings,db)
-    return _ticket_response(base,local,*delivery.issue_ticket(db,homework_set.get_set(db,set_id),str(payload.get("student_id",""))))
+    return _ticket_response(base,local,*delivery.issue_ticket(db,paper,str(payload.get("student_id",""))))
 
 
 @router.post("/class-ticket")
 def class_ticket(set_id:str,db:Database=Depends(get_db),settings:Settings=Depends(get_settings)):
-    _guard(set_id,db,settings)
+    paper=_guard(set_id,db,settings)
     base,local=portal_url(settings,db)
-    return _ticket_response(base,local,*delivery.issue_class_ticket(db,homework_set.get_set(db,set_id)))
+    return _ticket_response(base,local,*delivery.issue_class_ticket(db,paper))
 
 
 @router.delete("/class-ticket")
@@ -154,4 +160,3 @@ def revoke_class_ticket(set_id:str,db:Database=Depends(get_db),settings:Settings
 def revoke(set_id:str,student_id:str,db:Database=Depends(get_db),settings:Settings=Depends(get_settings)):
     _guard(set_id,db,settings)
     return {"revoked":db.execute("DELETE FROM homework_student_tickets WHERE set_id=? AND student_id=?",(set_id,student_id))}
-

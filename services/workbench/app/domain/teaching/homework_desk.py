@@ -23,7 +23,7 @@ def history(db, scope):
            COUNT(CASE WHEN g.grade_status IN ('confirmed','graded') AND
                strftime('%Y-%m',g.graded_at,'localtime')=strftime('%Y-%m','now','localtime') THEN 1 END) month_graded
         FROM homework_sets s JOIN org_classes c ON c.id=s.class_id LEFT JOIN homework_submissions g ON g.set_id=s.id
-        WHERE (s.document_kind='homework' OR EXISTS(SELECT 1 FROM homework_deliveries d WHERE d.set_id=s.id AND d.status IN ('sent','partial','recorded'))) AND c.deleted_at IS NULL AND EXISTS(SELECT 1 FROM allowed a WHERE a.name=c.name AND (a.subject='' OR a.subject=s.subject))
+        WHERE s.test_owner='' AND (s.document_kind='homework' OR EXISTS(SELECT 1 FROM homework_deliveries d WHERE d.set_id=s.id AND d.status IN ('sent','partial','recorded'))) AND c.deleted_at IS NULL AND EXISTS(SELECT 1 FROM allowed a WHERE a.name=c.name AND (a.subject='' OR a.subject=s.subject))
         GROUP BY s.id ORDER BY s.created_at DESC,s.id DESC""", [v for pair in scope for v in pair])
     totals = defaultdict(lambda: defaultdict(int))
     tasks = []
@@ -35,9 +35,9 @@ def history(db, scope):
             tasks.append(row)
     activity = db.query(f"""WITH allowed(name,subject) AS (VALUES {values}),
         visible AS (SELECT s.id,s.scope,s.assigned_at,c.name class_name FROM homework_sets s JOIN org_classes c ON c.id=s.class_id
-                    WHERE (s.document_kind='homework' OR EXISTS(SELECT 1 FROM homework_deliveries d WHERE d.set_id=s.id AND d.status IN ('sent','partial','recorded'))) AND c.deleted_at IS NULL AND EXISTS(SELECT 1 FROM allowed a WHERE a.name=c.name AND (a.subject='' OR a.subject=s.subject))),
+                    WHERE s.test_owner='' AND (s.document_kind='homework' OR EXISTS(SELECT 1 FROM homework_deliveries d WHERE d.set_id=s.id AND d.status IN ('sent','partial','recorded'))) AND c.deleted_at IS NULL AND EXISTS(SELECT 1 FROM allowed a WHERE a.name=c.name AND (a.subject='' OR a.subject=s.subject))),
         received AS (SELECT set_id,student_id,submitted_at at FROM homework_submissions
-                     UNION ALL SELECT set_id,student_id,received_at at FROM homework_receipts WHERE identity_verified=1 AND status NOT IN ('discarded','split')),
+                     UNION ALL SELECT set_id,student_id,received_at at FROM homework_receipts WHERE identity_verified=1 AND status NOT IN ('discarded','split','returned')),
         changes AS (SELECT v.id,v.scope,v.class_name,MIN(r.at) at,COALESCE(st.name,'学生') student,'received' kind
                     FROM visible v JOIN received r ON r.set_id=v.id LEFT JOIN class_edu_students st ON st.id=r.student_id
                     GROUP BY v.id,r.student_id

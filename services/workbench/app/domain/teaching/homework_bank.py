@@ -2,7 +2,8 @@
 import hashlib
 import json
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
+from . import homework_figures
 
 from app.api.deps import get_db, get_settings
 from app.core.clock import now_iso
@@ -10,28 +11,68 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import AppError, BadRequest, Conflict, Unauthorized
 from app.domain import state
+from app.domain.homework_bank_queries import browse_page
 from app.domain.teaching.homework_set import _clean_questions
 
 router = APIRouter(prefix="/homework", tags=["homework"])
 
 
 def identity(db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
+    if settings.center_url and not state.session(db, settings)["valid"]:
+        raise Unauthorized("请先登录本校教师账号")
     who = state.identity(db, settings)
     if not who["account"] or not who["school_code"]:
         raise Unauthorized("请先登录本校教师账号")
     return who["school_code"], who["account"]
 
 
-def school_call(request, db, settings, payload=None):
+def school_call(request, db, settings, payload=None, *, importing=False, query=None, suffix=""):
     token = state.session(db, settings)
     if not token["valid"]:
         raise Unauthorized("使用校级题库需要有效的校内登录")
     center = request.app.state.center
-    path = "/api/homework/shared-questions"
-    result = center.get(path, token["token"]) if payload is None else center.post(path, token["token"], json=payload)
+    path = "/api/homework/shared-questions" + ("/import" if importing else suffix)
+    if payload is None:
+        result = center.get(path, token["token"], params=query) if query is not None else center.get(path, token["token"])
+    else:
+        result = center.post(path, token["token"], json=payload)
+    reason = result.error or ""
+    missing = reason == "校内中心返回 404" or reason.endswith("（not_found）")
+    old_filter = (suffix == "/browse" and result.ok and query.get("question_type")
+                  and isinstance(result.data, dict) and result.data.get("question_type") != query["question_type"])
+    if payload is None and suffix in ("/browse","/candidates") and (missing or old_filter):
+        # 2.0 原始中心的基础 GET 已按令牌限定本校。只在本次读取内使用旧接口返回的题目。
+        rows = school_call(request, db, settings).get("items")
+        if not isinstance(rows, list) or not all(isinstance(q, dict) and isinstance(q.get("stem"), str) and isinstance(q.get("subject"), str) for q in rows):
+            raise AppError(502, "school_bank_format", "校内中心返回的共享题目格式不正确。")
+        if suffix == "/candidates":
+            return {"items": [q for q in rows if q["subject"] == query["subject"]], "next_after": None}
+        snapshot = Database(":memory:")
+        try:
+            snapshot.execute("CREATE TABLE shared(subject TEXT, grade TEXT, stem TEXT, answer TEXT, question TEXT)")
+            with snapshot.transaction() as conn:
+                conn.executemany("INSERT INTO shared VALUES(?,?,?,?,?)", (
+                    (q["subject"],q.get("grade") or "",q["stem"],q.get("answer") or "",json.dumps(q,ensure_ascii=False)) for q in rows))
+            return browse_page(snapshot, "shared", "1=1", (), **query)
+        finally:
+            snapshot.close()
     if not result.ok or not isinstance(result.data, dict):
-        raise AppError(503, "school_bank_unavailable", result.error or "校级题库暂不可用")
+        reason = result.error or "暂时无法连接校内中心"
+        for status, code in ((401,"unauthorized"),(403,"forbidden"),(429,"rate_limited")):
+            if reason == f"校内中心返回 {status}" or reason.endswith(f"（{code}）"):
+                raise AppError(status, code, reason)
+        if "404" in reason:
+            if payload is None:
+                raise AppError(503, "school_bank_unavailable", "校内中心尚未开通共享题库，暂时无法读取学校题目。可切换到个人题库，或联系学校管理员。")
+            reason = "请在校内中心部署共享题库接口（含试卷导入去重）"
+        raise AppError(503, "school_bank_unavailable", "校级题库暂不可用：" + reason)
     return result.data
+
+
+@router.get("/figures/{key}")
+def teacher_figure(key:str, request:Request, account=Depends(identity),db=Depends(get_db),settings=Depends(get_settings)):
+    png=homework_figures.get(db,account,key,request.app.state.center,state.session(db,settings)["token"])
+    return Response(png,media_type="image/png")
 
 
 @router.get("/bank")
@@ -46,6 +87,23 @@ def bank(request: Request, pool: str = "private", account=Depends(identity), db:
                        "editable": True, "revision": hashlib.sha256(r["question"].encode()).hexdigest()} for r in rows]}
 
 
+def import_private(conn, account, subject, grade, questions, source_scope=""):
+    if not isinstance(source_scope, str) or len(source_scope)>500:
+        raise BadRequest("原卷范围应为 500 字以内的文字。")
+    saved=0
+    for q in questions:
+        entry={**q,"source_scope":source_scope.strip()} if source_scope.strip() else q
+        saved+=conn.execute("""INSERT INTO homework_private_questions(school,owner,subject,grade,stem,answer,question)
+            SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM homework_private_questions
+            WHERE school=? AND owner=? AND subject=? AND stem=?)""",
+            (*account,subject,grade,q["stem"],q["answer"],json.dumps(entry,ensure_ascii=False),*account,subject,q["stem"])).rowcount
+        if q.get("figure_id"):
+            conn.execute("""UPDATE homework_private_questions SET question=json_set(question,'$.figure_id',?)
+                WHERE school=? AND owner=? AND subject=? AND stem=? AND answer=? AND COALESCE(json_extract(question,'$.figure_id'),'')=''""",
+                (q["figure_id"],*account,subject,q["stem"],q["answer"]))
+    return {"saved":saved,"duplicates":len(questions)-saved}
+
+
 @router.post("/bank")
 def save_questions(payload: dict, request: Request, account=Depends(identity), db: Database = Depends(get_db),
                    settings: Settings = Depends(get_settings)):
@@ -54,11 +112,17 @@ def save_questions(payload: dict, request: Request, account=Depends(identity), d
     grade = str(payload.get("grade") or "").strip()
     if not subject or len(subject) > 32 or len(grade) > 32:
         raise BadRequest("请填写学科，并检查学科、年级长度")
+    for key in dict.fromkeys(q["figure_id"] for q in questions if q.get("figure_id")):
+        op=homework_figures.share if payload.get("pool")=="school" else homework_figures.get
+        op(db,account,key,request.app.state.center,state.session(db,settings)["token"])
     if payload.get("pool") == "school":
-        return school_call(request, db, settings, {"subject": subject, "grade": grade, "questions": questions, "previous":payload.get("previous")})
+        return school_call(request, db, settings, {"subject": subject, "grade": grade, "questions": questions, "previous":payload.get("previous")},
+                           importing=payload.get("import_only") is True)
     if payload.get("pool", "private") != "private":
         raise BadRequest("请选择个人或校级题库")
     with db.transaction() as conn:
+        if payload.get("import_only") is True:
+            return import_private(conn,account,subject,grade,questions,payload.get("source_scope",""))
         previous = payload.get("previous")
         if previous is not None:
             if not isinstance(previous, dict) or len(questions) != 1:
@@ -81,14 +145,14 @@ def save_questions(payload: dict, request: Request, account=Depends(identity), d
 
 @router.get("/bank/completed-sets")
 def completed_sets(db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
-    from .routes import _homework_roles
+    from .routes import _history_roles,_test_owner
     from .homework_set import desk_scope
-    scope = desk_scope(_homework_roles(db, settings))
+    scope = desk_scope(_history_roles(db, settings))
     rows = db.query("""SELECT s.id,s.scope,s.subject,c.name AS class_name,c.grade AS grade
-                       FROM homework_sets s JOIN org_classes c ON c.id=s.class_id WHERE c.deleted_at IS NULL
+                       FROM homework_sets s JOIN org_classes c ON c.id=s.class_id WHERE (s.test_owner='' OR s.test_owner=?) AND c.deleted_at IS NULL
                        AND EXISTS(SELECT 1 FROM homework_submissions g WHERE g.set_id=s.id)
                        AND NOT EXISTS(SELECT 1 FROM homework_submissions g WHERE g.set_id=s.id AND g.grade_status<>'confirmed')
-                       ORDER BY s.created_at DESC""")
+                       ORDER BY s.created_at DESC""",(_test_owner(db,settings),))
     return {"items": [r for r in rows if (r["class_name"],r["subject"]) in scope or (r["class_name"],"") in scope]}
 
 

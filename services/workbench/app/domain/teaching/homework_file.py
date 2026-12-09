@@ -76,6 +76,20 @@ def add_homework_text(paragraph, text):
     return paragraph
 
 
+def figure_reader(db, settings):
+    from app.core.errors import BadRequest
+    from app.domain import state
+    from app.domain.teaching import homework_figures
+
+    def read(key):
+        who = state.identity(db, settings)
+        png = homework_figures.get_local(db, (who["school_code"], who["account"]), key)
+        if png is None:
+            raise BadRequest("该配图无法读取，请在教师账号中重新选择这道题。")
+        return png
+    return read
+
+
 def build_docx(delivery: dict) -> tuple[bytes, str]:
     from docx import Document
     from docx.shared import Pt
@@ -97,8 +111,16 @@ def build_docx(delivery: dict) -> tuple[bytes, str]:
         stem = str(question.get("stem") or "").strip()
         if not stem:
             continue
-        points = f"（{question['score']:g} 分）" if isinstance(question.get("score"),(int,float)) else ""
+        exam = delivery.get("document_kind") == "exam" or delivery.get("title") == "试卷"
+        points = f"（{question['score']:g} 分）" if exam and isinstance(question.get("score"),(int,float)) else ""
         add_homework_text(document.add_paragraph(), f"{question.get('no')}. {points}{stem}")
+        if question.get("figure_id"):
+            # Fit within the printable page while preserving the original aspect ratio.
+            from docx.shared import Inches
+            png = delivery["read_figure"](question["figure_id"])
+            shape = document.add_picture(io.BytesIO(png))
+            scale = min(1, Inches(6)/shape.width, Inches(4.5)/shape.height)
+            shape.width, shape.height = round(shape.width*scale), round(shape.height*scale)
     buffer = io.BytesIO()
     document.save(buffer)
     subject = str(delivery.get("subject") or "作业")

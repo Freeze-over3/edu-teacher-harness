@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -20,6 +21,8 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import AppError, BadRequest, Conflict, NotFound
 from app.domain import state
+from . import homework_figures
+from .homework_submission_mode import submission_mode, upload_questions
 from app.domain.teaching import homework_channel, homework_delivery, parent_mapping
 
 MAX_QUESTIONS = 60
@@ -73,11 +76,18 @@ def _clean_questions(raw: list, *, manual_entry=False) -> list[dict]:
             raise BadRequest("题目格式不正确", code="bad_question")
         stem = str(item.get("stem") or "").strip()
         answer = str(item.get("answer") or "").strip()
-        if not stem or (not answer and not manual_entry):
+        mode = submission_mode(item)
+        if not stem or (not answer and not manual_entry and mode=="upload"):
             raise BadRequest(f"第 {index} 题缺少题干或答案", code="incomplete_question")
+        minutes = item.get("estimated_minutes")
+        if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 120):
+            raise BadRequest(f"第 {index} 题预计用时应为 1 到 120 分钟的整数")
         cleaned.append(
             {
-                "no": index,
+                "no": index, "submission_mode": mode,
+                **homework_figures.fields(item),
+                **({"estimated_minutes": minutes} if minutes is not None else {}),
+                **({"origin": item["origin"]} if item.get("origin") in ("ai", "bank") else {}),
                 **score_fields(item),
                 "stem": stem[:2000],
                 "answer": answer[:1000],
@@ -94,45 +104,108 @@ def _clean_questions(raw: list, *, manual_entry=False) -> list[dict]:
     return cleaned
 
 
-def save_set(db: Database, payload: dict) -> dict:
+
+def next_title(db, class_id, subject, kind, test_owner=""):
+    if kind not in ("homework", "exam"):
+        raise BadRequest("请选择作业或试卷。")
+    klass = db.query_one("SELECT name,grade FROM org_classes WHERE id=? AND deleted_at IS NULL", (class_id,))
+    if not klass:
+        raise BadRequest("请选择发布班级。")
+    grade = (klass["grade"] or "").strip()
+    if not grade:
+        match = re.search(r"[一二三四五六七八九十0-9]+年级", klass["name"])
+        grade = match.group() if match else klass["name"]
+    suffix = "试卷" if kind == "exam" else "作业"
+    prefix = grade + subject.strip() + "第"
+    rows = db.query("""SELECT DISTINCT s.id,s.scope FROM homework_sets s
+        JOIN org_classes c ON c.id=s.class_id
+        WHERE c.deleted_at IS NULL AND c.grade=? AND s.subject=? AND s.document_kind=?
+        AND (s.test_owner='' OR s.test_owner=?) AND EXISTS
+        (SELECT 1 FROM homework_deliveries d WHERE d.set_id=s.id AND d.status IN ('sent','recorded'))""",
+        (klass["grade"],subject.strip(),kind,test_owner))
+    # 旧的自定义标题不追溯编号；已发送的编号保留，删除测试尾号后可复用。
+    used = {r["scope"] for r in rows}
+    def numeral(n):
+        digits = "零一二三四五六七八九"
+        if n < 10:
+            return digits[n]
+        if n < 20:
+            return "十" + (digits[n % 10] if n % 10 else "")
+        if n < 100:
+            return digits[n // 10] + "十" + (digits[n % 10] if n % 10 else "")
+        return str(n)
+    numbered = {r["scope"] for r in rows if r["scope"].startswith(prefix) and r["scope"].endswith("次"+suffix)}
+    n = 1
+    # 至少跨过已使用的最高编号，防止删除中间测试记录后与现有材料重名。
+    for title in numbered:
+        text = title[len(prefix):-len("次"+suffix)]
+        number = int(text) if text.isdecimal() else next((i for i in range(1,100) if numeral(i)==text),0)
+        n = max(n, number + 1)
+    while prefix + numeral(n) + "次" + suffix in used:
+        n += 1
+    return {"title": prefix + numeral(n) + "次" + suffix, "class_id":class_id, "subject":subject, "document_kind":kind}
+
+def save_set(db: Database, payload: dict, *, test_owner: str = "", settings=None) -> dict:
     kind = payload.get("document_kind", "homework")
     if kind not in ("exam", "homework"):
         raise BadRequest("请选择试卷或作业")
     questions = _clean_questions(payload.get("questions"), manual_entry=kind == "homework" and payload.get("manual_entry") is True)
+    keys = {q["figure_id"] for q in questions if q.get("figure_id")}
+    if keys:
+        from app.core.config import load_settings
+        from app.domain.center import Center
+        from .homework_bank import identity
+        cfg=settings or load_settings()
+        account=identity(db,cfg)
+        for key in keys:
+            homework_figures.get(db,account,key,Center(cfg),state.session(db,cfg)["token"])
     difficulty = str(payload.get("difficulty") or "mixed")
     if difficulty not in DIFFICULTIES:
         raise BadRequest("难度只能是 easy/medium/hard/mixed", code="bad_difficulty")
     due, late = homework_delivery.deadline_values(payload.get("due_at"),payload.get("allow_late"))
-    key = str(payload.get("idempotency_key") or "").strip()
-    # 带幂等键时用确定性 id：同一份内容重复提交只会落到同一套题，不产生重复草稿。
-    set_id = uuid.uuid5(uuid.NAMESPACE_URL, "edu-homework-set:" + key).hex if key else uuid.uuid4().hex
+    if test_owner:
+        try:
+            request_id = uuid.UUID(str(payload.get("request_id")))
+        except ValueError:
+            raise BadRequest("本机测试发布缺少有效的请求标识") from None
+        set_id = uuid.uuid5(uuid.NAMESPACE_URL, f"homework-local-test:{test_owner}:{request_id}").hex
+    else:
+        key = str(payload.get("idempotency_key") or "").strip()
+        set_id = uuid.uuid5(uuid.NAMESPACE_URL, "edu-homework-set:" + key).hex if key else uuid.uuid4().hex
     stamp = now_iso()
-    created = db.execute(
-        """INSERT INTO homework_sets
-               (id, class_id, student_id, subject, scope, extra_scope, layer, difficulty, question_count, questions, status, created_at, updated_at,due_at,allow_late,document_kind)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?)
-           ON CONFLICT(id) DO NOTHING""",
-        (
-            set_id,
-            str(payload.get("class_id") or "")[:64],
-            str(payload.get("student_id") or "")[:64],
-            str(payload.get("subject") or "")[:32],
-            str(payload.get("scope") or "")[:500],
-            str(payload.get("extra_scope") or "")[:500],
-            str(payload.get("layer") or "")[:16],
-            difficulty,
-            len(questions),
-            json.dumps(questions, ensure_ascii=False),
-            stamp,
-            stamp,
-            due,
-            late,
-            kind,
-        ),
-    )
-    if not created:
-        # 幂等重放：同一 idempotency_key 已生成过，直接返回已有套题。
-        return get_set(db, set_id)
+    class_id = str(payload.get("class_id") or "")[:64]
+    student_id = str(payload.get("student_id") or "")[:64]
+    content = (class_id, student_id, str(payload.get("subject") or "")[:32], str(payload.get("scope") or "")[:500],
+               str(payload.get("extra_scope") or "")[:500], str(payload.get("layer") or "")[:16], difficulty,
+               len(questions), json.dumps(questions,ensure_ascii=False), due, late, kind)
+    if test_owner:
+        signature = hashlib.sha256(json.dumps(content,ensure_ascii=False).encode()).hexdigest()
+        existing = db.scalar("SELECT receipt FROM homework_deliveries WHERE set_id=? AND channel='local_test'", (set_id,))
+        if existing:
+            if json.loads(existing).get("signature") != signature:
+                raise Conflict("本次测试发布的内容已更改，请重新发布。")
+            return get_set(db, set_id)
+        if any(not q["answer"] for q in upload_questions(questions)):
+            questions = prepare_reference_answers(db, settings, payload.get("subject", ""), questions)
+            content = (*content[:8], json.dumps(questions, ensure_ascii=False), *content[9:])
+    with db.transaction() as conn:
+        inserted = conn.execute("""INSERT INTO homework_sets
+            (id,class_id,student_id,subject,scope,extra_scope,layer,difficulty,question_count,questions,due_at,
+             allow_late,document_kind,test_owner,created_at,updated_at,status)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'draft') ON CONFLICT(id) DO NOTHING""",
+            (set_id,*content,test_owner,stamp,stamp)).rowcount
+        if test_owner:
+            if inserted:
+                conn.execute("UPDATE homework_sets SET status='confirmed',confirmed_at=? WHERE id=?", (stamp,set_id))
+                homework_delivery._assign(conn, {"id":set_id,"class_id":class_id,"student_id":student_id},stamp,due,late)
+                conn.execute("""INSERT INTO homework_deliveries(id,set_id,class_id,channel,status,note,created_at,published_at,receipt)
+                    VALUES(?,?,?,'local_test','recorded',?,?,?,?)""",
+                    (uuid.uuid4().hex,set_id,class_id,"本机测试发布，未向学生或家长发送通知。",stamp,stamp,
+                     json.dumps({"mode":"local_test","signature":signature})))
+            else:
+                row = conn.execute("SELECT receipt FROM homework_deliveries WHERE set_id=? AND channel='local_test'",(set_id,)).fetchone()
+                if not row or json.loads(row[0]).get("signature") != signature:
+                    raise Conflict("本次测试发布的内容已更改，请重新发布。")
     return get_set(db, set_id)
 
 
@@ -146,11 +219,12 @@ def get_set(db: Database, set_id: str) -> dict:
         FROM homework_sets s LEFT JOIN org_classes c ON c.id=s.class_id WHERE s.id=?""", (set_id,))
     if row is None:
         raise NotFound("作业套题")
-    return _view(dict(row))
+    return _view(dict(row),db)
 
 
 def homework_from_exam(db: Database, exam_id: str) -> dict:
     exam = get_set(db, exam_id)
+    homework_delivery.require_real(exam)
     if exam["document_kind"] != "exam" or exam["status"] != "confirmed":
         raise BadRequest("请先确认生成试卷")
     stamp = now_iso()
@@ -162,10 +236,10 @@ def homework_from_exam(db: Database, exam_id: str) -> dict:
     return get_set(db,db.scalar("SELECT id FROM homework_sets WHERE source_exam_id=?",(exam_id,)))
 
 
-def list_sets(db: Database, *, class_id: str = "", limit: int = 20, subject: str = "") -> list[dict]:
+def list_sets(db: Database, *, class_id: str = "", limit: int = 20, subject: str = "", test_owner: str = "") -> list[dict]:
     sql = "SELECT * FROM homework_sets"
-    params: list[object] = []
-    where = ["document_kind='homework'"]
+    params: list[object] = [test_owner]
+    where = ["document_kind='homework'", "(test_owner='' OR test_owner=?)"]
     if class_id:
         where.append("class_id = ?")
         params.append(class_id)
@@ -176,7 +250,7 @@ def list_sets(db: Database, *, class_id: str = "", limit: int = 20, subject: str
         sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY created_at DESC LIMIT ?"
     params.append(max(1, min(limit, 100)))
-    return [_view(dict(row)) for row in db.query(sql, params)]
+    return [_view(dict(row),db) for row in db.query(sql, params)]
 
 
 def desk_scope(assignments: list[dict]) -> set[tuple[str, str]]:
@@ -189,12 +263,12 @@ def desk_scope(assignments: list[dict]) -> set[tuple[str, str]]:
     }
 
 
-def desk(db: Database, assignments: list[dict], kind: str = "homework") -> dict:
+def desk(db: Database, assignments: list[dict], kind: str = "homework", *, test_owner: str = "") -> dict:
     """最近 100 套及更早已发放的任教材料，每份提交只计一次。"""
     scope = desk_scope(assignments)
-    if not scope:
+    if not scope and not test_owner:
         return {"items": []}
-    values = ", ".join("(?, ?)" for _ in scope)
+    values = ", ".join("(?, ?)" for _ in scope) or "(NULL,NULL)"
     rows = db.query(
         f"""WITH allowed(class_name, subject) AS (VALUES {values}),
                  visible AS (
@@ -202,14 +276,15 @@ def desk(db: Database, assignments: list[dict], kind: str = "homework") -> dict:
                        (SELECT COUNT(*) FROM homework_assigned_students a WHERE a.set_id=s.id)
                        ELSE COALESCE(NULLIF((SELECT COUNT(*) FROM class_edu_students st WHERE st.class_id=c.id AND st.deleted_at IS NULL),0),c.student_count) END AS class_size
                     FROM homework_sets s JOIN org_classes c ON c.id = s.class_id
-                    WHERE c.deleted_at IS NULL AND s.document_kind=? AND EXISTS (
+                    WHERE c.deleted_at IS NULL AND s.document_kind=? AND (
+                        (s.test_owner<>'' AND s.test_owner=?) OR s.test_owner='' AND EXISTS (
                         SELECT 1 FROM allowed a WHERE a.class_name = c.name
-                        AND (a.subject = '' OR a.subject = s.subject))),
+                        AND (a.subject = '' OR a.subject = s.subject)))),
                  recent AS (SELECT * FROM visible WHERE delivery_state IN ('sent','partial','recorded')
                     OR id IN (SELECT id FROM visible ORDER BY created_at DESC,id DESC LIMIT 100))
             SELECT r.*, (SELECT COUNT(*) FROM (
                  SELECT student_id FROM homework_submissions WHERE set_id=r.id UNION
-                 SELECT student_id FROM homework_receipts WHERE set_id=r.id AND identity_verified=1 AND status NOT IN ('discarded','split'))) AS received,
+                 SELECT student_id FROM homework_receipts WHERE set_id=r.id AND identity_verified=1 AND status NOT IN ('discarded','split','returned'))) AS received,
                 SUM(CASE WHEN g.grade_status = 'submitted' THEN 1 ELSE 0 END) AS pending,
                 SUM(CASE WHEN g.grade_status = 'graded' THEN 1 ELSE 0 END) AS reviewing,
                 SUM(CASE WHEN g.grade_status = 'confirmed' THEN 1 ELSE 0 END) AS reviewed,
@@ -220,10 +295,10 @@ def desk(db: Database, assignments: list[dict], kind: str = "homework") -> dict:
                     THEN 1 ELSE 0 END) AS month_graded
             FROM recent r LEFT JOIN homework_submissions g ON g.set_id = r.id
             GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC""",
-        [part for pair in scope for part in pair] + [kind],
+        [part for pair in scope for part in pair] + [kind,test_owner],
     )
     fields = ("class_name", "class_size", "received", "pending", "reviewing", "reviewed", "reviewed_score", "reviewed_max", "month_graded")
-    return {"items": [{**_view(row), **{key: row[key] for key in fields}} for row in rows]}
+    return {"items": [{**_view(row,db), **{key: row[key] for key in fields}} for row in rows]}
 
 
 def confirm_set(db: Database, set_id: str) -> dict:
@@ -266,7 +341,75 @@ def update_question_metadata(db: Database, set_id: str, question_no: int, payloa
     return {"set_id": set_id, "question": target}
 
 
+def prepare_reference_answers(db, settings, subject, questions):
+    from .homework_generation import complete_reference_answers
+    session = state.session(db, settings)
+    return complete_reference_answers(settings, session["token"] if session["valid"] else "", subject, questions)
+
+
+def complete_published_answers(db, settings, paper):
+    if paper["document_kind"] not in ("homework","exam") or paper["delivery_state"] not in ("sent", "partial", "recorded"):
+        raise AppError(409, "homework_not_sent", "请选择已发布作业")
+    missing = {q["no"]: q for q in upload_questions(paper["questions"]) if not (q.get("answer") or "").strip()}
+    if not missing:
+        return paper
+    generated = prepare_reference_answers(db, settings, paper["subject"], [dict(q, answer="") for q in missing.values()])
+    by_no = {q["no"]: q for q in generated}
+    with db.transaction() as conn:
+        original = conn.execute("SELECT questions FROM homework_sets WHERE id=?", (paper["id"],)).fetchone()[0]
+        questions = json.loads(original)
+        changed = False
+        for q in questions:
+            if (q.get("answer") or "").strip() or q["no"] not in missing:
+                continue
+            if {**q,"submission_mode":submission_mode(q)} != missing.get(q["no"]):
+                raise Conflict("作业内容已经更改，请重新补全参考答案")
+            result = by_no[q["no"]]
+            q.update(answer=result["answer"], kind=result["kind"])
+            changed = True
+        if changed and not conn.execute("UPDATE homework_sets SET questions=?,updated_at=? WHERE id=? AND questions=?",
+                (json.dumps(questions, ensure_ascii=False), now_iso(), paper["id"], original)).rowcount:
+            raise Conflict("参考答案已更新，请刷新后重试")
+    return get_set(db, paper["id"])
+
+
+def update_reference_answers(db, set_id, changes):
+    if not isinstance(changes, list) or not 1 <= len(changes) <= MAX_QUESTIONS:
+        raise BadRequest("请选择要修改参考答案的题目")
+    with db.transaction() as conn:
+        original = conn.execute("SELECT questions FROM homework_sets WHERE id=?", (set_id,)).fetchone()[0]
+        questions = json.loads(original)
+        by_no = {q["no"]: q for q in questions}
+        for change in changes:
+            if not isinstance(change, dict) or type(change.get("no")) is not int:
+                raise BadRequest("题号无效")
+            q = by_no.pop(change["no"], None)
+            answer = change.get("answer")
+            if q is None or not isinstance(answer, str) or not 1 <= len(answer.strip()) <= 1000:
+                raise BadRequest("请确认题号，并填写 1 到 1000 字的参考答案")
+            if not isinstance(change.get("previous_answer"), str):
+                raise BadRequest("缺少原参考答案，请重新打开作业")
+            if (q.get("answer") or "") not in (change["previous_answer"], answer.strip()):
+                raise Conflict(f"第 {q['no']} 题的答案已更新，请刷新后核对")
+            q["answer"] = answer.strip()
+        updated = conn.execute("UPDATE homework_sets SET questions=?,updated_at=? WHERE id=? AND questions=?",
+                               (json.dumps(questions, ensure_ascii=False), now_iso(), set_id, original))
+        if not updated.rowcount:
+            raise Conflict("参考答案已更新，请刷新后核对")
+    return get_set(db, set_id)
+
+
 def publish_request(db, settings, set_id, payload):
+    paper = get_set(db,set_id)
+    homework_delivery.require_real(paper)
+    if paper["status"] != "confirmed":
+        raise Conflict("套题确认后才能发布", code="not_confirmed")
+    if paper["document_kind"] == "homework" and any(not q["answer"] for q in upload_questions(paper["questions"])):
+        before = db.scalar("SELECT questions FROM homework_sets WHERE id=?", (set_id,))
+        questions = prepare_reference_answers(db, settings, paper["subject"], json.loads(before))
+        if not db.execute("UPDATE homework_sets SET questions=?,updated_at=? WHERE id=? AND questions=?",
+                          (json.dumps(questions, ensure_ascii=False), now_iso(), set_id, before)):
+            raise Conflict("作业内容已更新，请重新发布")
     if payload.get("mode") == "class_screen":
         from app.domain.teaching.homework_delivery_portal import portal_url
         base, local = portal_url(settings, db)
@@ -303,6 +446,7 @@ def publish_request(db, settings, set_id, payload):
 def publish_set(db: Database, settings: Settings, set_id: str, *, note: str = "", channel_name: str = "", mode: str = "", due_at=None, allow_late=None, retry_key="") -> dict:
     """发布作业：统一作业发给全班家长/班级群；个性化作业只发对应学生家长。"""
     data = get_set(db, set_id)
+    homework_delivery.require_real(data)
     if data["status"] != "confirmed":
         raise Conflict("套题确认后才能发布", code="not_confirmed")
     session = state.session(db, settings)
@@ -376,7 +520,8 @@ def publish_set(db: Database, settings: Settings, set_id: str, *, note: str = ""
         "question_count": data["question_count"],
         "document_kind": data["document_kind"],
         "title": f"{'试卷' if data['document_kind']=='exam' else '作业'}发放：{data['subject'] or ''} {data['scope'] or ''}".strip(),
-        "questions": [{"no": item.get("no"), "stem": item.get("stem"), "score": item.get("score",1)} for item in data.get("questions", [])],
+        "questions": [{"no": item.get("no"), "stem": item.get("stem"), "score": item.get("score",1),
+                       **({"figure_id": item["figure_id"]} if item.get("figure_id") else {})} for item in data.get("questions", [])],
         "extra_scope": data.get("extra_scope") or "",
         "layer": data.get("layer") or "",
         "channel": channel.name,
@@ -389,22 +534,45 @@ def publish_set(db: Database, settings: Settings, set_id: str, *, note: str = ""
     due, _ = homework_delivery.deadline_values(data["due_at"] if due_at is None else due_at, allow_late)
     delivery["due_at"] = due
     delivery["message"] = homework_channel.build_message(delivery)
-    if channel.name == "wecom_parent_app" and len(delivery["message"]["markdown"].encode("utf8")) > 2000:
+    has_figures = any(q.get("figure_id") for q in delivery["questions"])
+    if channel.name == "wecom_parent_app" and (has_figures or len(delivery["message"]["markdown"].encode("utf8")) > 2000):
         channel = homework_channel.get_channel(settings, "wecom_parent_file")
         delivery["channel"] = channel.name
     elif channel.name not in {"manual","wecom_parent_file","dingtalk_homework"} and len(delivery["message"]["markdown"].encode("utf8")) > 2000:
         raise BadRequest("题目超过本渠道正文长度，请选择 Word 文件发放")
 
+    if has_figures:
+        if channel.name == "wecom_parent_file":
+            from app.domain.teaching.homework_file import figure_reader
+            delivery["read_figure"] = figure_reader(db, settings)
+        elif channel.name != "manual":
+            raise BadRequest("所选通知渠道只接收文字。带图题目可选择学校通知 Word 文件或发布到班级端。")
     return homework_delivery.dispatch(db,data,delivery,channel,due_at,allow_late,retry_key)
 
 
-def _view(row: dict) -> dict:
+def _view(row: dict, db=None) -> dict:
     try:
         questions = json.loads(row["questions"])
     except ValueError:
         questions = []
+    # 老卷不改库存 JSON。曾对这些线下题正式评分时保留原来的计分口径。
+    legacy = [q["no"] for q in questions if not q.get("submission_mode") and submission_mode(q)=="offline"]
+    if legacy and db and db.scalar("""WITH confirmed AS (
+            SELECT grade FROM homework_submissions WHERE set_id=:id AND grade_status='confirmed'
+            UNION ALL SELECT e.grade FROM homework_submissions h JOIN homework_grade_events e ON e.submission_id=h.id
+            WHERE h.set_id=:id AND h.grade_status!='confirmed' AND e.status='confirmed')
+            SELECT 1 FROM confirmed, json_each(confirmed.grade) mark
+            WHERE json_extract(mark.value,'$.no') IN (SELECT value FROM json_each(:legacy)) LIMIT 1""",
+            (row["id"],json.dumps(legacy))):
+        for q in questions:
+            if q["no"] in legacy:
+                q["submission_mode"]="upload"
+    for q in questions:
+        q["submission_mode"]=submission_mode(q)
     return {
-        "class_screen_supported": True,
+        "upload_question_count":len(upload_questions(questions)),
+        "class_screen_supported": not bool(row.get("test_owner")),
+        "test_mode": bool(row.get("test_owner")),
         "id": str(row["id"]),
         "class_id": str(row["class_id"]),
         "class_name": row.get("class_name") or "",

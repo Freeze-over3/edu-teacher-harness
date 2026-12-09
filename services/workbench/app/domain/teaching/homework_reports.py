@@ -11,8 +11,8 @@ from app.domain.teaching import homework_set
 def class_patterns(db, set_id):
     paper = homework_set.get_set(db,set_id)
     rows = db.query("""SELECT s.questions,g.grade FROM homework_sets s JOIN homework_submissions g ON g.set_id=s.id
-                       WHERE s.class_id=? AND s.subject=? AND s.document_kind=? AND g.grade_status='confirmed' AND g.grade_published_at!=''""",
-                    (paper["class_id"],paper["subject"],paper["document_kind"]))
+                       WHERE s.class_id=? AND s.subject=? AND s.document_kind=? AND ((?=0 AND s.test_owner='') OR (?=1 AND s.id=?)) AND g.grade_status='confirmed' AND g.grade_published_at!=''""",
+                    (paper["class_id"],paper["subject"],paper["document_kind"],paper["test_mode"],paper["test_mode"],paper["id"]))
     points,questions = {},{}
     for row in rows:
         source = {q["no"]:q for q in json.loads(row["questions"])}
@@ -42,8 +42,8 @@ def student_report(db, set_id, student_id):
         raise NotFound("本班学生")
     rows = db.query("""SELECT g.grade,g.total_score,g.max_score,g.confirmed_at,s.scope,s.questions,s.id
                        FROM homework_submissions g JOIN homework_sets s ON s.id=g.set_id
-                       WHERE g.student_id=? AND s.class_id=? AND s.subject=? AND s.document_kind=? AND g.grade_status='confirmed' AND g.grade_published_at!=''
-                       ORDER BY g.confirmed_at, s.id""", (student_id, paper["class_id"], paper["subject"], paper["document_kind"]))
+                       WHERE g.student_id=? AND s.class_id=? AND s.subject=? AND s.document_kind=? AND ((?=0 AND s.test_owner='') OR (?=1 AND s.id=?)) AND g.grade_status='confirmed' AND g.grade_published_at!=''
+                       ORDER BY g.confirmed_at, s.id""", (student_id, paper["class_id"], paper["subject"], paper["document_kind"],paper["test_mode"],paper["test_mode"],paper["id"]))
     misses = []
     trend = []
     points = Counter()
@@ -65,6 +65,7 @@ def student_report(db, set_id, student_id):
 def grade_document(db, set_id, sid):
     from docx import Document
     from app.domain.teaching.homework_file import add_homework_text
+    from app.domain.teaching.homework_grading import review_steps
     paper = homework_set.get_set(db, set_id)
     row = db.query_one("""SELECT g.*,s.name FROM homework_submissions g LEFT JOIN class_edu_students s ON s.id=g.student_id
                           WHERE g.set_id=? AND g.id=?""", (set_id,sid))
@@ -73,10 +74,10 @@ def grade_document(db, set_id, sid):
     if row["grade_status"] == "submitted":
         raise BadRequest("尚无批改结果")
     doc = Document()
-    doc.add_heading("作业批改明细", 0)
+    doc.add_heading(("试卷" if paper["document_kind"]=="exam" else "作业")+"批改明细", 0)
     doc.add_paragraph(f"{paper['scope']}　{row['name'] or '学生'}　总分 {row['total_score']:g} / {row['max_score']:g}")
     answers = {a["no"]:a["answer"] for a in json.loads(row["answers"])}
-    marks = {m["no"]:m for m in json.loads(row["grade"])}
+    marks = {m["no"]:review_steps(m) for m in json.loads(row["grade"])}
     for q in paper["questions"]:
         m = marks.get(q["no"])
         if not m:
@@ -90,6 +91,10 @@ def grade_document(db, set_id, sid):
                 doc.add_paragraph(text)
         for step in m.get("steps") or []:
             doc.add_paragraph(f"{step['label']}　{step['score']:g}")
+        if m.get("suggested_steps"):
+            doc.add_paragraph("AI 原建议步骤分（改分前）")
+            for step in m["suggested_steps"]:
+                doc.add_paragraph(f"{step['label']}　{step['score']:g}")
     events = db.query("SELECT * FROM homework_grade_events WHERE submission_id=? ORDER BY id", (sid,))
     if events:
         doc.add_heading("批改与复核记录", level=1)

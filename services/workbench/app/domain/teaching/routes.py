@@ -580,7 +580,7 @@ def _school_homework_scope(set_id: str, settings: Settings=Depends(get_settings)
     data=homework_set.get_set(db,set_id)
     if data["document_kind"]=="exam" and data["delivery_state"] not in ("sent","partial","recorded"):
         raise AppError(409,"exam_not_sent","请先发送试卷")
-    if settings.center_url:
+    if settings.center_url or data["test_mode"]:
         _visible_paper(db,settings,data)
 
 
@@ -609,32 +609,34 @@ def list_homework_sets(
     db: Database = Depends(get_db),
 ) -> dict:
     subject = ""
+    owner = _test_owner(db,settings)
     if settings.center_url:
-        allowed=homework_set.desk(db,_homework_roles(db,settings))["items"]
-        result = {"items":[paper for paper in allowed if not class_id or paper["class_id"]==class_id][:limit]}
-    else:
-        if class_id:
-            profile = _center_profile(settings)
-            if _has_identity(db, profile):
-                rows = permissions.assignments(db, profile, class_id)
-                if not any(row["role"] == "head_teacher" for row in rows):
-                    subject = next((row["subject"] for row in rows if row["subject"]), "")
-        result = {"items": homework_set.list_sets(db, class_id=class_id, limit=limit, subject=subject)}
-    for paper in result["items"][:2]:
-        _warm_homework_preview(settings, paper)
-    return result
+        allowed=homework_set.desk(db,_desk_roles(db,settings,owner),test_owner=owner)["items"]
+        return {"items":[paper for paper in allowed if not class_id or paper["class_id"]==class_id][:limit]}
+    if class_id:
+        profile = _center_profile(settings)
+        if _has_identity(db, profile):
+            rows = permissions.assignments(db, profile, class_id)
+            if not any(row["role"] == "head_teacher" for row in rows):
+                subject = next((row["subject"] for row in rows if row["subject"]), "")
+    return {"items": homework_set.list_sets(db, class_id=class_id, limit=limit, subject=subject,test_owner=owner)}
 
 
-@router.get("/homework/sets/{set_id}", dependencies=[Depends(_school_paper_scope)])
-def get_homework_set(set_id: str, db: Database = Depends(get_db)) -> dict:
-    return homework_set.get_set(db, set_id)
+@router.get("/homework/sets/{set_id}")
+def get_homework_set(set_id: str, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    data=homework_set.get_set(db,set_id)
+    if settings.center_url or data["test_mode"]:
+        _visible_paper(db,settings,data,allow_cached=True)
+    return data
 
 
 @router.get("/homework/desk")
 def homework_desk(settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
     from app.domain.teaching.homework_desk import history
-    roles = _homework_roles(db, settings)
-    return {**homework_set.desk(db, roles), "exams":homework_set.desk(db,roles,"exam")["items"], **history(db, homework_set.desk_scope(roles))}
+    owner = _test_owner(db,settings)
+    roles = _desk_roles(db,settings,owner)
+    return {**homework_set.desk(db,roles,test_owner=owner),"exams":homework_set.desk(db,roles,"exam",test_owner=owner)["items"],
+            **history(db,homework_set.desk_scope(roles))}
 
 
 def _homework_profile(db: Database, settings: Settings) -> dict:
@@ -670,9 +672,14 @@ def _review_scope(db: Database, settings: Settings, set_id: str) -> None:
     _visible_paper(db,settings,data)
 
 
-def _visible_paper(db: Database, settings: Settings, data: dict) -> None:
+def _visible_paper(db: Database, settings: Settings, data: dict, *,allow_cached=False) -> None:
+    if data.get("test_mode"):
+        owner = _test_owner(db,settings)
+        if not owner or not db.scalar("SELECT 1 FROM homework_sets WHERE id=? AND test_owner=?", (data["id"],owner)):
+            raise AppError(403,"forbidden","仅创建教师可以查看本机测试发布")
+        return
     name = db.scalar("SELECT name FROM org_classes WHERE id = ? AND deleted_at IS NULL", (data["class_id"],))
-    scope = homework_set.desk_scope(_homework_roles(db, settings))
+    scope = homework_set.desk_scope(_history_roles(db,settings) if allow_cached else _homework_roles(db,settings))
     if (name, "") not in scope and (name, data["subject"]) not in scope:
         raise AppError(403, "forbidden", "没有该班级作业的查看权限")
 
@@ -723,6 +730,8 @@ def publish_homework_set(
     db: Database = Depends(get_db),
 ) -> dict:
     data = homework_set.get_set(db, set_id)
+    if data["test_mode"]:
+        raise AppError(409,"local_test_only","本机测试发布不能发送到学生或家长端")
     class_id = str(data.get("class_id") or "")
     if class_id:
         _guard_class(db, settings, class_id, subject=str(data.get("subject") or ""))
@@ -742,7 +751,6 @@ def publish_homework_set(
 def save_homework_submission(set_id: str, payload: dict, db: Database = Depends(get_db)) -> dict:
     return homework_grading.save_submission(
         db, set_id, str(payload.get("student_id") or ""), payload.get("answers") or [],
-        create_only=payload.get("create_only") is True,
     )
 
 
@@ -1292,7 +1300,7 @@ def writing_polish(payload: dict, settings: Settings = Depends(get_settings)) ->
 
 
 @router.get("/homework/sets/{set_id}/export", dependencies=[Depends(_school_paper_scope)])
-def homework_export(set_id: str, db: Database = Depends(get_db)) -> Response:
+def homework_export(set_id: str, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> Response:
     data = homework_set.get_set(db, set_id)
     class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (data["class_id"],))
     payload, filename = homework_file.build_docx({
@@ -1302,6 +1310,7 @@ def homework_export(set_id: str, db: Database = Depends(get_db)) -> Response:
         "scope": data["scope"],
         "extra_scope": data.get("extra_scope") or "",
         "questions": data.get("questions") or [],
+        "read_figure": homework_file.figure_reader(db, settings),
     })
     return Response(content=payload, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     headers={"Content-Disposition": "attachment; filename=homework.docx; filename*=UTF-8''" + quote(filename)})
@@ -1359,20 +1368,16 @@ def homework_preview_pages(
 ) -> dict:
     data = homework_set.get_set(db, set_id)
     class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (data["class_id"],))
-    class_name = str(class_row["name"]) if class_row else ""
-    cache_key = _homework_preview_cache_key(set_id, data, class_name)
-    cached = preview_pdf.cached_page_count(settings, cache_key=cache_key)
-    if cached is not None:
-        return {"count": cached}
     payload, filename = homework_file.build_docx({
         "title": "试卷" if data["document_kind"]=="exam" else "作业预览",
-        "class_name": class_name,
+        "class_name": str(class_row["name"]) if class_row else "",
         "subject": data["subject"],
         "scope": data["scope"],
         "extra_scope": data.get("extra_scope") or "",
         "questions": data.get("questions") or [],
+        "read_figure": homework_file.figure_reader(db, settings),
     })
-    return {"count": preview_pdf.page_count(settings, filename=filename, body=payload, cache_key=cache_key)}
+    return {"count": preview_pdf.page_count(settings, filename=filename, body=payload)}
 
 
 @router.get("/homework/sets/{set_id}/preview-pages/{page_no}", dependencies=[Depends(_school_paper_scope)])
@@ -1384,20 +1389,16 @@ def homework_preview_page(
 ) -> Response:
     data = homework_set.get_set(db, set_id)
     class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (data["class_id"],))
-    class_name = str(class_row["name"]) if class_row else ""
-    cache_key = _homework_preview_cache_key(set_id, data, class_name)
-    cached = preview_pdf.cached_page(settings, cache_key=cache_key, page_no=page_no)
-    if cached is not None:
-        return Response(content=cached, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
     payload, filename = homework_file.build_docx({
         "title": "试卷" if data["document_kind"]=="exam" else "作业预览",
-        "class_name": class_name,
+        "class_name": str(class_row["name"]) if class_row else "",
         "subject": data["subject"],
         "scope": data["scope"],
         "extra_scope": data.get("extra_scope") or "",
         "questions": data.get("questions") or [],
+        "read_figure": homework_file.figure_reader(db, settings),
     })
-    image = preview_pdf.render_page(settings, filename=filename, body=payload, page_no=page_no, cache_key=cache_key)
+    image = preview_pdf.render_page(settings, filename=filename, body=payload, page_no=page_no)
     return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
@@ -1600,7 +1601,96 @@ def student_report_page(student_id: str, page_no: int, db: Database = Depends(ge
     return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
 
+def _test_owner(db, settings):
+    who = state.identity(db,settings)
+    if not who["account"] or not who["school_code"] or (settings.center_url and not state.session(db,settings)["valid"]):
+        return ""
+    return json.dumps([who["school_code"],who["account"]],ensure_ascii=False)
+
+@router.post("/homework/sets/test-publish")
+def test_publish_homework(payload: dict, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    owner = _test_owner(db,settings)
+    if not owner:
+        raise AppError(401,"unauthorized","请先登录本校教师工作台")
+    class_id, subject = payload.get("class_id"), payload.get("subject")
+    if not isinstance(class_id,str) or not class_id or not isinstance(subject,str) or not subject.strip():
+        raise BadRequest("请选择班级和学科")
+    name = db.scalar("SELECT name FROM org_classes WHERE id=? AND deleted_at IS NULL",(class_id,))
+    if settings.center_url:
+        from .homework_processing_routes import homework_profile
+        roles = homework_profile(db,settings,cached=True)["assignments"] or _homework_roles(db,settings)
+    else:
+        roles = permissions.assignments(db,state.identity(db,settings))
+    scope = homework_set.desk_scope(roles)
+    if not name or ((name,"") not in scope and (name,subject) not in scope):
+        raise AppError(403,"forbidden","请选择当前教师任教的班级和学科")
+    if payload.get("student_id") and not db.scalar("SELECT 1 FROM class_edu_students WHERE class_id=? AND id=? AND deleted_at IS NULL",
+                                                  (class_id,payload["student_id"])):
+        raise BadRequest("学生不在所选班级内")
+    return homework_set.save_set(db,payload,test_owner=owner,settings=settings)
+
+@router.post("/homework/reference-answers/prepare")
+def prepare_homework_answers(payload: dict, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    subject, class_id = payload.get("subject"), payload.get("class_id")
+    if not isinstance(subject, str) or not subject.strip() or not isinstance(class_id, str) or not class_id:
+        raise BadRequest("请选择班级和学科")
+    name = db.scalar("SELECT name FROM org_classes WHERE id=? AND deleted_at IS NULL", (class_id,))
+    scope = homework_set.desk_scope(_history_roles(db, settings))
+    if not name or ((name, "") not in scope and (name, subject) not in scope):
+        raise AppError(403, "forbidden", "请选择当前教师任教的班级和学科")
+    questions = homework_set._clean_questions(payload.get("questions"), manual_entry=True)
+    completed = homework_set.prepare_reference_answers(db, settings, subject, questions)
+    return {"questions": [{**source, "no": q["no"], "answer": q["answer"], "kind": q["kind"]}
+                          for source, q in zip(payload["questions"], completed)]}
+
+@router.patch("/homework/sets/{set_id}/reference-answers")
+def edit_homework_answers(set_id: str, payload: dict, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    paper = homework_set.get_set(db, set_id)
+    _visible_paper(db, settings, paper, allow_cached=True)
+    if paper["document_kind"] not in ("homework","exam") or paper["delivery_state"] not in ("sent", "partial", "recorded"):
+        raise AppError(409, "homework_not_sent", "请选择已发布作业")
+    return homework_set.update_reference_answers(db, set_id, payload.get("answers"))
+
+@router.post("/homework/sets/{set_id}/reference-answers/complete")
+def complete_published_homework_answers(set_id: str, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    paper = homework_set.get_set(db, set_id)
+    _visible_paper(db, settings, paper, allow_cached=True)
+    return homework_set.complete_published_answers(db, settings, paper)
+
+@router.get("/homework/default-title")
+def default_homework_title(class_id: str, subject: str, document_kind: str = "homework",
+                           settings: Settings = Depends(get_settings), db: Database = Depends(get_db)):
+    _guard_class(db, settings, class_id, subject=subject)
+    return homework_set.next_title(db, class_id, subject, document_kind, _test_owner(db, settings))
+
+def _desk_roles(db, settings, owner):
+    try:
+        return _homework_roles(db,settings)
+    except AppError as exc:
+        if exc.status not in (502,503,504) or not owner or not db.scalar("SELECT 1 FROM homework_sets WHERE test_owner=? LIMIT 1",(owner,)):
+            raise
+        return []
+
+def _history_roles(db,settings):
+    from .homework_processing_routes import homework_profile
+    try:
+        roles=homework_profile(db,settings)["assignments"] if settings.center_url else _homework_roles(db,settings)
+    except AppError as exc:
+        if exc.status in (401,403):
+            state.delete_meta(db,"homework_publish_profile")
+        if exc.status not in (502,503,504) or not settings.center_url:
+            raise
+        roles=homework_profile(db,settings,cached=True)["assignments"]
+        if not roles:
+            raise AppError(exc.status,"history_permission_unavailable",
+                           "校内中心暂时不可达，当前账号尚无有效的任教缓存。连接学校网络后打开作业发布以同步。") from None
+    if not roles and not settings.center_url:
+        roles=permissions.assignments(db,state.identity(db,settings))
+    return roles
+
 from . import homework_bank, homework_delivery_routes, homework_intake_routes, homework_processing_routes
 
-for homework_router in (homework_bank.router, homework_delivery_routes.router, homework_intake_routes.router, homework_processing_routes.router):
+from . import homework_exam_bank, homework_exam_imports
+
+for homework_router in (homework_exam_bank.router, homework_exam_imports.router, homework_bank.router, homework_delivery_routes.router, homework_intake_routes.router, homework_processing_routes.router):
     router.include_router(homework_router)

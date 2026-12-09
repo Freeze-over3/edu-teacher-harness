@@ -13,6 +13,8 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 
 const PREFIX = '/edu'
 const TIMEOUT_MS = 30_000
@@ -245,6 +247,37 @@ export const LOCAL_RULES = [
   { method: 'GET', pattern: new RegExp(`^/api/meetings/${ID}$`) },
   { method: 'PATCH', pattern: new RegExp(`^/api/meetings/${ID}$`) },
   { method: 'DELETE', pattern: new RegExp(`^/api/meetings/${ID}$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-bank/draw$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-bank/blueprint-draw$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-imports/blueprints$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/exam-imports/blueprints$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/sets/test-publish$`) },
+  { method: 'PATCH', pattern: new RegExp(`^/api/homework/sets/${ID}/reference-answers$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/sets/${ID}/reference-answers/complete$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/exam-imports$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-imports$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/exam-imports/${ID}$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/recognize$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/questions/${ID}/source$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/thumbnail$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/original$`) },
+  { method: 'DELETE', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/recent$`) },
+  { method: 'PUT', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/questions/${ID}$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/questions/${ID}/recognize$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/answer-drafts$`) },
+  { method: 'PUT', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/answers$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-imports/${ID}/save$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/exam-bank/browse$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/exam-imports/history$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/exam-imports/history/${ID}/save$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/default-title$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/sets/${ID}/roster$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/sets/${ID}/roster/${ID}/(?:remind|extend)$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/sets/${ID}/submissions/${ID}/detail$`) },
+  { method: 'PATCH', pattern: new RegExp(`^/api/homework/sets/${ID}/submissions/${ID}/questions/[0-9]+$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/homework/sets/${ID}/submissions/${ID}/questions/[0-9]+/images/${ID}$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/sets/${ID}/submissions/${ID}/return$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/sets/${ID}/receipts/pregrade$`) },
 ]
 
 /** @type {string} */
@@ -325,7 +358,10 @@ export function apply(ctx) {
         const photo = path === '/api/homework/read-photo'
         const chunk = /^\/api\/homework\/uploads\/[A-Za-z0-9_-]+\/chunks\/\d+$/.test(path)
         const limit = chunk ? 360 * 1024 : photo || path === '/api/homework/import-table' ? 4 * 1024 * 1024 + 4096 : Infinity
-        const timer = setTimeout(() => controller.abort(), photo ? 135_000 : TIMEOUT_MS)
+        const preparesAnswers = method === 'POST' && (path === '/api/homework/reference-answers/prepare' ||
+          path === '/api/homework/sets/test-publish' || /^\/api\/homework\/sets\/[A-Za-z0-9_-]+\/(?:publish(?:-selection)?|reference-answers\/complete|grade)$/.test(path))
+        const timeout = (preparesAnswers || path === '/api/homework/exam-bank/blueprint-draw' || path.startsWith('/api/homework/exam-imports/') || path === '/api/homework/generate-questions' || path === '/api/homework/estimate-minutes' || (method === 'POST' && path.startsWith('/api/homework/exam-imports'))) ? 270_000 : photo ? 135_000 : TIMEOUT_MS
+        const timer = setTimeout(() => controller.abort(), timeout)
         try {
           const upstream = await fetch(`${local}${path}${url.search}`, {
             method,
@@ -333,6 +369,16 @@ export function apply(ctx) {
             body: method === 'GET' || method === 'HEAD' ? undefined : await readBody(req, limit),
             signal: controller.signal,
           })
+          if (method === 'GET' && path.startsWith('/api/homework/exam-imports/') && path.endsWith('/original') && upstream.ok) {
+            const originalHeaders = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' }
+            for (const key of ['content-disposition', 'content-type', 'content-length']) {
+              const value = upstream.headers.get(key)
+              if (value) originalHeaders[key] = value
+            }
+            res.writeHead(upstream.status, originalHeaders)
+            await pipeline(Readable.fromWeb(upstream.body), res)
+            return
+          }
           const body = Buffer.from(await upstream.arrayBuffer())
           const responseHeaders = {
             'content-type': upstream.headers.get('content-type') || 'application/json; charset=utf-8',
@@ -342,9 +388,12 @@ export function apply(ctx) {
           // 下载（教案 .docx / 课件 .pptx）要保留文件名，页面才能存成「勾股定理-课件.pptx」。
           const disposition = upstream.headers.get('content-disposition')
           if (disposition) responseHeaders['content-disposition'] = disposition
+          const source = upstream.headers.get('x-homework-image')
+          if (source === 'crop' || source === 'page') responseHeaders['x-homework-image'] = source
           res.writeHead(upstream.status, responseHeaders)
           res.end(body)
         } catch (error) {
+          if (res.headersSent) return res.destroy()
           if (error.code === 'homework_import_too_large') {
             return send(res, 413, { error: { code: error.code, message: '作业导入文件请控制在 3 MiB 以内' } })
           }

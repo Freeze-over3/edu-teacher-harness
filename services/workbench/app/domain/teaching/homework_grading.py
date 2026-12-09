@@ -37,53 +37,52 @@ def _load_set(db: Database, set_id: str) -> dict:
     return data
 
 
-def save_submission(db: Database, set_id: str, student_id: str, answers: list[dict], *, create_only: bool = False, received_at: str | None = None) -> dict:
+def save_submission(db: Database, set_id: str, student_id: str, answers: list[dict], *, from_receipt: bool = False, received_at: str | None = None) -> dict:
     data = _load_set(db, set_id)
-    valid = {int(question["no"]) for question in data["questions"]}
+    from .homework_submission_mode import require_upload
+    valid = {int(question["no"]) for question in require_upload(data["questions"])}
+    offline = {q["no"] for q in data["questions"]}-valid
     cleaned = []
+    seen = set()
+    if not isinstance(answers, list):
+        raise BadRequest("请按题号提交答案")
     for item in answers or []:
+        if not isinstance(item, dict):
+            raise BadRequest("请按题号提交答案")
         try:
+            if not re.fullmatch(r"[0-9]{1,3}", str(item.get("no"))):
+                raise ValueError
             no = int(item.get("no"))
         except (TypeError, ValueError):
             raise BadRequest("题号必须是数字", code="bad_question_no") from None
+        if no in offline:
+            continue
         if no not in valid:
             raise BadRequest(f"套题里没有第 {no} 题", code="unknown_question")
+        if no in seen:
+            raise BadRequest(f"第 {no} 题重复，请核对题号")
+        seen.add(no)
         cleaned.append({"no": no, "answer": str(item.get("answer") or "")[:4000]})
-    if not cleaned:
+    if not cleaned and not from_receipt:
         raise BadRequest("提交的答案为空", code="empty_answers")
     from app.domain.teaching.homework_delivery import check_submission
     stamp = received_at or now_iso()
     late = int(check_submission(db, set_id, student_id, stamp))
-    if create_only:
-        if not db.scalar("SELECT 1 FROM class_edu_students WHERE id = ? AND class_id = ? AND deleted_at IS NULL", (student_id, data["class_id"])):
-            raise BadRequest("请选择本班学生")
-        if data["student_id"] and student_id != data["student_id"]:
-            raise BadRequest("该学生不在本次作业范围内")
-        submission_id = uuid.uuid4().hex
-        count = db.execute(
-            """INSERT INTO homework_submissions (id, set_id, student_id, answers, submitted_at,is_late)
-               VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(set_id, student_id) DO NOTHING""",
-            (submission_id, set_id, student_id, json.dumps(cleaned, ensure_ascii=False), stamp, late),
-        )
-        if not count:
-            raise Conflict("该学生已有提交，请刷新后查看", code="already_submitted")
-        return _submission_view(db, submission_id)
-    existing = db.query_one("SELECT id FROM homework_submissions WHERE set_id = ? AND student_id = ?", (set_id, student_id))
-    if existing:
-        updated = db.execute(
-            "UPDATE homework_submissions SET answers = ?, submitted_at=?,is_late=?, grade_status = 'submitted', grade = '[]', total_score = 0, graded_at = '', confirmed_at = '' WHERE id = ? AND grade_status != 'confirmed'",
-            (json.dumps(cleaned, ensure_ascii=False), stamp,late,str(existing["id"])),
-        )
-        if not updated:
-            raise Conflict("成绩已确认，不能覆盖作答", code="already_confirmed")
-        submission_id = str(existing["id"])
-    else:
-        submission_id = uuid.uuid4().hex
-        db.execute(
-            """INSERT INTO homework_submissions (id, set_id, student_id, answers, submitted_at,is_late)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (submission_id, set_id, student_id, json.dumps(cleaned, ensure_ascii=False), stamp, late),
-        )
+    if not db.scalar("SELECT 1 FROM class_edu_students WHERE id=? AND class_id=? AND deleted_at IS NULL", (student_id, data["class_id"])):
+        raise BadRequest("请选择本班学生")
+    if data["student_id"] and student_id != data["student_id"]:
+        raise BadRequest("该学生不在本次作业范围内")
+    submission_id = uuid.uuid4().hex
+    count = db.execute(
+        """INSERT INTO homework_submissions (id,set_id,student_id,answers,submitted_at,is_late)
+           SELECT ?,?,?,?,?,? WHERE ? OR NOT EXISTS (
+               SELECT 1 FROM homework_attempt_claims WHERE set_id=? AND student_id=?)
+           ON CONFLICT(set_id,student_id) DO NOTHING""",
+        (submission_id, set_id, student_id, json.dumps(cleaned, ensure_ascii=False), stamp, late,
+         from_receipt, set_id, student_id),
+    )
+    if not count:
+        raise Conflict("这位学生已经提交过本次作业。老师打回后可以重新提交。", code="already_submitted")
     return _submission_view(db, submission_id)
 
 
@@ -97,7 +96,9 @@ def _rule_grade(reference: str, answer: str, question_type: str = "", subject: s
         return " ".join(text.translate(str.maketrans("，。：", ",.:")).split())
     if words(reference) == words(answer):
         return True
-    if "选" in question_type and re.fullmatch(r"[A-Ha-h,，、\s]+", reference) and re.fullmatch(r"[A-Ha-h,，、\s]+", answer):
+    if "选" in question_type and re.fullmatch(r"[A-Ha-h,，、\s]+", reference):
+        if not re.fullmatch(r"[A-Ha-h,，、\s]+", answer):
+            return None
         def options(value):
             return sorted(re.findall(r"[A-H]", value.upper()))
         return options(reference) == options(answer)
@@ -125,8 +126,102 @@ def _rule_grade(reference: str, answer: str, question_type: str = "", subject: s
     return False
 
 
+def _solution_score(question, answer, subject):
+    """对明确要求列全数值解的数学题，按正确解个数计分。"""
+    stem=question["stem"]
+    reference=question["answer"]
+    if subject!="数学" or "选" in str(question.get("type","")) or re.search(r"任写|任选|任举|任取|任意一|举例|例如|写出一个",stem):
+        return None
+    if not re.search(r"(?:所有|全部|各个|两个)(?:可能)?(?:的)?(?:整数|实数|数值|数|解|根|取值)|解(?:下列|这个)?方程|方程.{0,80}(?:的解|的根)|求.{0,12}解集|(?:的值|的取值|表示的数)(?:是|为|有)|求.{0,30}的(?:可能)?值",stem):
+        return None
+    def values(text):
+        text=text.strip().strip("{}｛｝。").replace("−","-")
+        parts=re.split(r"\s*(?:或者|或|和|与|、|，|,|；|;)\s*",text)
+        result=set()
+        for part in parts:
+            part=re.sub(r"^[A-Za-z](?:_[12]|[₁₂12])?\s*[=＝]\s*","",part).strip()
+            if not re.fullmatch(r"[+-]?(?:\d{1,32}(?:/\d{1,32}|\.\d{1,32})?|\.\d{1,32})",part):
+                return None
+            try:
+                result.add(Fraction(part))
+            except ZeroDivisionError:
+                return None
+        return result
+    expected, actual=values(reference),values(answer)
+    if not expected or len(expected)<2 or not actual:
+        return None
+    if actual-expected and actual&expected:
+        return None,"作答同时包含正确解和额外解，请核对"
+    hits=len(expected&actual)
+    return round(hits*float(question.get("score",1))/len(expected),3),f"写对 {hits} 个解，共 {len(expected)} 个解"
+
+
 def _verdict(score: float, maximum: float) -> str:
     return "correct" if score == maximum else "wrong" if score == 0 else "partial"
+
+
+def _explicit_math_step(question, answer, data):
+    """只有单条结论与原解、末项量规都一致，且其余要点明确缺失时，才直接给步骤分。"""
+    if data.get("subject") != "数学" or question.get("explanation") or question.get("type") != "解答题":
+        return None
+    def notation(value):
+        return re.sub(r"[ \t]*([+=-])[ \t]*", r"\1", value.strip().translate(str.maketrans("＝−－：", "=--:")))
+    equality = notation(answer)
+    form = re.fullmatch(r"([a-z])(?:([+-])([a-z]))?=(-?(?:0|[1-9][0-9]{0,5}))", equality)
+    if not form or form[1] == form[3]:
+        return None
+    solution, marker, rubric = notation(question["answer"]).partition("评分要点:")
+    if not marker or "分" in solution or re.search(r"得分|扣分|给分|计分", question["stem"]):
+        return None
+    clauses = re.split(r"[，,。；;\n]", solution.rstrip("。 \n"))
+    if re.sub(r"^(?:因此|所以|故|则|可得|得到)\s*", "", clauses[-1].strip()) != equality:
+        return None
+
+    steps = []
+    assignments = {}
+    reason_pattern = (r"(?:说明|解释|论证|证明)(?:(?:绝对值|平方)(?:的)?(?:非负性?|不小于0)|"
+                      r"(?:函数|数列|图形)的(?:对称性|单调性)|(?:加法|乘法)的?(?:交换律|结合律|分配律))|"
+                      r"(?:说明|解释|列举|列出|写明)(?:所用的?|使用的?|计算的?|推理的?)?(?:理由|依据|定理名称|运算律名称)")
+    has_reason = False
+    parts = re.split(r"[，,；;]", rubric.strip().rstrip("。"))
+    for i, part in enumerate(parts):
+        item = re.fullmatch(r"(.+?)\s*得\s*([1-9][0-9]?(?:\.\d{1,2})?|0\.\d{1,2})\s*分", part.strip())
+        if not item or Fraction(item[2]) <= 0:
+            return None
+        label = item[1].strip()
+        expression = re.sub(r"^(?:求出|算出|得到|写出)\s*", "", label)
+        if i == len(parts) - 1:
+            if expression != equality:
+                return None
+        elif re.fullmatch(r"[a-z]=-?(?:0|[1-9][0-9]{0,5})", expression):
+            variable = expression[0]
+            if variable in assignments or (not form[2] and form[1] == variable) or not re.search(
+                rf"(?<![a-zA-Z0-9=+\-]){re.escape(expression)}(?![a-zA-Z0-9.+\-/=])", solution
+            ):
+                return None
+            assignments[variable] = int(expression[2:])
+        elif not has_reason and re.fullmatch(reason_pattern, label):
+            has_reason = True
+        else:
+            return None
+        steps.append((label, Fraction(item[2])))
+    if form[2]:
+        if set(assignments) != {form[1], form[3]}:
+            return None
+        result = assignments[form[1]] + (1 if form[2] == "+" else -1) * assignments[form[3]]
+        if result != int(form[4]):
+            return None
+    maximum = Fraction(str(question.get("score", 1)))
+    total = sum(points for _, points in steps)
+    if len(steps) < 2 or (total != maximum and not (maximum == 1 and data.get("document_kind", "homework") == "homework")):
+        return None
+    awarded = round(float(steps[-1][1] * maximum / total), 3)
+    if not 0 < awarded < maximum:
+        return None
+    return {"no": question["no"], "kind": "subjective", "verdict": "partial", "score": awarded,
+            "max": float(maximum), "steps": [{"label": label, "score": awarded if i == len(steps)-1 else 0.0}
+                                             for i, (label, _) in enumerate(steps)],
+            "rationale": f"写出了 {equality}，按量规获得结论分。其他评分步骤未写出。"}
 
 
 def _deidentify(db: Database, class_id: str, text: str, names: list[str]) -> str:
@@ -173,8 +268,11 @@ def _llm_grade(center: Center, token: str, questions: list[dict], answers: dict[
         )
     prompt = (
         "你是批改助手。对每道主观题按 max_score 和量规给实际分值 points，范围 0 至 max_score，可以有小数。"
+        "必须保留输入中的原题号 no，题号可不连续，严禁重新编号。"
         "每个步骤也填写实际得分 points，各步骤之和等于本题得分。返回原题号 no 和一两句依据。"
-        "confidence 为 0 至 1 的判断置信度，作答不完整时 incomplete 为 true。"
+        "有可辨认的步骤但只满足部分评分要点时，按要点给部分分。不能因为答案与示例措辞不同就扣分。"
+        "confidence 为 0 至 1 的判断置信度。只在作答被遮挡、缺页或无法可靠判断时标 incomplete 为 true；"
+        "学生清楚写出的错误步骤和漏做的评分要点，可按量规判分。"
         "例如满分 4 分、实际得 2 分，输出 [{\"no\":1,\"points\":2,\"confidence\":0.9,\"rationale\":\"...\","
         "\"steps\":[{\"label\":\"列式\",\"points\":2},{\"label\":\"计算\",\"points\":0}],\"incomplete\":false}]。仅输出 JSON 数组。\n"
         + json.dumps(payload_questions, ensure_ascii=False)
@@ -194,14 +292,21 @@ def _llm_grade(center: Center, token: str, questions: list[dict], answers: dict[
     except ValueError:
         return {}
     graded = {}
+    returned = set()
     maxima = {q["no"]:float(q.get("score",1)) for q in questions}
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
             continue
         try:
+            if not re.fullmatch(r"[0-9]{1,3}",str(item.get("no"))):
+                continue
             no = int(item.get("no"))
             if no not in maxima:
                 continue
+            if no in returned:
+                graded.pop(no,None)
+                continue
+            returned.add(no)
             field = "points" if "points" in item else "score"
             scale = maxima[no] if field == "points" else 1
             score = float(item[field]) / scale
@@ -224,22 +329,19 @@ def _llm_grade(center: Center, token: str, questions: list[dict], answers: dict[
     return graded
 
 
-def grade_set(db: Database, center: Center, settings, set_id: str, *, only_submission_ids=None, on_progress=None) -> dict:
-    data = _load_set(db, set_id)
-    token = state.session(db, settings)["token"]
+def mark_answers(db, center, settings, data, questions, rows):
+    """按参考答案生成逐题建议，学生登记与成绩写入由调用方处理。"""
+    questions = homework_set.upload_questions(questions)
+    if not questions:
+        return []
+    active = {q["no"] for q in questions}
+    token = state.session(db, settings).get("token","")
     names = _class_student_names(db, data["class_id"])
-    rows = db.query("SELECT * FROM homework_submissions WHERE set_id = ? AND grade_status = 'submitted'", (set_id,))
-    if not rows and not db.scalar("SELECT COUNT(*) FROM homework_submissions WHERE set_id = ?", (set_id,)):
-        raise BadRequest("还没有提交可批改", code="no_submissions")
-    questions = data["questions"]
-    if only_submission_ids is not None:
-        allowed = set(only_submission_ids)
-        rows = [row for row in rows if row["id"] in allowed]
 
     # 阶段一（本地，快）：客观题规则批改，主观题收集起来统一送模型。
     pending: list[tuple[dict, dict, list[dict], list[dict]]] = []
     for row in rows:
-        answers = {int(item["no"]): str(item.get("answer") or "") for item in json.loads(row["answers"])}
+        answers = {int(item["no"]): str(item.get("answer") or "") for item in json.loads(row["answers"]) if item["no"] in active}
         details = []
         subjective = []
         for question in questions:
@@ -247,16 +349,35 @@ def grade_set(db: Database, center: Center, settings, set_id: str, *, only_submi
             kind = str(question.get("kind") or "objective")
             answer = answers.get(no, "")
             maximum = float(question.get("score", 1))
-            if not answer.strip():
-                details.append({"no": no, "kind": kind, "verdict": "manual", "score": 0.0,
-                                "max": maximum, "rationale": "作答不完整，请教师确认"})
+            if re.fullmatch(r"(?:\[未作答\]|【未作答】|\[已涂销\]|【已涂销】)",answer.strip()):
+                details.append({"no":no,"kind":kind,"verdict":"wrong","score":0.0,"max":maximum,
+                                "rationale":"已确认作答区空白" if "未作答" in answer else "原作答已涂销且未留下替换答案"})
+                continue
+            if not answer.strip() or re.search(r"[\[【](?:待核对|看不清|未识别)[\]】]", answer):
+                details.append({"no": no, "kind": kind, "verdict": "manual", "score": None,
+                                "max": maximum, "review_reason": "unrecognized", "rationale": "未识别答案，请核对学生原件"})
                 continue
             if kind == "subjective":
-                subjective.append(question)
+                step = _explicit_math_step(question, answer, data)
+                if step is None:
+                    subjective.append(question)
+                else:
+                    details.append(step)
+                continue
+            solution=_solution_score(question,answer,data.get("subject",""))
+            if solution is not None:
+                points,reason=solution
+                details.append({"no":no,"kind":kind,"verdict":"manual" if points is None else _verdict(points,maximum),
+                                "score":points,"max":maximum,"rationale":reason})
+                continue
+            if "或" in question["answer"] and answer.strip() in re.split(r"\s*(?:或者|或)\s*",question["answer"].strip()):
+                optional=re.search(r"任写|任选|任取|任意一|均可|都可以|举例|例如|写出一个",question["stem"])
+                details.append({"no":no,"kind":kind,"verdict":"correct" if optional else "manual","score":maximum if optional else None,
+                                "max":maximum,"rationale":"符合任一可接受答案" if optional else "请核对该答案是否为可接受的等价表述"})
                 continue
             correct = _rule_grade(question["answer"], answer, question.get("type", ""), data.get("subject", ""))
             if correct is None:
-                details.append({"no": no, "kind": kind, "verdict": "manual", "score": 0.0, "max": maximum,
+                details.append({"no": no, "kind": kind, "verdict": "manual", "score": None, "max": maximum,
                                 "rationale": "作答形式与参考答案不同，请教师核对是否可接受"})
                 continue
             details.append(
@@ -286,7 +407,7 @@ def grade_set(db: Database, center: Center, settings, set_id: str, *, only_submi
                             "no": no,
                             "kind": "subjective",
                             "verdict": "manual",
-                            "score": 0.0,
+                            "score": None,
                             "max": maximum,
                             "rationale": "模型未返回结果，需人工评分",
                         }
@@ -313,23 +434,45 @@ def grade_set(db: Database, center: Center, settings, set_id: str, *, only_submi
     if use_pool:
         workers = min(4, max(1, sum(1 for item in pending if item[3])))
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            graded_rows = list(pool.map(grade_subjective, pending))
-    else:
-        graded_rows = [grade_subjective(item) for item in pending]
+            return list(pool.map(grade_subjective, pending))
+    return [grade_subjective(item) for item in pending]
+
+
+def grade_set(db: Database, center: Center, settings, set_id: str, *, only_submission_ids=None, on_progress=None) -> dict:
+    data = _load_set(db, set_id)
+    active = homework_set.upload_questions(data["questions"])
+    if not active:
+        return {"graded":0,"set_id":set_id,"offline_only":True}
+    rows = db.query("SELECT * FROM homework_submissions WHERE set_id = ? AND grade_status = 'submitted'", (set_id,))
+    if not rows and not db.scalar("SELECT COUNT(*) FROM homework_submissions WHERE set_id = ?", (set_id,)):
+        raise BadRequest("还没有提交可批改", code="no_submissions")
+    if rows and any(not (q.get("answer") or "").strip() for q in active):
+        homework_set.complete_published_answers(db, settings, data)
+    reference_snapshot = db.scalar("SELECT questions FROM homework_sets WHERE id=?", (set_id,))
+    enabled = {q["no"] for q in active}
+    questions = [dict(q,submission_mode="upload") for q in json.loads(reference_snapshot) if q["no"] in enabled]
+    if only_submission_ids is not None:
+        allowed = set(only_submission_ids)
+        rows = [row for row in rows if row["id"] in allowed]
+    graded_rows = mark_answers(db, center, settings, data, questions, rows)
 
     # 阶段三（本地，快）：排序、汇总、落库。写操作仍串行，on_progress 语义不变。
     graded_count = 0
     for processed, (row, details) in enumerate(graded_rows, 1):
         details.sort(key=lambda item: item["no"])
-        total = round(sum(item["score"] for item in details), 3)
+        total = round(sum(item["score"] or 0 for item in details), 3)
         graded_count += db.execute(
             """UPDATE homework_submissions
                   SET grade_status = 'graded', total_score = ?, max_score = ?, grade = ?, graded_at = ?
-                WHERE id = ? AND grade_status = 'submitted' AND answers = ?""",
-            (total, round(sum(q["max"] for q in details), 3), json.dumps(details, ensure_ascii=False), now_iso(), str(row["id"]), row["answers"]),
+                WHERE id = ? AND grade_status = 'submitted' AND answers = ?
+                  AND EXISTS (SELECT 1 FROM homework_sets WHERE id=? AND questions=?)""",
+            (total, round(sum(q["max"] for q in details), 3), json.dumps(details, ensure_ascii=False), now_iso(),
+             str(row["id"]), row["answers"], set_id, reference_snapshot),
         )
         if on_progress is not None:
             on_progress(processed, graded_count)
+    if graded_count < len(graded_rows) and db.scalar("SELECT questions FROM homework_sets WHERE id=?", (set_id,)) != reference_snapshot:
+        raise Conflict("批改期间参考答案已更新，请使用最新答案重试剩余作答。")
     return {"graded": graded_count, "set_id": set_id}
 
 
@@ -337,13 +480,90 @@ def _review_version(row) -> str:
     return hashlib.sha256((row["answers"] + "\n" + row["grade"]).encode()).hexdigest()
 
 
-def confirm_grades(db: Database, set_id: str, submission_ids: set[str] | None = None, versions: dict | None = None) -> dict:
-    data = _load_set(db, set_id)
+def finalize_review(conn, data, row, details):
+    """调用者已锁定提交、核对版本并开启写事务。"""
+    set_id = row["set_id"]
     knowledge_by_no = {int(q["no"]): str(q.get("knowledge_point") or "") for q in data["questions"]}
-    questions_by_no = {int(q["no"]): q for q in data["questions"]}
+    questions_by_no = {int(q["no"]): q for q in homework_set.upload_questions(data["questions"])}
+    offline = set(knowledge_by_no)-set(questions_by_no)
+    details = [m for m in details if m.get("no") not in offline]
     difficulty_map = {"easy": 1, "medium": 2, "hard": 3}
     default_difficulty = difficulty_map.get(str(data.get("difficulty") or ""), 1)
+    if (not questions_by_no or len(details) != len(questions_by_no)
+            or {item.get("no") for item in details} != set(questions_by_no)
+            or any(item.get("verdict") not in ("correct", "partial", "wrong")
+                   or item.get("score") is None for item in details)):
+        raise Conflict("仍有题目需要教师评分", code="manual_review_needed")
+    # 快捷整份确认与逐题确认的最后一步共用同一事务，错题和学情只入库一次。
+    confirmed_grade = json.dumps([{**item, "teacher_confirmed": True} for item in details], ensure_ascii=False)
+    total = round(sum(m["score"] for m in details),3)
+    maximum = round(sum(q.get("score",1) for q in questions_by_no.values()),3)
+    if data["test_mode"]:
+        # 逐题得分留在这套测试作业；真实学生错题本和六维学情不写入演练记录。
+        details = []
+    for item in details:
+        if item["score"] == item.get("max", 1):
+            continue
+        question_no = int(item["no"])
+        conn.execute(
+            """INSERT INTO homework_student_errors
+                   (id, student_id, set_id, question_no, knowledge_point, error_type, detail, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                uuid.uuid4().hex,
+                str(row["student_id"]),
+                set_id,
+                question_no,
+                knowledge_by_no.get(question_no, ""),
+                "objective" if item.get("kind") == "objective" else "subjective",
+                str(item.get("rationale") or "")[:300],
+                now_iso(),
+            ),
+        )
+    # 六维分析：把逐题结果落成 attempts（同一学生/套题/题号只写一次）
+    for item in details:
+        question_no = int(item["no"])
+        question = questions_by_no.get(question_no, {})
+        kp = knowledge_by_no.get(question_no, "")
+        kp_ids = [part.strip() for part in re.split(r"[,，、;；]", kp) if part.strip()]
+        difficulty = difficulty_map.get(str(question.get("difficulty") or ""), default_difficulty)
+        conn.execute(
+            """INSERT OR IGNORE INTO analysis_attempts
+                   (id, student_id, class_id, set_id, question_no, question_id, kp_ids, bloom_level,
+                    solo_level, scenario_type, correct, score, difficulty, time_spent_sec, is_valid,
+                    source, answered_at, created_at, subject, author_account)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, 'homework', ?, ?, ?, ?)""",
+            (
+                uuid.uuid4().hex,
+                str(row["student_id"]),
+                str(data["class_id"]),
+                set_id,
+                question_no,
+                "",
+                json.dumps(kp_ids, ensure_ascii=False),
+                question.get("bloom_level"),
+                question.get("solo_level"),
+                str(question.get("scenario_type") or ""),
+                int(item["score"] == item.get("max", 1)),
+                float(item["score"]) / item.get("max", 1),
+                difficulty,
+                now_iso(),
+                now_iso(),
+                str(data.get("subject") or ""),
+                "",
+            ),
+        )
+    conn.execute(
+        "UPDATE homework_submissions SET grade = ?, grade_status = 'confirmed', confirmed_at = ?, total_score=?, max_score=? WHERE id = ? AND grade_status = 'graded'",
+        (confirmed_grade, now_iso(), total, maximum, str(row["id"])),
+    )
+
+
+def confirm_grades(db: Database, set_id: str, submission_ids: set[str] | None = None, versions: dict | None = None) -> dict:
+    data = _load_set(db, set_id)
     with db.transaction() as conn:
+        # 在同一写事务中比对教师打开的版本并落库，避免另一窗口在两步之间修改答案。
+        conn.execute("BEGIN IMMEDIATE")
         rows = conn.execute("SELECT * FROM homework_submissions WHERE set_id = ?", (set_id,)).fetchall()
         if not rows:
             raise BadRequest("没有可确认的批改结果", code="no_submissions")
@@ -355,68 +575,17 @@ def confirm_grades(db: Database, set_id: str, submission_ids: set[str] | None = 
         for row in rows:
             if str(row["grade_status"]) != "graded" or (submission_ids is not None and row["id"] not in submission_ids):
                 continue
-            details = json.loads(row["grade"])
-            if any(item.get("verdict") == "manual" for item in details):
-                raise Conflict("仍有题目需要教师评分", code="manual_review_needed")
-            for item in details:
-                if item["score"] == item.get("max", 1):
-                    continue
-                question_no = int(item["no"])
-                knowledge = ""
-                conn.execute(
-                    """INSERT INTO homework_student_errors
-                           (id, student_id, set_id, question_no, knowledge_point, error_type, detail, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (
-                        uuid.uuid4().hex,
-                        str(row["student_id"]),
-                        set_id,
-                        question_no,
-                        knowledge_by_no.get(question_no, ""),
-                        "objective" if item.get("kind") == "objective" else "subjective",
-                        str(item.get("rationale") or "")[:300],
-                        now_iso(),
-                    ),
-                )
-            # 六维分析：把逐题结果落成 attempts（同一学生/套题/题号只写一次）
-            for item in details:
-                question_no = int(item["no"])
-                question = questions_by_no.get(question_no, {})
-                kp = knowledge_by_no.get(question_no, "")
-                kp_ids = [part.strip() for part in re.split(r"[,，、;；]", kp) if part.strip()]
-                difficulty = difficulty_map.get(str(question.get("difficulty") or ""), default_difficulty)
-                conn.execute(
-                    """INSERT OR IGNORE INTO analysis_attempts
-                           (id, student_id, class_id, set_id, question_no, question_id, kp_ids, bloom_level,
-                            solo_level, scenario_type, correct, score, difficulty, time_spent_sec, is_valid,
-                            source, answered_at, created_at, subject, author_account)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, 'homework', ?, ?, ?, ?)""",
-                    (
-                        uuid.uuid4().hex,
-                        str(row["student_id"]),
-                        str(data["class_id"]),
-                        set_id,
-                        question_no,
-                        "",
-                        json.dumps(kp_ids, ensure_ascii=False),
-                        question.get("bloom_level"),
-                        question.get("solo_level"),
-                        str(question.get("scenario_type") or ""),
-                        int(item["score"] == item.get("max", 1)),
-                        float(item["score"]) / item.get("max", 1),
-                        difficulty,
-                        now_iso(),
-                        now_iso(),
-                        str(data.get("subject") or ""),
-                        "",
-                    ),
-                )
-            conn.execute(
-                "UPDATE homework_submissions SET grade_status = 'confirmed', confirmed_at = ? WHERE id = ?",
-                (now_iso(), str(row["id"])),
-            )
+            finalize_review(conn, data, row, json.loads(row["grade"]))
             confirmed += 1
     return {"confirmed": confirmed, "set_id": set_id}
+
+
+def review_steps(mark: dict) -> dict:
+    """只改总分时保留 AI 原建议，避免把原先的步骤分展示成最终成绩。"""
+    steps = mark.get("steps")
+    if mark.get("manual") and steps and round(sum(step["score"] for step in steps),3) != mark["score"]:
+        return {**mark,"suggested_steps":steps,"steps":[]}
+    return mark
 
 
 def adjust_scores(db: Database, set_id: str, submission_id: str, scores: list[dict], version: str | None = None) -> dict:
@@ -445,13 +614,21 @@ def adjust_scores(db: Database, set_id: str, submission_id: str, scores: list[di
     for item in details:
         no = int(item["no"])
         if no in incoming:
-            item["score"], comment = incoming[no]
+            points, comment = incoming[no]
+            if (item.get("verdict") != "manual" and item.get("score") == points
+                    and (comment is None or comment == item.get("teacher_comment", ""))):
+                continue
+            item["score"] = points
             if comment is not None:
                 item["teacher_comment"] = comment
             item["verdict"] = _verdict(item["score"], maxima[no])
             item["rationale"] = "教师人工改分"
             item["manual"] = True
-    total = round(sum(float(item["score"]) for item in details), 3)
+            item["teacher_confirmed"] = False
+            item.update(review_steps(item))
+    if details == json.loads(row["grade"]):
+        return _submission_view(db, submission_id, row)
+    total = round(sum(float(item["score"] or 0) for item in details), 3)
     updated = db.execute(
         "UPDATE homework_submissions SET grade = ?, total_score = ?, graded_at = ? WHERE id = ? AND grade_status = 'graded' AND grade = ?",
         (json.dumps(details, ensure_ascii=False), total, now_iso(), submission_id, row["grade"]),
@@ -487,22 +664,23 @@ def stats(db: Database, set_id: str) -> dict:
     rows = db.query("SELECT * FROM homework_submissions WHERE set_id = ?", (set_id,))
     submissions = [_submission_view(db, str(row["id"]), row=row) for row in rows]
     per_question: dict[int, dict] = {}
+    scored_points = possible_points = 0.0
     for submission in submissions:
         for item in submission["grade"]:
+            if item.get("verdict") == "manual" or item.get("score") is None:
+                continue
+            scored_points += item["score"]
+            possible_points += item.get("max", 1)
             bucket = per_question.setdefault(int(item["no"]), {"correct": 0, "total": 0})
             bucket["total"] += 1
             if item["score"] == item.get("max", 1):
                 bucket["correct"] += 1
     return {
         "set_id": set_id,
-        "question_count": data["question_count"],
+        "question_count": len(homework_set.upload_questions(data["questions"])),
         "submissions": len(submissions),
         "confirmed": len([item for item in submissions if item["grade_status"] == "confirmed"]),
-        "average": round(
-            sum(item["total_score"] for item in submissions if item["grade_status"] in ("graded", "confirmed"))
-            / max(1.0, sum(item["max_score"] for item in submissions if item["grade_status"] in ("graded", "confirmed"))),
-            3,
-        ) if any(item["grade_status"] in ("graded", "confirmed") for item in submissions) else 0,
+        "average": round(scored_points / possible_points, 3) if possible_points else 0,
         "per_question": [
             {
                 "no": no,
@@ -528,7 +706,7 @@ def _submission_view(db: Database, submission_id: str, row=None) -> dict:
         "grade_status": str(row["grade_status"]),
         "total_score": float(row["total_score"]),
         "max_score": float(row["max_score"]),
-        "grade": json.loads(row["grade"]),
+        "grade": [review_steps(mark) for mark in json.loads(row["grade"])],
         "review_version": _review_version(row),
         "submitted_at": str(row["submitted_at"]),
         "is_late": bool(row["is_late"]),

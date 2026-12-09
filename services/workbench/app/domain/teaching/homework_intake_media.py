@@ -87,4 +87,3 @@ def pages(filename, data):
             yield from _pages(name,data)
     except (OSError, ValueError, RuntimeError, BadZipFile, Image.DecompressionBombError) as exc:
         raise BadRequest("答卷文件损坏或无法读取，请重新选择") from exc
-

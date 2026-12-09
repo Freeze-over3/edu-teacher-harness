@@ -22,6 +22,7 @@ const fakeReact = {
   useState: (initial) => [initial, () => {}],
   useEffect: () => {},
   useRef: () => ({ current: null }),
+  Component: class {},
 }
 const styles = []
 const fakeDocument = {

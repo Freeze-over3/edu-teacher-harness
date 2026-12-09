@@ -39,7 +39,9 @@ def check_submission(db, set_id, student_id, submitted_at=None):
         raise NotFound("作业")
     if policy["assigned_at"] and not db.scalar("SELECT 1 FROM homework_assigned_students WHERE set_id=? AND student_id=?", (set_id, student_id)):
         raise BadRequest("学生不在本次发放名单")
-    late = bool(policy["due_at"] and parse_iso(submitted_at or now_iso()) > parse_iso(policy["due_at"]))
+    from app.domain.teaching.homework_submission_detail import student_policy
+    due = student_policy(db, set_id, student_id, policy["due_at"])["due_at"]
+    late = bool(due and parse_iso(submitted_at or now_iso()) > parse_iso(due))
     if late and not policy["allow_late"]:
         raise Conflict("作业已截止且不允许迟交", code="deadline_passed")
     return late
@@ -84,17 +86,25 @@ def _assign(conn, paper, stamp, due, late):
     conn.execute("UPDATE homework_sets SET assigned_at=CASE WHEN assigned_at='' THEN ? ELSE assigned_at END,due_at=?,allow_late=? WHERE id=?", (stamp,due,late,set_id))
 
 
+def require_real(paper):
+    if paper.get("test_mode"):
+        raise Conflict("本机测试发布仅供本教师使用，不能向学生或家长发放。")
+
+
 def publish_to_students(db, paper, due_at, allow_late, *, screen=False):
+    require_real(paper)
     if paper["status"] != "confirmed":
         raise Conflict("请先确认生成，再发送。")
     if not paper["student_id"] and paper["layer"] in {"top","middle","bottom"}:
         raise BadRequest("分层作业缺少明确的发放名单")
     set_id = paper["id"]
-    if screen and (paper["student_id"] or paper["document_kind"] != "homework"):
-        raise BadRequest("班级大屏仅展示全班作业")
+    if screen and paper["student_id"]:
+        raise BadRequest("班级大屏仅展示全班作业或试卷")
     channel = "class_screen" if screen else "student_portal"
     key = channel + ":" + set_id
     note = "作业已发布到班级展示页。" if screen else "已发布到学生答题入口。"
+    if screen and paper["document_kind"] == "exam":
+        note = "试卷已发布到班级展示页。"
     extra = {}
     stamp = now_iso()
     with db.transaction() as conn:
@@ -180,6 +190,7 @@ def publish_grades(db,set_id):
 
 
 def selected_paper(db, paper, class_id, numbers):
+    require_real(paper)
     selected=[dict(q) for q in paper["questions"] if q["no"] in numbers]
     if not selected or len(selected)!=len(numbers):
         raise BadRequest("选择的题号不在套题中")
@@ -204,6 +215,8 @@ def selected_paper(db, paper, class_id, numbers):
 
 
 def issue_ticket(db, paper, student_id):
+    from .homework_submission_mode import require_upload
+    require_upload(paper["questions"])
     if paper["status"]!="confirmed" or not any(s["id"]==student_id for s in roster(db,paper)):
         raise BadRequest("请选择本套作业内的学生")
     token=secrets.token_urlsafe(32)
@@ -231,6 +244,8 @@ def _token_hash(token):
 
 
 def issue_class_ticket(db, paper):
+    from .homework_submission_mode import require_upload
+    require_upload(paper["questions"])
     if paper["status"] != "confirmed" or paper["student_id"] or paper["layer"] not in ("", "all"):
         raise BadRequest("班级共用码仅适用于已确认的全班作业")
     token = "class." + secrets.token_urlsafe(32)
@@ -257,16 +272,19 @@ def resolve_class_ticket(db, token):
 
 def claim_class_ticket(db, token, name, student_no):
     set_id = resolve_class_ticket(db, token)
-    if not (isinstance(name, str) and isinstance(student_no, str) and 0 < len(name.strip()) <= 40 and 0 < len(student_no.strip()) <= 32):
-        raise BadRequest("请填写姓名和学号")
+    student_no="" if student_no is None else student_no
+    if not (isinstance(name,str) and 0<len(name.strip())<=40 and isinstance(student_no,str) and len(student_no.strip())<=32):
+        raise BadRequest("请填写本次作业学生的姓名")
     child = "submit." + secrets.token_urlsafe(32)
     parent_hash = _token_hash(token)
     with db.transaction() as conn:
         row = conn.execute("""SELECT s.id FROM class_edu_students s
                               JOIN homework_sets p ON p.class_id=s.class_id
                               JOIN homework_assigned_students a ON a.set_id=p.id AND a.student_id=s.id
-                              WHERE p.id=? AND s.deleted_at IS NULL AND s.name=? AND s.student_no=?""",
-                           (set_id, name.strip(), student_no.strip())).fetchall()
+                              WHERE p.id=? AND s.deleted_at IS NULL AND s.name=? AND (?='' OR s.student_no=?)""",
+                           (set_id,name.strip(),student_no.strip(),student_no.strip())).fetchall()
+        if len(row)>1 and not student_no.strip():
+            raise BadRequest("本班有同名学生，请补充学号",code="student_no_required")
         if len(row) != 1:
             raise Unauthorized("姓名与学号未能核对，请联系教师")
         check_submission(db, set_id, row[0][0])
@@ -289,4 +307,3 @@ def resolve_upload_ticket(db, token):
     if not row:
         raise Unauthorized("交卷凭证已失效，请重新扫码核对姓名和学号")
     return row["set_id"], row["student_id"]
-

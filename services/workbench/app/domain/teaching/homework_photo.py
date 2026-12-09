@@ -130,6 +130,14 @@ def missing_answer_lines(raw, missing):
         output=BytesIO();line.save(output,format="PNG")
         value=windows_text(output.getvalue(),".png")
         match=re.fullmatch(r"\s*A\s*B\s*C\s*[:：]\s*(\d{1,2})\s*[.．·、)）:：]\s*(.+?)\s*",value,re.I)
+        if not match:
+            # 两端都有印刷文本时，Windows OCR 较少丢掉单个数字组成的短答。输出需同时匹配两端锚点。
+            tail=Image.new("L",(line.width+round(font.getlength("END"))+10,line.height),255)
+            tail.paste(line,(0,0))
+            ImageDraw.Draw(tail).text((line.width,10+height),"END",font=font,anchor="ls",fill=0)
+            output=BytesIO();tail.save(output,format="PNG")
+            value=windows_text(output.getvalue(),".png")
+            match=re.fullmatch(r"\s*A\s*B\s*C\s*[:：]\s*(\d{1,2})\s*[.．·、)）:：]\s*(.+?)\s*E\s*N\s*D\s*",value,re.I)
         if match and int(match[1]) in missing:
             answer=match[2]
             boxes=_ink_boxes(strip)
