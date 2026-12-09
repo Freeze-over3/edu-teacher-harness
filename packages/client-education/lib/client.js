@@ -900,7 +900,7 @@ const CLASSROOM_ART = (function () {
 .edu-class-layout{display:grid;grid-template-columns:minmax(330px,.42fr) minmax(0,1fr);gap:18px;align-items:start}.edu-class-layout-solo{grid-template-columns:minmax(0,1fr)}.edu-class-layout-room{flex:1 1 auto;height:auto;min-height:0;align-items:stretch}.edu-class-layout-room>.edu-class-right{height:auto;min-height:0}.edu-classroom-page{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;border:0;border-radius:20px;background:transparent}.edu-class-picker{position:absolute;left:18px;top:16px;z-index:6;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(255,255,255,.8);border-radius:14px;background:rgba(255,255,255,.9);box-shadow:0 10px 24px -20px rgba(0,0,0,.45);font-size:12px;color:var(--edu-muted)}.edu-class-picker .edu-select{min-height:30px;padding:3px 9px;font-size:12px;max-width:180px}[data-ds-dark-theme] .edu-class-picker{background:rgba(44,44,46,.9);border-color:rgba(255,255,255,.12);color:rgba(235,235,245,.68);box-shadow:0 10px 24px -20px rgba(0,0,0,.8)}[data-ds-dark-theme] .edu-class-picker .edu-select{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#f5f5f7}.edu-classroom-frame{display:block;width:100%;height:100%;min-height:0;border:0;border-radius:20px;background:transparent}.edu-classroom-wrap{width:100%;height:100%;min-height:0;overflow:hidden;border:1px solid var(--edu-line);border-radius:20px;background:#f5f5f4}.edu-classroom-frame{display:block;width:100%;height:100%;min-height:0;border:0;border-radius:20px;background:transparent}.edu-class-left,.edu-class-right{display:flex;flex-direction:column;gap:14px;min-width:0}.edu-class-left>.edu-card,.edu-class-right>.edu-card{padding:16px 18px}.edu-inline-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.edu-inline-fields .edu-field{margin:0}.edu-class-left .edu-combo,.edu-class-left .edu-select,.edu-class-left .edu-input{max-width:none}.edu-class-left .edu-card h3{font-size:13.5px}.edu-class-left .edu-row{gap:4px}.edu-class-left .edu-target-opt{min-width:42px;padding:4px 6px;font-size:11px}.edu-report-file .edu-btn{flex:0 0 auto;white-space:nowrap;padding:4px 7px}@media (max-width:1180px){
   .edu-class-layout{grid-template-columns:1fr}
   .edu-inline-fields{grid-template-columns:1fr}
-}/* ---------- 六维雷达 ---------- */.edu-radar{display:flex;justify-content:center;padding:2px 0 0;margin:0 -4px}.edu-radar svg{width:100%;max-width:560px;height:auto;overflow:visible}.edu-radar .edu-radar-grid{fill:none;stroke:var(--edu-line);stroke-width:1}.edu-radar .edu-radar-axis{stroke:var(--edu-line);stroke-width:1}.edu-radar .edu-radar-area{fill:color-mix(in srgb,var(--edu-ink) 12%,transparent);stroke:var(--edu-ink);stroke-width:1.7;stroke-linejoin:round}.edu-radar .edu-radar-dot{fill:var(--edu-ink)}.edu-radar .edu-radar-label{font-size:12.5px;fill:var(--edu-muted)}.edu-radar .edu-radar-value{font-size:13px;fill:var(--edu-ink);font-weight:600}.edu-radar-empty{display:flex;align-items:center;justify-content:center;min-height:168px;border:1px dashed var(--edu-line-strong);border-radius:12px;color:var(--edu-muted);font-size:12px;background:var(--edu-soft)}.edu-report-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--edu-line);border-radius:10px;background:var(--edu-soft)}.edu-report-file .edu-report-glyph{flex:0 0 30px;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#1a1a1a;color:#fff;font-weight:600;font-size:12px}.edu-report-file .edu-report-main{flex:1 1 auto;min-width:0}.edu-report-file .edu-report-main>div:first-child{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-report-generate{width:100%;margin-top:2px}.edu-import-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.edu-import-row .edu-input[type="file"]{flex:1 1 150px;min-width:0;font-size:11.5px}.edu-score-upload{display:flex;align-items:center;gap:13px;padding:14px 16px;border:1.5px dashed var(--line2, #e2e2df);border-radius:14px;background:var(--fill, #f3f3f2);cursor:pointer;transition:border-color .16s,background .16s,transform .16s}.edu-score-upload:hover{border-color:var(--ink3, #9a9a97);background:var(--fill2, #ebebea)}.edu-score-upload.is-busy{cursor:progress;opacity:.72}.edu-score-upload-icon{flex:0 0 38px;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--ink, #171717);color:#fff;font-size:19px;line-height:1}.edu-score-upload-main{flex:1 1 auto;min-width:0}.edu-score-upload-main b{display:block;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-score-upload-main small{display:block;margin-top:2px;font-size:11.5px;color:var(--ink3, #9a9a97)}.edu-score-preview{margin-top:12px;border:1px solid var(--line, #ececea);border-radius:12px;background:var(--panel, #fff);overflow:hidden}.edu-score-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line, #ececea);background:var(--fill, #f3f3f2)}.edu-score-preview-head b{font-size:12.5px}.edu-score-preview-head .edu-meta{font-size:11.5px}.edu-score-preview .edu-table-wrap{max-height:190px;overflow:auto}.edu-score-preview table{width:100%;border-collapse:collapse;font-size:12px}.edu-score-preview th,.edu-score-preview td{white-space:nowrap;padding:7px 10px;border-bottom:1px solid var(--line, #ececea);text-align:left}.edu-score-preview th{position:sticky;top:0;background:var(--panel, #fff);color:var(--ink3, #9a9a97);font-weight:500;z-index:1}.edu-score-preview td.num{font-variant-numeric:tabular-nums}.edu-score-warnings{margin-top:8px;display:flex;flex-direction:column;gap:3px}.edu-score-warnings span{font-size:11.5px;color:var(--ink3, #9a9a97)}.edu-score-manual{margin-top:10px}.edu-score-manual summary{cursor:pointer;font-size:12px;color:var(--ink3, #9a9a97);list-style:none}.edu-score-manual summary::-webkit-details-marker{display:none}.edu-score-manual summary::before{content:"＋";display:inline-block;margin-right:5px;font-weight:600}.edu-score-manual[open] summary::before{content:"－"}.edu-score-manual .edu-input{margin-top:6px}.edu-score-upload-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.edu-score-import-dialog{width:min(760px,94vw);max-height:86vh;padding:22px 24px;border-radius:24px;background:var(--edu-paper,#fff);border:1px solid var(--edu-line);box-shadow:0 28px 70px -32px rgba(30,32,35,.45)}html[data-ds-dark-theme] .edu-score-import-dialog{background:#242427;color:#f5f5f7;border-color:rgba(255,255,255,.14)}.edu-score-import-dialog .edu-dialog-body{display:flex;flex-direction:column;gap:10px}/* ---------- 文稿润色 / 表情 / 语音 ---------- */.edu-draft-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}.edu-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);color:var(--edu-muted);cursor:pointer}.edu-icon-btn:hover{background:var(--edu-soft);color:var(--edu-ink)}.edu-icon-btn[data-active="true"]{background:var(--edu-ink);border-color:var(--edu-ink);color:var(--edu-paper)}.edu-emoji-row{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.edu-emoji{width:30px;height:30px;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);font-size:16px;line-height:1;cursor:pointer}.edu-emoji:hover{background:var(--edu-soft-strong)}.edu-segment{display:inline-flex;padding:2px;border-radius:9px;background:var(--edu-soft-strong);gap:2px}.edu-segment>button{border:0;background:transparent;color:var(--edu-muted);font:inherit;font-size:12px;padding:5px 10px;border-radius:7px;cursor:pointer}.edu-segment>button[data-active="true"]{background:var(--edu-paper);color:var(--edu-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}.edu-writing-result{margin-top:8px}/* ---------- 待办优先级 ---------- */.edu-todo-group{margin-top:12px}.edu-todo-group>h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;color:var(--edu-muted);font-weight:500}.edu-todo-list>li{position:relative;padding-left:14px}.edu-todo-list>li::before{content:"";position:absolute;left:0;top:14px;width:6px;height:6px;border-radius:50%;background:var(--edu-line-strong)}.edu-todo-list>li[data-priority="urgent"]::before{background:#d7443e}.edu-todo-list>li[data-priority="soon"]::before{background:#e08a1e}.edu-todo-legend{display:flex;gap:12px;align-items:center;font-size:11px;color:var(--edu-muted)}.edu-todo-legend span{display:inline-flex;align-items:center;gap:5px}.edu-todo-legend i{width:6px;height:6px;border-radius:50%;display:inline-block}/* ---------- 苹果风材质：灰白渐变底、半透明卡片、统一大圆角 ---------- */.edu-page{
+}/* ---------- 六维雷达 ---------- */.edu-radar{display:flex;justify-content:center;padding:2px 0 0;margin:0 -4px}.edu-radar svg{width:100%;max-width:560px;height:auto;overflow:visible}.edu-radar .edu-radar-grid{fill:none;stroke:var(--edu-line);stroke-width:1}.edu-radar .edu-radar-axis{stroke:var(--edu-line);stroke-width:1}.edu-radar .edu-radar-area{fill:color-mix(in srgb,var(--edu-ink) 12%,transparent);stroke:var(--edu-ink);stroke-width:1.7;stroke-linejoin:round}.edu-radar .edu-radar-dot{fill:var(--edu-ink)}.edu-radar .edu-radar-label{font-size:12.5px;fill:var(--edu-muted)}.edu-radar .edu-radar-value{font-size:13px;fill:var(--edu-ink);font-weight:600}.edu-radar-empty{display:flex;align-items:center;justify-content:center;min-height:168px;border:1px dashed var(--edu-line-strong);border-radius:12px;color:var(--edu-muted);font-size:12px;background:var(--edu-soft)}.edu-report-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--edu-line);border-radius:10px;background:var(--edu-soft)}.edu-report-file .edu-report-glyph{flex:0 0 30px;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#1a1a1a;color:#fff;font-weight:600;font-size:12px}.edu-report-file .edu-report-main{flex:1 1 auto;min-width:0}.edu-report-file .edu-report-main>div:first-child{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-report-generate{width:100%;margin-top:2px}.edu-import-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.edu-import-row .edu-input[type="file"]{flex:1 1 150px;min-width:0;font-size:11.5px}.edu-score-upload{display:flex;align-items:center;gap:13px;padding:14px 16px;border:1.5px dashed var(--line2, #e2e2df);border-radius:14px;background:var(--fill, #f3f3f2);cursor:pointer;transition:border-color .16s,background .16s,transform .16s}.edu-score-upload:hover{border-color:var(--ink3, #9a9a97);background:var(--fill2, #ebebea)}.edu-score-upload.is-busy{cursor:progress;opacity:.72}.edu-score-upload-icon{flex:0 0 38px;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--ink, #171717);color:#fff;font-size:19px;line-height:1}.edu-score-upload-main{flex:1 1 auto;min-width:0}.edu-score-upload-main b{display:block;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-score-upload-main small{display:block;margin-top:2px;font-size:11.5px;color:var(--ink3, #9a9a97)}.edu-score-preview{margin-top:12px;border:1px solid var(--line, #ececea);border-radius:12px;background:var(--panel, #fff);overflow:hidden}.edu-score-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line, #ececea);background:var(--fill, #f3f3f2)}.edu-score-preview-head b{font-size:12.5px}.edu-score-preview-head .edu-meta{font-size:11.5px}.edu-score-preview .edu-table-wrap{max-height:190px;overflow:auto}.edu-score-preview table{width:100%;border-collapse:collapse;font-size:12px}.edu-score-preview th,.edu-score-preview td{white-space:nowrap;padding:7px 10px;border-bottom:1px solid var(--line, #ececea);text-align:left}.edu-score-preview th{position:sticky;top:0;background:var(--panel, #fff);color:var(--ink3, #9a9a97);font-weight:500;z-index:1}.edu-score-preview td.num{font-variant-numeric:tabular-nums}.edu-score-warnings{margin-top:8px;display:flex;flex-direction:column;gap:3px}.edu-score-warnings span{font-size:11.5px;color:var(--ink3, #9a9a97)}.edu-score-upload-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.edu-score-import-dialog{width:min(760px,94vw);max-height:86vh;padding:22px 24px;border-radius:24px;background:var(--edu-paper,#fff);border:1px solid var(--edu-line);box-shadow:0 28px 70px -32px rgba(30,32,35,.45)}html[data-ds-dark-theme] .edu-score-import-dialog{background:#242427;color:#f5f5f7;border-color:rgba(255,255,255,.14)}.edu-score-import-dialog .edu-dialog-body{display:flex;flex-direction:column;gap:10px}/* ---------- 文稿润色 / 表情 / 语音 ---------- */.edu-draft-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}.edu-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);color:var(--edu-muted);cursor:pointer}.edu-icon-btn:hover{background:var(--edu-soft);color:var(--edu-ink)}.edu-icon-btn[data-active="true"]{background:var(--edu-ink);border-color:var(--edu-ink);color:var(--edu-paper)}.edu-emoji-row{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.edu-emoji{width:30px;height:30px;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);font-size:16px;line-height:1;cursor:pointer}.edu-emoji:hover{background:var(--edu-soft-strong)}.edu-segment{display:inline-flex;padding:2px;border-radius:9px;background:var(--edu-soft-strong);gap:2px}.edu-segment>button{border:0;background:transparent;color:var(--edu-muted);font:inherit;font-size:12px;padding:5px 10px;border-radius:7px;cursor:pointer}.edu-segment>button[data-active="true"]{background:var(--edu-paper);color:var(--edu-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}.edu-writing-result{margin-top:8px}/* ---------- 待办优先级 ---------- */.edu-todo-group{margin-top:12px}.edu-todo-group>h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;color:var(--edu-muted);font-weight:500}.edu-todo-list>li{position:relative;padding-left:14px}.edu-todo-list>li::before{content:"";position:absolute;left:0;top:14px;width:6px;height:6px;border-radius:50%;background:var(--edu-line-strong)}.edu-todo-list>li[data-priority="urgent"]::before{background:#d7443e}.edu-todo-list>li[data-priority="soon"]::before{background:#e08a1e}.edu-todo-legend{display:flex;gap:12px;align-items:center;font-size:11px;color:var(--edu-muted)}.edu-todo-legend span{display:inline-flex;align-items:center;gap:5px}.edu-todo-legend i{width:6px;height:6px;border-radius:50%;display:inline-block}/* ---------- 苹果风材质：灰白渐变底、半透明卡片、统一大圆角 ---------- */.edu-page{
   background:
     radial-gradient(1200px 600px at 12% -10%,rgba(255,255,255,.9),transparent 60%),
     linear-gradient(180deg,#fbfbfd 0%,#f5f5f7 46%,#f2f2f4 100%);
@@ -13357,8 +13357,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [importOpen, setImportOpen] = useState(false);
 			const [students, setStudents] = useState([]);
 			const [importForm, setImportForm] = useState({ name: "", subject: "", exam_on: "", full_score: "100", grade_count: "" });
-			const [importQuestions, setImportQuestions] = useState("");
-			const [importScores, setImportScores] = useState("");
 			const [importError, setImportError] = useState("");
 			const fileInputRef = React.useRef(null);
 			const [importFile, setImportFile] = useState(null);
@@ -13467,44 +13465,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				}
 			}
 
-			function parseQuestions(text) {
-				const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-				const questions = [];
-				for (const line of lines) {
-					const parts = line.split(/[,，\t]/).map((p) => p.trim());
-					if (parts.length < 2) continue;
-					const full_score = Number(parts[1]);
-					if (!parts[0] || !Number.isFinite(full_score)) continue;
-					const kp_ids = (parts[2] || "").split(/[、;；/]/).map((p) => p.trim()).filter(Boolean);
-					questions.push({ question_no: parts[0], full_score, kp_ids });
-				}
-				return questions;
-			}
-
-			function parseScores(text, questionNos, studentMap) {
-				const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-				const scores = [];
-				const skipped = [];
-				for (const line of lines) {
-					const parts = line.split(/[,，\t]/).map((p) => p.trim());
-					if (parts.length < 2) continue;
-					if (/学号|姓名|总分/.test(parts[0])) continue; // 跳过表头行
-					const total = Number(parts[1]);
-					if (!parts[0] || !Number.isFinite(total)) continue;
-					const student = studentMap.get(parts[0]);
-					if (!student) { skipped.push(parts[0]); continue; }
-					const class_rank = parts[2] && Number.isFinite(Number(parts[2])) ? Number(parts[2]) : null;
-					const grade_rank = parts[3] && Number.isFinite(Number(parts[3])) ? Number(parts[3]) : null;
-					const question_scores = [];
-					for (let i = 0; i < questionNos.length; i++) {
-						const v = Number(parts[4 + i]);
-						if (Number.isFinite(v)) question_scores.push({ question_no: questionNos[i], score: v });
-					}
-					scores.push({ student_id: student.id, total_score: total, class_rank, grade_rank, question_scores });
-				}
-				return { scores, skipped };
-			}
-
 			function readFileBase64(file) {
 				return new Promise((resolve, reject) => {
 					const reader = new FileReader();
@@ -13540,9 +13500,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						name: prev.name || defaultName,
 						exam_on: prev.exam_on || today,
 					}));
-					if ((data.questions || []).length) {
-						setImportQuestions(data.questions.map((q) => q.question_no + "," + q.full_score + ",").join("\n"));
-					}
 				} catch (error) {
 					setImportError("解析失败：" + (error && error.message ? error.message : error));
 				} finally {
@@ -13554,6 +13511,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				setImportError("");
 				if (!classId) { setImportError("请先选择班级"); return; }
 				if (!importForm.name || !importForm.exam_on) { setImportError("请填写考试名称与考试日期"); return; }
+				if (!importParsed) { setImportError("请先上传成绩表图片或文件"); return; }
 				const studentMap = new Map();
 				for (const s of students) {
 					studentMap.set(String(s.student_no || ""), s);
@@ -13583,13 +13541,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 							question_scores,
 						});
 					}
-				} else {
-					questions = parseQuestions(importQuestions);
-					if (!questions.length) { setImportError("请先上传成绩表，或按「题号,满分,知识点」填写题目定义"); return; }
-					const questionNos = questions.map((q) => q.question_no);
-					const parsed = parseScores(importScores, questionNos, studentMap);
-					scores = parsed.scores;
-					skipped = parsed.skipped;
 				}
 				if (!scores.length) {
 					setImportError("未解析到有效学生成绩。" + (skipped.length ? "未匹配学生：" + skipped.slice(0, 8).join("、") : ""));
@@ -13609,8 +13560,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					setMessage("已导入试卷（" + result.students + " 名学生，" + result.questions + " 题）");
 					setImportOpen(false);
 					setImportForm({ name: "", subject: "", exam_on: "", full_score: "100", grade_count: "" });
-					setImportQuestions("");
-					setImportScores("");
 					setImportParsed(null);
 					setImportFile(null);
 					const data = await api("GET", "/edu/api/analysis/exam-papers?class_id=" + encodeURIComponent(classId));
@@ -13745,10 +13694,6 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 												h("td", { className: "num" }, questionCount ? questionCount + " 项" : "—"));
 										})))),
 								(importParsed.warnings || []).length ? h("div", { className: "edu-score-warnings" }, (importParsed.warnings || []).map((warning, index) => h("span", { key: index }, "· " + warning))) : null) : null,
-							h("details", { className: "edu-score-manual" },
-								h("summary", null, "手动录入 / 调整"),
-								h("div", null, h("div", { className: "edu-meta" }, "题目定义（每行：题号,满分,知识点）"), h("textarea", { className: "edu-input", style: { minHeight: "60px", resize: "vertical" }, value: importQuestions, placeholder: "T1,5,二次函数\nT2,5,几何证明", onChange: (e) => setImportQuestions(e.target.value) })),
-								h("div", null, h("div", { className: "edu-meta" }, "学生成绩（每行：学号,总分,班级排名,年级排名,逐题得分）"), h("textarea", { className: "edu-input", style: { minHeight: "110px", resize: "vertical" }, value: importScores, placeholder: "学号,总分,班级排名,年级排名,T1,T2\n2025001,86,12,158,5,2\n2025002,70,25,320,3,4", onChange: (e) => setImportScores(e.target.value) }))),
 							importError ? h("p", { className: "edu-error" }, importError) : null,
 							h("div", { style: { display: "flex", justifyContent: "flex-end", gap: "8px" } },
 								h("button", { className: "edu-btn", onClick: () => setImportOpen(false) }, "取消"),
@@ -13775,11 +13720,11 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					onClick: (event) => { if (event.target === dialogRef.current) onClose(); },
 				},
 					h("div", { className: "edu-dialog-backdrop", style: { position: "fixed", inset: 0, display: "grid", placeItems: "center", padding: "24px", background: "rgba(17,18,20,.32)", zIndex: "auto" }, onClick: onClose },
-						h("div", { className: "edu-dialog", style: { width: "min(1040px, 96vw)", maxHeight: "88vh", padding: "22px 24px", background: dark ? "#242427" : "#fff", color: dark ? "#f5f5f7" : "#171717", backdropFilter: "none" }, onClick: (event) => event.stopPropagation(), role: "dialog", "aria-label": "成绩诊断" },
+						h("div", { className: "edu-dialog edu-score-dialog-shell", style: { width: "min(1000px, 94vw)", minHeight: "min(620px, calc(100vh - 56px))", maxHeight: "calc(100vh - 56px)", display: "flex", flexDirection: "column", overflow: "hidden", padding: "22px 24px", background: dark ? "#242427" : "#fff", color: dark ? "#f5f5f7" : "#171717", backdropFilter: "none" }, onClick: (event) => event.stopPropagation(), role: "dialog", "aria-label": "成绩诊断" },
 							h("div", { className: "edu-dialog-head" },
 								h("h3", null, "成绩诊断"),
 								h("button", { type: "button", className: "edu-dialog-close", onClick: onClose, "aria-label": "关闭成绩诊断" }, "×")),
-							h("div", { className: "edu-dialog-body edu-score-dialog-body", style: { overflow: "auto", maxHeight: "calc(88vh - 76px)" } },
+							h("div", { className: "edu-dialog-body edu-score-dialog-body", style: { flex: "1 1 auto", minHeight: 0, overflow: "auto" } },
 								h(ScoreTab, { initialClassId, focusStudentId, focusStudentName, onClose, embedded: true }))))),
 				document.body);
 		}
