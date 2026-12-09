@@ -900,7 +900,7 @@ const CLASSROOM_ART = (function () {
 .edu-class-layout{display:grid;grid-template-columns:minmax(330px,.42fr) minmax(0,1fr);gap:18px;align-items:start}.edu-class-layout-solo{grid-template-columns:minmax(0,1fr)}.edu-class-layout-room{flex:1 1 auto;height:auto;min-height:0;align-items:stretch}.edu-class-layout-room>.edu-class-right{height:auto;min-height:0}.edu-classroom-page{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;border:0;border-radius:20px;background:transparent}.edu-class-picker{position:absolute;left:18px;top:16px;z-index:6;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(255,255,255,.8);border-radius:14px;background:rgba(255,255,255,.9);box-shadow:0 10px 24px -20px rgba(0,0,0,.45);font-size:12px;color:var(--edu-muted)}.edu-class-picker .edu-select{min-height:30px;padding:3px 9px;font-size:12px;max-width:180px}[data-ds-dark-theme] .edu-class-picker{background:rgba(44,44,46,.9);border-color:rgba(255,255,255,.12);color:rgba(235,235,245,.68);box-shadow:0 10px 24px -20px rgba(0,0,0,.8)}[data-ds-dark-theme] .edu-class-picker .edu-select{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#f5f5f7}.edu-classroom-frame{display:block;width:100%;height:100%;min-height:0;border:0;border-radius:20px;background:transparent}.edu-classroom-wrap{width:100%;height:100%;min-height:0;overflow:hidden;border:1px solid var(--edu-line);border-radius:20px;background:#f5f5f4}.edu-classroom-frame{display:block;width:100%;height:100%;min-height:0;border:0;border-radius:20px;background:transparent}.edu-class-left,.edu-class-right{display:flex;flex-direction:column;gap:14px;min-width:0}.edu-class-left>.edu-card,.edu-class-right>.edu-card{padding:16px 18px}.edu-inline-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.edu-inline-fields .edu-field{margin:0}.edu-class-left .edu-combo,.edu-class-left .edu-select,.edu-class-left .edu-input{max-width:none}.edu-class-left .edu-card h3{font-size:13.5px}.edu-class-left .edu-row{gap:4px}.edu-class-left .edu-target-opt{min-width:42px;padding:4px 6px;font-size:11px}.edu-report-file .edu-btn{flex:0 0 auto;white-space:nowrap;padding:4px 7px}@media (max-width:1180px){
   .edu-class-layout{grid-template-columns:1fr}
   .edu-inline-fields{grid-template-columns:1fr}
-}/* ---------- 六维雷达 ---------- */.edu-radar{display:flex;justify-content:center;padding:2px 0 0;margin:0 -4px}.edu-radar svg{width:100%;max-width:560px;height:auto;overflow:visible}.edu-radar .edu-radar-grid{fill:none;stroke:var(--edu-line);stroke-width:1}.edu-radar .edu-radar-axis{stroke:var(--edu-line);stroke-width:1}.edu-radar .edu-radar-area{fill:color-mix(in srgb,var(--edu-ink) 12%,transparent);stroke:var(--edu-ink);stroke-width:1.7;stroke-linejoin:round}.edu-radar .edu-radar-dot{fill:var(--edu-ink)}.edu-radar .edu-radar-label{font-size:12.5px;fill:var(--edu-muted)}.edu-radar .edu-radar-value{font-size:13px;fill:var(--edu-ink);font-weight:600}.edu-radar-empty{display:flex;align-items:center;justify-content:center;min-height:168px;border:1px dashed var(--edu-line-strong);border-radius:12px;color:var(--edu-muted);font-size:12px;background:var(--edu-soft)}.edu-report-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--edu-line);border-radius:10px;background:var(--edu-soft)}.edu-report-file .edu-report-glyph{flex:0 0 30px;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#1a1a1a;color:#fff;font-weight:600;font-size:12px}.edu-report-file .edu-report-main{flex:1 1 auto;min-width:0}.edu-report-file .edu-report-main>div:first-child{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-report-generate{width:100%;margin-top:2px}.edu-import-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.edu-import-row .edu-input[type="file"]{flex:1 1 150px;min-width:0;font-size:11.5px}/* ---------- 文稿润色 / 表情 / 语音 ---------- */.edu-draft-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}.edu-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);color:var(--edu-muted);cursor:pointer}.edu-icon-btn:hover{background:var(--edu-soft);color:var(--edu-ink)}.edu-icon-btn[data-active="true"]{background:var(--edu-ink);border-color:var(--edu-ink);color:var(--edu-paper)}.edu-emoji-row{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.edu-emoji{width:30px;height:30px;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);font-size:16px;line-height:1;cursor:pointer}.edu-emoji:hover{background:var(--edu-soft-strong)}.edu-segment{display:inline-flex;padding:2px;border-radius:9px;background:var(--edu-soft-strong);gap:2px}.edu-segment>button{border:0;background:transparent;color:var(--edu-muted);font:inherit;font-size:12px;padding:5px 10px;border-radius:7px;cursor:pointer}.edu-segment>button[data-active="true"]{background:var(--edu-paper);color:var(--edu-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}.edu-writing-result{margin-top:8px}/* ---------- 待办优先级 ---------- */.edu-todo-group{margin-top:12px}.edu-todo-group>h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;color:var(--edu-muted);font-weight:500}.edu-todo-list>li{position:relative;padding-left:14px}.edu-todo-list>li::before{content:"";position:absolute;left:0;top:14px;width:6px;height:6px;border-radius:50%;background:var(--edu-line-strong)}.edu-todo-list>li[data-priority="urgent"]::before{background:#d7443e}.edu-todo-list>li[data-priority="soon"]::before{background:#e08a1e}.edu-todo-legend{display:flex;gap:12px;align-items:center;font-size:11px;color:var(--edu-muted)}.edu-todo-legend span{display:inline-flex;align-items:center;gap:5px}.edu-todo-legend i{width:6px;height:6px;border-radius:50%;display:inline-block}/* ---------- 苹果风材质：灰白渐变底、半透明卡片、统一大圆角 ---------- */.edu-page{
+}/* ---------- 六维雷达 ---------- */.edu-radar{display:flex;justify-content:center;padding:2px 0 0;margin:0 -4px}.edu-radar svg{width:100%;max-width:560px;height:auto;overflow:visible}.edu-radar .edu-radar-grid{fill:none;stroke:var(--edu-line);stroke-width:1}.edu-radar .edu-radar-axis{stroke:var(--edu-line);stroke-width:1}.edu-radar .edu-radar-area{fill:color-mix(in srgb,var(--edu-ink) 12%,transparent);stroke:var(--edu-ink);stroke-width:1.7;stroke-linejoin:round}.edu-radar .edu-radar-dot{fill:var(--edu-ink)}.edu-radar .edu-radar-label{font-size:12.5px;fill:var(--edu-muted)}.edu-radar .edu-radar-value{font-size:13px;fill:var(--edu-ink);font-weight:600}.edu-radar-empty{display:flex;align-items:center;justify-content:center;min-height:168px;border:1px dashed var(--edu-line-strong);border-radius:12px;color:var(--edu-muted);font-size:12px;background:var(--edu-soft)}.edu-report-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--edu-line);border-radius:10px;background:var(--edu-soft)}.edu-report-file .edu-report-glyph{flex:0 0 30px;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#1a1a1a;color:#fff;font-weight:600;font-size:12px}.edu-report-file .edu-report-main{flex:1 1 auto;min-width:0}.edu-report-file .edu-report-main>div:first-child{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-report-generate{width:100%;margin-top:2px}.edu-import-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.edu-import-row .edu-input[type="file"]{flex:1 1 150px;min-width:0;font-size:11.5px}.edu-score-upload{display:flex;align-items:center;gap:13px;padding:14px 16px;border:1.5px dashed var(--line2, #e2e2df);border-radius:14px;background:var(--fill, #f3f3f2);cursor:pointer;transition:border-color .16s,background .16s,transform .16s}.edu-score-upload:hover{border-color:var(--ink3, #9a9a97);background:var(--fill2, #ebebea)}.edu-score-upload.is-busy{cursor:progress;opacity:.72}.edu-score-upload-icon{flex:0 0 38px;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--ink, #171717);color:#fff;font-size:19px;line-height:1}.edu-score-upload-main{flex:1 1 auto;min-width:0}.edu-score-upload-main b{display:block;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-score-upload-main small{display:block;margin-top:2px;font-size:11.5px;color:var(--ink3, #9a9a97)}.edu-score-preview{margin-top:12px;border:1px solid var(--line, #ececea);border-radius:12px;background:var(--panel, #fff);overflow:hidden}.edu-score-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line, #ececea);background:var(--fill, #f3f3f2)}.edu-score-preview-head b{font-size:12.5px}.edu-score-preview-head .edu-meta{font-size:11.5px}.edu-score-preview .edu-table-wrap{max-height:190px;overflow:auto}.edu-score-preview table{width:100%;border-collapse:collapse;font-size:12px}.edu-score-preview th,.edu-score-preview td{white-space:nowrap;padding:7px 10px;border-bottom:1px solid var(--line, #ececea);text-align:left}.edu-score-preview th{position:sticky;top:0;background:var(--panel, #fff);color:var(--ink3, #9a9a97);font-weight:500;z-index:1}.edu-score-preview td.num{font-variant-numeric:tabular-nums}.edu-score-warnings{margin-top:8px;display:flex;flex-direction:column;gap:3px}.edu-score-warnings span{font-size:11.5px;color:var(--ink3, #9a9a97)}.edu-score-manual{margin-top:10px}.edu-score-manual summary{cursor:pointer;font-size:12px;color:var(--ink3, #9a9a97);list-style:none}.edu-score-manual summary::-webkit-details-marker{display:none}.edu-score-manual summary::before{content:"＋";display:inline-block;margin-right:5px;font-weight:600}.edu-score-manual[open] summary::before{content:"－"}.edu-score-manual .edu-input{margin-top:6px}.edu-score-upload-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.edu-score-import-dialog{width:min(760px,94vw);max-height:86vh;padding:22px 24px;border-radius:24px;background:var(--edu-paper,#fff);border:1px solid var(--edu-line);box-shadow:0 28px 70px -32px rgba(30,32,35,.45)}html[data-ds-dark-theme] .edu-score-import-dialog{background:#242427;color:#f5f5f7;border-color:rgba(255,255,255,.14)}.edu-score-import-dialog .edu-dialog-body{display:flex;flex-direction:column;gap:10px}/* ---------- 文稿润色 / 表情 / 语音 ---------- */.edu-draft-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}.edu-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);color:var(--edu-muted);cursor:pointer}.edu-icon-btn:hover{background:var(--edu-soft);color:var(--edu-ink)}.edu-icon-btn[data-active="true"]{background:var(--edu-ink);border-color:var(--edu-ink);color:var(--edu-paper)}.edu-emoji-row{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.edu-emoji{width:30px;height:30px;border:1px solid var(--edu-line);border-radius:8px;background:var(--edu-paper);font-size:16px;line-height:1;cursor:pointer}.edu-emoji:hover{background:var(--edu-soft-strong)}.edu-segment{display:inline-flex;padding:2px;border-radius:9px;background:var(--edu-soft-strong);gap:2px}.edu-segment>button{border:0;background:transparent;color:var(--edu-muted);font:inherit;font-size:12px;padding:5px 10px;border-radius:7px;cursor:pointer}.edu-segment>button[data-active="true"]{background:var(--edu-paper);color:var(--edu-ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}.edu-writing-result{margin-top:8px}/* ---------- 待办优先级 ---------- */.edu-todo-group{margin-top:12px}.edu-todo-group>h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;color:var(--edu-muted);font-weight:500}.edu-todo-list>li{position:relative;padding-left:14px}.edu-todo-list>li::before{content:"";position:absolute;left:0;top:14px;width:6px;height:6px;border-radius:50%;background:var(--edu-line-strong)}.edu-todo-list>li[data-priority="urgent"]::before{background:#d7443e}.edu-todo-list>li[data-priority="soon"]::before{background:#e08a1e}.edu-todo-legend{display:flex;gap:12px;align-items:center;font-size:11px;color:var(--edu-muted)}.edu-todo-legend span{display:inline-flex;align-items:center;gap:5px}.edu-todo-legend i{width:6px;height:6px;border-radius:50%;display:inline-block}/* ---------- 苹果风材质：灰白渐变底、半透明卡片、统一大圆角 ---------- */.edu-page{
   background:
     radial-gradient(1200px 600px at 12% -10%,rgba(255,255,255,.9),transparent 60%),
     linear-gradient(180deg,#fbfbfd 0%,#f5f5f7 46%,#f2f2f4 100%);
@@ -13360,8 +13360,13 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			const [importQuestions, setImportQuestions] = useState("");
 			const [importScores, setImportScores] = useState("");
 			const [importError, setImportError] = useState("");
+			const fileInputRef = React.useRef(null);
+			const [importFile, setImportFile] = useState(null);
+			const [importParsing, setImportParsing] = useState(false);
+			const [importParsed, setImportParsed] = useState(null);
 
 			useEffect(() => {
+				setImportParsed(null); setImportFile(null);
 				if (!classId) { setStudents([]); return; }
 				api("GET", "/edu/api/class-edu/classes/" + encodeURIComponent(classId) + "/students")
 					.then((data) => setStudents(data.items || []))
@@ -13500,21 +13505,94 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				return { scores, skipped };
 			}
 
+			function readFileBase64(file) {
+				return new Promise((resolve, reject) => {
+					const reader = new FileReader();
+					reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+					reader.onerror = () => reject(new Error("文件读取失败，请重新选择。"));
+					reader.readAsDataURL(file);
+				});
+			}
+
+			async function parseImportFile(file) {
+				if (!file) return;
+				setImportError("");
+				setImportFile(file);
+				setImportParsed(null);
+				if (file.size > 8 * 1024 * 1024) { setImportError("成绩表不能超过 8 MB"); return; }
+				if (!/\.(png|jpe?g|xlsx|csv|docx|pdf)$/i.test(file.name)) {
+					setImportError("请选择 JPG/PNG 图片，或 .xlsx、.csv、.docx、.pdf 成绩表");
+					return;
+				}
+				setImportParsing(true);
+				try {
+					const content_base64 = await readFileBase64(file);
+					const data = await api("POST", "/edu/api/analysis/exam-papers/parse-file", {
+						class_id: classId,
+						name: file.name,
+						content_base64,
+					});
+					setImportParsed(data);
+					const defaultName = file.name.replace(/\.[^.]+$/, "");
+					const today = new Date().toISOString().slice(0, 10);
+					setImportForm((prev) => ({
+						...prev,
+						name: prev.name || defaultName,
+						exam_on: prev.exam_on || today,
+					}));
+					if ((data.questions || []).length) {
+						setImportQuestions(data.questions.map((q) => q.question_no + "," + q.full_score + ",").join("\n"));
+					}
+				} catch (error) {
+					setImportError("解析失败：" + (error && error.message ? error.message : error));
+				} finally {
+					setImportParsing(false);
+				}
+			}
+
 			async function doImport() {
 				setImportError("");
 				if (!classId) { setImportError("请先选择班级"); return; }
 				if (!importForm.name || !importForm.exam_on) { setImportError("请填写考试名称与考试日期"); return; }
-				const questions = parseQuestions(importQuestions);
-				if (!questions.length) { setImportError("题目格式错误：每行「题号,满分,知识点」（如 T1,5,二次函数）"); return; }
-				const questionNos = questions.map((q) => q.question_no);
 				const studentMap = new Map();
 				for (const s of students) {
 					studentMap.set(String(s.student_no || ""), s);
+					studentMap.set(String(s.name || ""), s);
 					studentMap.set(String(s.id || ""), s);
 				}
-				const { scores, skipped } = parseScores(importScores, questionNos, studentMap);
+				let questions = [];
+				let scores = [];
+				let skipped = [];
+				if (importParsed) {
+					questions = (importParsed.questions || []).map((q) => ({
+						question_no: String(q.question_no),
+						full_score: Number(q.full_score || 0),
+						kp_ids: [],
+					}));
+					for (const row of importParsed.rows || []) {
+						const student = studentMap.get(String(row.student_no || "")) || studentMap.get(String(row.name || ""));
+						if (!student) { skipped.push(row.student_no || row.name || "未识别学生"); continue; }
+						const question_scores = questions
+							.map((q) => ({ question_no: q.question_no, score: row.question_scores && row.question_scores[q.question_no] }))
+							.filter((item) => item.score != null);
+						scores.push({
+							student_id: student.id,
+							total_score: Number(row.total_score),
+							class_rank: row.class_rank == null ? null : Number(row.class_rank),
+							grade_rank: row.grade_rank == null ? null : Number(row.grade_rank),
+							question_scores,
+						});
+					}
+				} else {
+					questions = parseQuestions(importQuestions);
+					if (!questions.length) { setImportError("请先上传成绩表，或按「题号,满分,知识点」填写题目定义"); return; }
+					const questionNos = questions.map((q) => q.question_no);
+					const parsed = parseScores(importScores, questionNos, studentMap);
+					scores = parsed.scores;
+					skipped = parsed.skipped;
+				}
 				if (!scores.length) {
-					setImportError("未解析到有效学生成绩。每行「学号,总分,班级排名,年级排名,逐题得分」" + (skipped.length ? "；未匹配学号：" + skipped.join("、") : ""));
+					setImportError("未解析到有效学生成绩。" + (skipped.length ? "未匹配学生：" + skipped.slice(0, 8).join("、") : ""));
 					return;
 				}
 				try {
@@ -13533,6 +13611,8 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					setImportForm({ name: "", subject: "", exam_on: "", full_score: "100", grade_count: "" });
 					setImportQuestions("");
 					setImportScores("");
+					setImportParsed(null);
+					setImportFile(null);
 					const data = await api("GET", "/edu/api/analysis/exam-papers?class_id=" + encodeURIComponent(classId));
 					setPapers({ loading: false, items: data.items || [] });
 				} catch (error) {
@@ -13615,23 +13695,64 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 					!stats.loading && stats.error ? h("p", { className: "edu-error" }, stats.error) : null,
 					!classId ? h(Empty, { text: "选择班级后开始成绩诊断" }) : null),
 				importOpen ? h("div", { className: "edu-dialog-backdrop", onClick: () => setImportOpen(false) },
-					h("div", { className: "edu-dialog", onClick: (event) => event.stopPropagation() },
+					h("div", { className: "edu-dialog edu-score-import-dialog", style: { background: "var(--panel, #fff)", color: "var(--ink, #171717)", border: "1px solid var(--line, #ececea)" }, onClick: (event) => event.stopPropagation() },
 						h("div", { className: "edu-dialog-head" },
 							h("h3", null, "导入大考 / 段考成绩"),
 							h("button", { className: "edu-dialog-close", onClick: () => setImportOpen(false) }, "×")),
 						h("div", { className: "edu-dialog-body" },
-							h("div", { className: "edu-import-row" },
+							h("div", {
+								className: "edu-score-upload" + (importParsing ? " is-busy" : ""),
+								role: "button",
+								tabIndex: 0,
+								onClick: () => { if (!importParsing) fileInputRef.current && fileInputRef.current.click(); },
+								onKeyDown: (event) => { if ((event.key === "Enter" || event.key === " ") && !importParsing) { event.preventDefault(); fileInputRef.current && fileInputRef.current.click(); } },
+								onDragOver: (event) => event.preventDefault(),
+								onDrop: (event) => { event.preventDefault(); if (!importParsing && event.dataTransfer && event.dataTransfer.files) parseImportFile(event.dataTransfer.files[0]); },
+							},
+								h("input", {
+									ref: fileInputRef,
+									type: "file",
+									accept: ".png,.jpg,.jpeg,.xlsx,.csv,.docx,.pdf",
+									style: { display: "none" },
+									onChange: (event) => { const file = event.target.files && event.target.files[0]; if (file) parseImportFile(file); event.target.value = ""; },
+								}),
+								h("div", { className: "edu-score-upload-icon" }, importParsing ? "…" : "↑"),
+								h("div", { className: "edu-score-upload-main" },
+									h("b", null, importParsing ? "正在识别成绩表…" : (importFile ? importFile.name : "点击选择成绩表，或拖入文件")),
+									h("small", null, "支持 JPG / PNG 图片、Excel、CSV、Word、PDF，最大 8 MB")),
+								importParsing ? null : h("button", { type: "button", className: "edu-btn edu-btn-sm", onClick: (event) => { event.stopPropagation(); fileInputRef.current && fileInputRef.current.click(); } }, importFile ? "重新选择" : "选择文件")),
+							h("div", { className: "edu-import-row", style: { marginTop: "12px" } },
 								h("div", { style: { flex: "1 1 180px" } }, h("div", { className: "edu-meta" }, "考试名称"), h("input", { className: "edu-input", value: importForm.name, placeholder: "如 初三上期中", onChange: (e) => setImportForm({ ...importForm, name: e.target.value }) })),
 								h("div", { style: { flex: "1 1 130px" } }, h("div", { className: "edu-meta" }, "学科"), h("input", { className: "edu-input", value: importForm.subject, placeholder: "数学", onChange: (e) => setImportForm({ ...importForm, subject: e.target.value }) })),
 								h("div", { style: { flex: "1 1 150px" } }, h("div", { className: "edu-meta" }, "考试日期"), h("input", { className: "edu-input", type: "date", value: importForm.exam_on, onChange: (e) => setImportForm({ ...importForm, exam_on: e.target.value }) })),
 								h("div", { style: { flex: "1 1 90px" } }, h("div", { className: "edu-meta" }, "满分"), h("input", { className: "edu-input", type: "number", value: importForm.full_score, onChange: (e) => setImportForm({ ...importForm, full_score: e.target.value }) })),
 								h("div", { style: { flex: "1 1 110px" } }, h("div", { className: "edu-meta" }, "年级人数"), h("input", { className: "edu-input", type: "number", value: importForm.grade_count, placeholder: "无则 0", onChange: (e) => setImportForm({ ...importForm, grade_count: e.target.value }) }))),
-							h("div", null, h("div", { className: "edu-meta" }, "题目定义（每行：题号,满分,知识点）"), h("textarea", { className: "edu-input", style: { minHeight: "60px", resize: "vertical" }, value: importQuestions, placeholder: "T1,5,二次函数\nT2,5,几何证明", onChange: (e) => setImportQuestions(e.target.value) })),
-							h("div", null, h("div", { className: "edu-meta" }, "学生成绩（每行：学号,总分,班级排名,年级排名,逐题得分）"), h("textarea", { className: "edu-input", style: { minHeight: "110px", resize: "vertical" }, value: importScores, placeholder: "学号,总分,班级排名,年级排名,T1,T2\n2025001,86,12,158,5,2\n2025002,70,25,320,3,4", onChange: (e) => setImportScores(e.target.value) })),
+							importParsed ? h("div", { className: "edu-score-preview" },
+								h("div", { className: "edu-score-preview-head" },
+									h("b", null, (importParsed.rows || []).length + " 名学生 · " + (importParsed.questions || []).length + " 道题"),
+									h("span", { className: "edu-meta" }, importParsed.engine === "image" || importParsed.engine === "pdf" ? "识别结果，请核对" : "文件解析结果，请核对")),
+								h("div", { className: "edu-table-wrap" },
+									h("table", null,
+										h("thead", null, h("tr", null, ["学生", "总分", "班级排名", "年级排名", "逐题得分"].map((label) => h("th", { key: label }, label)))),
+										h("tbody", null, (importParsed.rows || []).slice(0, 8).map((row, index) => {
+											const questionCount = Object.keys(row.question_scores || {}).length;
+											const studentText = row.name ? row.name + (row.student_no ? " · " + row.student_no : "") : (row.student_no || "—");
+											return h("tr", { key: index },
+												h("td", null, studentText),
+												h("td", { className: "num" }, row.total_score == null ? "—" : String(row.total_score)),
+												h("td", { className: "num" }, row.class_rank == null ? "—" : String(row.class_rank)),
+												h("td", { className: "num" }, row.grade_rank == null ? "—" : String(row.grade_rank)),
+												h("td", { className: "num" }, questionCount ? questionCount + " 项" : "—"));
+										})))),
+								(importParsed.warnings || []).length ? h("div", { className: "edu-score-warnings" }, (importParsed.warnings || []).map((warning, index) => h("span", { key: index }, "· " + warning))) : null) : null,
+							h("details", { className: "edu-score-manual" },
+								h("summary", null, "手动录入 / 调整"),
+								h("div", null, h("div", { className: "edu-meta" }, "题目定义（每行：题号,满分,知识点）"), h("textarea", { className: "edu-input", style: { minHeight: "60px", resize: "vertical" }, value: importQuestions, placeholder: "T1,5,二次函数\nT2,5,几何证明", onChange: (e) => setImportQuestions(e.target.value) })),
+								h("div", null, h("div", { className: "edu-meta" }, "学生成绩（每行：学号,总分,班级排名,年级排名,逐题得分）"), h("textarea", { className: "edu-input", style: { minHeight: "110px", resize: "vertical" }, value: importScores, placeholder: "学号,总分,班级排名,年级排名,T1,T2\n2025001,86,12,158,5,2\n2025002,70,25,320,3,4", onChange: (e) => setImportScores(e.target.value) }))),
 							importError ? h("p", { className: "edu-error" }, importError) : null,
 							h("div", { style: { display: "flex", justifyContent: "flex-end", gap: "8px" } },
 								h("button", { className: "edu-btn", onClick: () => setImportOpen(false) }, "取消"),
-								h("button", { className: "edu-btn edu-btn-primary", onClick: doImport }, "导入"))))) : null);
+								h("button", { className: "edu-btn edu-btn-primary", onClick: doImport, disabled: importParsing }, importParsing ? "识别中…" : "导入"))))) : null);
 		}
 
 		function ScoreDiagnosisOverlay({ initialClassId = "", focusStudentId = "", focusStudentName = "", onClose }) {

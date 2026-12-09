@@ -1054,6 +1054,16 @@ def import_exam_paper(payload: dict, settings: Settings = Depends(get_settings),
     return {"paper_id": paper_id, "class_id": class_id, "students": saved, "questions": q_count}
 
 
+@router.post("/analysis/exam-papers/parse-file")
+def parse_exam_paper_file(payload: dict, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    """把成绩表图片/Excel/CSV/Word/PDF 解析为可核对的导入预览，不写入考试数据。"""
+    class_id = str(payload.get("class_id") or "")
+    if class_id:
+        _guard_class(db, settings, class_id)
+    from .score_sheet_import import parse_score_sheet
+    return parse_score_sheet(settings, payload.get("name", ""), payload.get("content_base64", ""))
+
+
 @router.get("/analysis/exam-papers")
 def list_exam_papers(class_id: str = Query(default=""), settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
     sql = "SELECT * FROM exam_papers"

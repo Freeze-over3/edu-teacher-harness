@@ -211,6 +211,7 @@ export const LOCAL_RULES = [
   { method: 'GET', pattern: new RegExp(`^/api/analysis/students/${ID}/report/pages/\\d+$`) },
   { method: 'POST', pattern: /^\/api\/analysis\/(attempts|exams|behaviors|surveys|kp-graph|snapshots)$/ },
   { method: 'POST', pattern: /^\/api\/analysis\/exam-papers$/ },
+  { method: 'POST', pattern: /^\/api\/analysis\/exam-papers\/parse-file$/ },
   { method: 'GET', pattern: /^\/api\/analysis\/exam-papers$/ },
   { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/stats$`) },
   { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/students/${ID}/stats$`) },
