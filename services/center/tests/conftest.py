@@ -36,6 +36,16 @@ def client(settings):
         yield test_client
 
 
+@pytest.fixture(autouse=True)
+def _reset_login_limiter():
+    """登录限流是进程级单例：测试请求的来源 IP 恒为 testclient，
+    不清空会在第 30 次登录后把后续用例全部判成 429。"""
+    from app.domain.auth.routes import _login_limiter
+
+    _login_limiter.reset()
+    yield
+
+
 @pytest.fixture
 def admin(client):
     return _login(client, ADMIN_ACCOUNT, ADMIN_PASSWORD)

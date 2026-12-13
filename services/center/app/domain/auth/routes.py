@@ -45,6 +45,11 @@ class _LoginRateLimiter:
             q.append(now)
             return True
 
+    def reset(self) -> None:
+        """清空计数。仅供测试隔离使用，生产路径不调用。"""
+        with self._lock:
+            self._hits.clear()
+
 
 _login_limiter = _LoginRateLimiter()
 
