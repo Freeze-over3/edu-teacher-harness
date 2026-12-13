@@ -31,7 +31,46 @@ npm install
 | `docs/<范围>` | 只改文档 |
 | `chore/<范围>` | 构建、依赖、脚本等杂项 |
 
-不要往 `main` 直接推。`main` 受保护，只能通过 PR 合入。
+## main 分支保护（当前状态与启用清单）
+
+仓库是**私有仓库**，账号是 **GitHub Free 方案**。GitHub 的分支保护有方案门槛：
+
+> Protected branches are available in public repositories with GitHub Free …, and in public and private repositories with GitHub Pro, GitHub Team, GitHub Enterprise Cloud …
+> — [GitHub REST API · Protected branches](https://docs.github.com/en/rest/branches/branch-protection)
+
+因此 **classic 分支保护与 Ruleset 目前都开不了**。这不是配置遗漏，是方案限制。两条出路：
+
+1. **升级 GitHub Pro**（推荐）：升级后照下面的清单勾选，平台就会真正强制；
+2. 把仓库改公开：不建议，源码不该公开。
+
+### Free 方案下的替代：推送守卫
+
+`.github/workflows/guard-main.yml` 会在每次往 `main` 推送时检查这次提交是不是 PR 合入的。不是的话，它会开一条 Issue 记录，并把这次检查标红。
+
+它**拦不住推送，只留痕**。紧急情况（线上事故要立刻热修）可以在提交信息里带 `[skip-guard]` 跳过这一次。
+
+### 升级 Pro 后照着勾
+
+**Settings → Branches → Add classic branch protection rule**
+
+| 选项 | 取值 |
+|---|---|
+| Branch name pattern | `main` |
+| Require a pull request before merging | 开 |
+| Required number of approvals before merging | `1` |
+| Dismiss stale pull request approvals when new commits are pushed | 开 |
+| Require approval of the most recent reviewable push | 开 |
+| Require status checks to pass before merging | 开 |
+| Require branches to be up to date before merging | 开 |
+| 必过的状态检查 | `静态检查`、`校内中心测试`、`本机服务测试` |
+| Require conversation resolution before merging | 开 |
+| Allow force pushes | 不开 |
+| Allow deletions | 不开 |
+| Do not allow bypassing the above settings | 保持不勾（个人仓库默认管理员可绕过，避免把自己锁死） |
+
+若改用 Ruleset，等价配置是：目标 `refs/heads/main`，强制级别 `active`，规则含 `pull_request`（approving_review_count=1、required_review_thread_resolution、dismiss_stale_reviews_on_push、require_last_push_approval）、`required_status_checks`（上面三个 context、strict=true）、`non_fast_forward`、`deletion`。
+
+不要往 `main` 直接推。改动一律走 PR——为什么这条目前靠约定而不是平台强制，见下一节。
 
 ## 提交信息
 
