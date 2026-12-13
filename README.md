@@ -82,8 +82,8 @@ node launch.mjs                      # 登录中心 → 拉起本机服务 → �
 ## 验证
 
 ```powershell
-cd services\center; .venv\Scripts\python -m pytest tests -q
-cd services\workbench; ..\center\.venv\Scripts\python -m pytest tests -q
+cd services\center; .venv\Scripts\pip install -e ".[dev]"; .venv\Scripts\python -m pytest tests -q
+cd services\workbench; .venv\Scripts\pip install -e ".[dev]"; .venv\Scripts\python -m pytest tests -q
 node scripts\check-bridge.mjs
 node scripts\check-client-bundle.mjs
 python scripts\verify_e2e.py            # 真进程：中心 + 本机服务，全链路
