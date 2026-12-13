@@ -88,9 +88,11 @@ npm install
 
 1. 从你的分支向 `main` 开 PR，标题同样用中文祈使句。
 2. 描述里写清：**改了什么、为什么、怎么验证的**。有截图就附上。
-3. 至少需要 **1 个 approve** 才能合入，作者自己不能 approve 自己的 PR。
+3. 至少需要 **1 个 approve**，作者自己不能 approve 自己的 PR。
 4. CI 必须全绿。
 5. 合并用 squash 或 merge commit 都可以，由评审人决定。
+
+> 第 3、4 条目前是**约定而非平台强制**——Free 方案下私有仓库开不了分支保护（见上一节）。升级 Pro 开启保护后，它们才成为硬性门槛。
 
 ## 提交前必须自己跑一遍
 
@@ -102,9 +104,13 @@ node scripts\check-client-bundle.mjs   # 客户端插件产物
 node scripts\check-contract.mjs        # 页面调用契约
 
 cd services\center
-..\workbench\.venv\Scripts\python -m pytest -q
+python -m venv .venv
+.\.venv\Scripts\pip install -e ".[dev]"
+.\.venv\Scripts\python -m pytest -q
 
 cd ..\workbench
+python -m venv .venv
+.\.venv\Scripts\pip install -e ".[dev]"
 .\.venv\Scripts\python -m pytest -q
 ```
 
