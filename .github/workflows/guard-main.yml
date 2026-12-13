@@ -1,0 +1,67 @@
+# main 直接推送守卫
+#
+# GitHub Free 的私有仓库无法开启分支保护：经典分支保护与 Ruleset 都要求
+# GitHub Pro 及以上（见 GitHub 官方文档 "Protected branches are available in
+# public repositories with GitHub Free ... and in public and private
+# repositories with GitHub Pro, GitHub Team, GitHub Enterprise Cloud"）。
+#
+# 这个工作流拦不住推送，但会留下痕迹：发现不是 PR 合入的提交就开一条 Issue，
+# 并把这次检查标红。升级 Pro 后删掉本文件、开启真正的分支保护即可。
+#
+# 紧急直推豁免：提交信息里带 [skip-guard] 时跳过检查。
+
+name: main 推送守卫
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  guard:
+    name: 直接推送检查
+    runs-on: ubuntu-latest
+    steps:
+      - name: 判断是否由 PR 合入
+        id: check
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if printf '%s' "$MESSAGE" | grep -qE '^Merge pull request #[0-9]+' \
+             || printf '%s' "$MESSAGE" | grep -qE '\(#[0-9]+\)[[:space:]]*$'; then
+            echo "allowed=pr" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if printf '%s' "$MESSAGE" | grep -qF '[skip-guard]'; then
+            echo "allowed=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "allowed=direct" >> "$GITHUB_OUTPUT"
+          echo "::error::检测到直接推送到 main，不符合协作约定（应通过 PR 合入）"
+          exit 1
+      - name: 开一条 Issue 记录
+        if: steps.check.outputs.allowed == 'direct'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const sha = context.payload.head_commit.id.slice(0, 7);
+            const message = context.payload.head_commit.message.split('\n')[0];
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `直接推送到 main：${sha}`,
+              body: [
+                '检测到一次未经 PR 的 main 推送。',
+                '',
+                `- 提交：${sha}`,
+                `- 标题：${message}`,
+                `- 推送者：${context.actor}`,
+                '',
+                '当前账号是 GitHub Free，私有仓库无法开启分支保护，这个检查只留痕不拦截。',
+                '升级 GitHub Pro 后开启分支保护即可彻底避免。',
+              ].join('\n'),
+            });
