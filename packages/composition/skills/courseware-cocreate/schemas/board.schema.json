@@ -85,7 +85,7 @@
     "card": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "title", "order", "decision_status", "generation_status", "confirmation_status", "teacher_source"],
+      "required": ["id", "title", "order", "decision_status", "generation_status", "confirmation_status", "teacher_source", "duration_min"],
       "properties": {
         "id": { "$ref": "#/$defs/cardId" },
         "title": { "type": "string", "maxLength": 8 },
@@ -126,7 +126,12 @@
           "maxItems": 6,
           "items": { "type": "string", "maxLength": 100 }
         },
-        "duration_min": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+        "duration_min": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 90,
+          "description": "卡片用时（分钟）。导入、探究、例题、练习、评价、预案是教学环节，必须写实际分钟数；学情、目标、重难点等不占课堂时间的卡片写 null。"
+        },
         "evidence": {
           "type": "array",
           "items": { "type": "string" },

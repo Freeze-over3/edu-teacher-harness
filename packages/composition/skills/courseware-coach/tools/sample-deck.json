@@ -1,0 +1,146 @@
+{
+ "theme": {
+  "width": 960,
+  "height": 540,
+  "serifFont": "宋体",
+  "sansFont": "微软雅黑",
+  "footerText": "《伤仲永》 · 七年级上册",
+  "visual": "ink-paper",
+  "palette": {
+   "paper": "FAF6EE",
+   "white": "FFFFFF",
+   "navy": "1F3A5F",
+   "navyDeep": "152A43",
+   "navySoft": "E9EEF4",
+   "cinnabar": "A63A2B",
+   "cinnabarSoft": "F7EAE4",
+   "ink": "26282B",
+   "grey": "8C877A",
+   "line": "D9D2C4"
+  }
+ },
+ "meta": {
+  "filename": "sample.pptx",
+  "title": "《伤仲永》样例",
+  "total": 3
+ },
+ "pages": [
+  {
+   "no": 1,
+   "kind": "cover",
+   "blocks": [
+    {
+     "type": "rect",
+     "x": 72,
+     "y": 160,
+     "w": 120,
+     "h": 4,
+     "color": "cinnabar"
+    },
+    {
+     "type": "text",
+     "t": "《伤仲永》",
+     "x": 72,
+     "y": 190,
+     "w": 816,
+     "h": 80,
+     "font": "serif",
+     "size": 54,
+     "color": "navy"
+    },
+    {
+     "type": "text",
+     "t": "宋·王安石",
+     "x": 72,
+     "y": 290,
+     "w": 816,
+     "h": 44,
+     "font": "sans",
+     "size": 24,
+     "color": "grey"
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "kind": "statement",
+   "blocks": [
+    {
+     "type": "text",
+     "t": "最早露出不对劲的，是哪一句？",
+     "x": 72,
+     "y": 150,
+     "w": 816,
+     "h": 70,
+     "font": "sans",
+     "size": 40,
+     "color": "ink"
+    },
+    {
+     "type": "text",
+     "t": "父利其然也，日扳仲永环谒于邑人，不使学。",
+     "x": 72,
+     "y": 260,
+     "w": 816,
+     "h": 60,
+     "font": "serif",
+     "size": 32,
+     "color": "ink"
+    },
+    {
+     "type": "text",
+     "t": "利：对……有利",
+     "x": 72,
+     "y": 360,
+     "w": 816,
+     "h": 50,
+     "font": "sans",
+     "size": 28,
+     "color": "cinnabar",
+     "click": 1
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "kind": "mark",
+   "blocks": [
+    {
+     "type": "mark",
+     "t": "父利其然也，日扳仲永环谒于邑人，不使学。",
+     "mark": "利",
+     "x": 72,
+     "y": 150,
+     "w": 816,
+     "h": 60,
+     "font": "serif",
+     "size": 32,
+     "color": "ink",
+     "markColor": "cinnabar",
+     "weight": 2
+    },
+    {
+     "type": "box",
+     "x": 72,
+     "y": 260,
+     "w": 816,
+     "h": 70,
+     "fill": "none",
+     "line": "navy",
+     "weight": 1
+    },
+    {
+     "type": "text",
+     "t": "因为父亲日日带他环谒、不让他学，又没有人来教他。",
+     "x": 90,
+     "y": 280,
+     "w": 780,
+     "h": 40,
+     "font": "sans",
+     "size": 28,
+     "color": "navy"
+    }
+   ]
+  }
+ ]
+}

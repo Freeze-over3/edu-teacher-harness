@@ -38,13 +38,26 @@ def _title_school_task(payload: dict) -> str:
     return f"提交 {payload.get('title') or '学校任务'}{deadline}"
 
 
+def _title_manual_task(payload: dict) -> str:
+    return str(payload.get("text") or payload.get("title") or "待办")
+
+
 TODO_RULES: dict[str, dict] = {
     "lesson_plan.confirm_pending": {"label": "课程包待确认", "title": _title_package, "action": "打开并确认"},
     "homework.review_pending": {"label": "作业待讲评", "title": _title_homework, "action": "生成讲评稿"},
     "school.task_assigned": {"label": "学校任务派发", "title": _title_school_task, "action": "标记完成"},
+    # 教师自己加的待办也走同一张白名单：不在表里的一律报错，不静默收下。
+    "class.task_assigned": {"label": "班级事务", "title": _title_manual_task, "action": "标记完成"},
+    "oneoff.task": {"label": "个人备忘", "title": _title_manual_task, "action": "标记完成"},
+    "daily.task": {"label": "每日待办", "title": _title_manual_task, "action": "标记完成"},
+    "meeting.action": {"label": "会议待办", "title": _title_manual_task, "action": "标记完成"},
+    "class.meeting.action": {"label": "班级会议待办", "title": _title_manual_task, "action": "标记完成"},
+    "school.meeting.action": {"label": "学校会议待办", "title": _title_manual_task, "action": "标记完成"},
 }
 
 FORBIDDEN_HINTS = ("notice", "rank", "usage", "unread", "score", "online")
+
+DEFAULT_TIMEZONE = "Asia/Shanghai"
 
 
 # ---- 写入 ----
@@ -140,6 +153,11 @@ def create_manual_todo(
     if not clean:
         raise BadRequest("缺少待办标题", code="missing_title")
     clean_type = (type or "").strip() or "school.task_assigned"
+    if clean_type not in TODO_RULES:
+        raise BadRequest(
+            f"待办类型 {clean_type!r} 不在白名单内；可选：{'、'.join(sorted(TODO_RULES))}",
+            code="unknown_event",
+        )
     if any(hint in clean_type.lower() for hint in FORBIDDEN_HINTS):
         raise BadRequest(f"事件类型 {clean_type!r} 属于明确排除的类别，不产生待办", code="forbidden_event")
     due = _parse(due_at)
@@ -180,16 +198,7 @@ def create_manual_todo(
 
 
 def complete_todo(db: Database, todo_id: str) -> dict:
-    row = _get(db, todo_id)
-    recurrence = str(row.get("recurrence") or "")
-    if recurrence:
-        due = _next_occurrence(row, recurrence)
-        db.execute(
-            "UPDATE workflow_todos SET due_at = ?, deliver_at = ?, snooze_days = 0, updated_at = ? WHERE id = ?",
-            (to_iso(due), to_iso(due), now_iso(), todo_id),
-        )
-        audit.record(db, action="workflow.todo_recurred", subject=todo_id, detail={"recurrence": recurrence})
-        return _todo_view(_get(db, todo_id))
+    """待办一律一次性：完成即标为已完成，历史遗留的 recurrence 不再顺延。"""
     return _set_state(db, todo_id, "done", touch_done=True)
 
 
@@ -211,13 +220,15 @@ def archive_todo(db: Database, todo_id: str) -> dict:
 
 def snooze_todo(db: Database, todo_id: str, *, days: int = 1) -> dict:
     row = _get(db, todo_id)
+    span = max(1, int(days))
     current = _parse(str(row.get("due_at") or "")) or _local_now("Asia/Shanghai")
-    deferred = current + timedelta(days=max(1, int(days)))
+    deferred = current + timedelta(days=span)
+    # 顺延天数是独立累加的计数：把 due_at 往后拨不会把它清零。
     db.execute(
-        "UPDATE workflow_todos SET due_at = ?, updated_at = ? WHERE id = ?",
-        (to_iso(deferred), now_iso(), todo_id),
+        "UPDATE workflow_todos SET due_at = ?, snooze_days = snooze_days + ?, updated_at = ? WHERE id = ?",
+        (to_iso(deferred), span, now_iso(), todo_id),
     )
-    audit.record(db, action="workflow.todo_snoozed", subject=todo_id, detail={"days": max(1, int(days))})
+    audit.record(db, action="workflow.todo_snoozed", subject=todo_id, detail={"days": span})
     return _todo_view(_get(db, todo_id))
 
 
@@ -253,7 +264,9 @@ def list_todos(
         sql += " AND deliver_at <= ?"
         params.append(to_iso(moment))
     sql += " ORDER BY CASE WHEN due_at IS NULL OR due_at = '' THEN 0 ELSE 1 END, due_at ASC, created_at ASC"
-    items = [_todo_view(row) for row in db.query(sql, params)]
+    # 先取全量快照再算分档、再裁剪：分档只读，不再写库。
+    rows = db.query(sql, params)
+    items = [_todo_view(row, now=moment, timezone=timezone) for row in rows]
     if include_done:
         cutoff = to_iso(moment - timedelta(hours=24))
         items = [
@@ -278,28 +291,6 @@ def _reset_daily_todos(db: Database, moment: datetime) -> None:
             WHERE state = 'done' AND type LIKE 'daily.%' AND done_at IS NOT NULL AND done_at < ?""",
         (now_iso(), to_iso(start)),
     )
-
-
-def _next_occurrence(row: dict, recurrence: str) -> datetime:
-    current = _parse(str(row.get("due_at") or "")) or _local_now("Asia/Shanghai")
-    candidate = current
-    for _ in range(400):
-        if recurrence == "daily":
-            candidate = candidate + timedelta(days=1)
-        elif recurrence == "weekdays":
-            candidate = candidate + timedelta(days=1)
-            while candidate.weekday() >= 5:
-                candidate = candidate + timedelta(days=1)
-        elif recurrence == "weekly":
-            candidate = candidate + timedelta(days=7)
-        else:
-            year = candidate.year + (1 if candidate.month == 12 else 0)
-            month = 1 if candidate.month == 12 else candidate.month + 1
-            day = min(candidate.day, _days_in_month(year, month))
-            candidate = candidate.replace(year=year, month=month, day=day)
-        if candidate > _local_now("Asia/Shanghai"):
-            return candidate
-    return candidate + timedelta(days=1)
 
 
 def _days_in_month(year: int, month: int) -> int:
@@ -328,39 +319,16 @@ def next_delivery(now: datetime) -> datetime:
     return now
 
 
-def bucket_of(snooze_days: int) -> str:
-    if snooze_days >= 7:
+def bucket_of(snooze_days: int, overdue_days: int = 0) -> str:
+    """顺延天数与逾期天数取更严重的一档：0 今天、1 顺延、3 逾期、7 积压。"""
+    days = max(int(snooze_days or 0), int(overdue_days or 0))
+    if days >= 7:
         return "backlog"
-    if snooze_days >= 3:
+    if days >= 3:
         return "overdue"
-    if snooze_days >= 1:
+    if days >= 1:
         return "snoozed"
     return "today"
-
-
-def rollover(db: Database, *, today: date | None = None, timezone: str = "Asia/Shanghai") -> int:
-    """顺延不复制：把拖了几天算进 snooze_days，而不是新建一行。"""
-    local_today = today or _local_now(timezone).date()
-    rows = db.query(
-        """SELECT id, due_at FROM workflow_todos
-            WHERE state = 'open' AND due_at IS NOT NULL"""
-    )
-    changed = 0
-    for row in rows:
-        due = _parse(str(row["due_at"]))
-        if due is None:
-            continue
-        delta = (local_today - due.astimezone(ZoneInfo(timezone)).date()).days
-        days = max(0, delta)
-        current = db.query_one("SELECT snooze_days FROM workflow_todos WHERE id = ?", (row["id"],))
-        if current is None or int(current["snooze_days"]) == days:
-            continue
-        db.execute(
-            "UPDATE workflow_todos SET snooze_days = ?, updated_at = ? WHERE id = ?",
-            (days, now_iso(), row["id"]),
-        )
-        changed += 1
-    return changed
 
 
 # ---- 内部 ----
@@ -394,7 +362,17 @@ def _get(db: Database, todo_id: str) -> dict:
     return dict(row)
 
 
-def _todo_view(row: dict) -> dict:
+def _overdue_days(row: dict, *, now: datetime | None = None, timezone: str = DEFAULT_TIMEZONE) -> int:
+    """离到期还有几天（正数=已逾期几天）：只读，不写库。"""
+    due = _parse(str(row.get("due_at") or ""))
+    if due is None:
+        return 0
+    moment = now or _local_now(timezone)
+    zone = moment.tzinfo or ZoneInfo(timezone)
+    return max(0, (moment.date() - due.astimezone(zone).date()).days)
+
+
+def _todo_view(row: dict, *, now: datetime | None = None, timezone: str = DEFAULT_TIMEZONE) -> dict:
     item = {
         "id": str(row.get("id") or ""),
         "type": str(row.get("type") or ""),
@@ -413,7 +391,8 @@ def _todo_view(row: dict) -> dict:
         "done_at": row.get("done_at"),
         "recurrence": str(row.get("recurrence") or ""),
     }
-    item["bucket"] = bucket_of(item["snooze_days"])
+    item["overdue_days"] = _overdue_days(row, now=now, timezone=timezone)
+    item["bucket"] = bucket_of(item["snooze_days"], item["overdue_days"])
     return item
 
 
@@ -448,6 +427,5 @@ __all__ = [
     "list_todos",
     "reopen_todo",
     "next_delivery",
-    "rollover",
     "snooze_todo",
 ]

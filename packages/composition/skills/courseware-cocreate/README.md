@@ -56,7 +56,7 @@ courseware-cocreate/
 | 产品内（教师工作台） | 先按 [产品接入](INTEGRATION.md) 改入口与提示词；技能目录只是第一步，不改入口教师看不到问题 |
 | 纯测试 | 按 `eval/README.md` 跑 A/B/C 三个脚本，用 `record-template.md` 记录、`rubric.md` 评分 |
 
-产品内使用时，它排在 `lesson-prep` 前面：先共创出卡片与页面清单，再交给 `lesson-prep` 保存、登记、确认。逐卡阶段不生成 `.docx` / `.pptx`。
+产品内使用时，它就是「备课共创」页面的技能：先共创出卡片与页面清单，再由页面生成教案与课件。逐卡阶段不生成 `.docx` / `.pptx`。
 
 ## 形态
 

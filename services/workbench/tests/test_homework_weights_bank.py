@@ -50,14 +50,16 @@ def weighted_case(client, excel):
     qs = parsed.json()["questions"]
     assert [q["score"] for q in qs] == [1, 1, 2, 2, 3, 3, 4, 4]
     assert all(q["source"] and q["tags"] for q in qs)
-    saved = client.post(base + "/sets", json={"class_id": "fixture", "subject":"数学", "scope":"验收", "questions":qs}).json()
+    class_id = client.post("/api/class-edu/classes", json={"name":"加权验收班"}).json()["id"]
+    kids=[client.post(f"/api/class-edu/classes/{class_id}/students", json={"name":f"学生{n}"}).json()["id"] for n in ("8","4")]
+    saved = client.post(base + "/sets", json={"class_id": class_id, "subject":"数学", "scope":"验收", "questions":qs}).json()
     path = base + "/sets/" + saved["id"]
     restored = client.get(path).json()["questions"]
     assert [(q["score"],q["tags"],q["source"]) for q in restored] == [(q["score"],q["tags"],q["source"]) for q in qs]
     assert client.post(path + "/confirm").is_success
-    for count in [8,4]:
+    for kid, count in zip(kids, [8,4]):
         answers = [{"no": i, "answer": q["answer"] if i <= count else "错"} for i, q in enumerate(qs, 1)]
-        assert client.post(path + "/submissions", json={"student_id": str(count), "answers": answers}).is_success
+        assert client.post(path + "/submissions", json={"student_id": kid, "answers": answers}).is_success
     assert client.post(path + "/grade").json()["graded"] == 2
     subs = client.get(path + "/submissions").json()["items"]
     assert sorted((s["total_score"], s["max_score"]) for s in subs) == [(6,20), (20,20)]
@@ -81,12 +83,14 @@ def test_structured_formula_export():
 
 
 def test_subjective_steps_and_incomplete_answers(client, monkeypatch):
-    paper = client.post("/api/homework/sets", json={"class_id":"fixture", "questions":[
+    class_id = client.post("/api/class-edu/classes", json={"name":"主观验收班"}).json()["id"]
+    student_id = client.post(f"/api/class-edu/classes/{class_id}/students", json={"name":"学生例"}).json()["id"]
+    paper = client.post("/api/homework/sets", json={"class_id":class_id, "subject":"数学", "scope":"主观验收", "questions":[
         {"stem":"写出步骤","kind":"subjective","answer":"第一步；第二步","score":4},
         {"stem":"换算","answer":"1/2"},{"stem":"补充","answer":"A"}]}).json()
     path = "/api/homework/sets/" + paper["id"]
     assert client.post(path+"/confirm").is_success
-    assert client.post(path+"/submissions",json={"student_id":"example","answers":[{"no":1,"answer":"第一步"},{"no":2,"answer":"0.5"}]}).is_success
+    assert client.post(path+"/submissions",json={"student_id":student_id,"answers":[{"no":1,"answer":"第一步"},{"no":2,"answer":"0.5"}]}).is_success
     result = [{"no":1,"score":0.5,"confidence":0,"steps":[0.5,0.0],"rationale":"完成第一步"}]
     monkeypatch.setattr(homework_grading,"_score_response",lambda *a: {"content":[{"type":"text","text":json.dumps(result)}]})
     assert client.post(path+"/grade").json()["graded"]==1

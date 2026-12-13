@@ -17,3 +17,13 @@ dist/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/.cargo/
 apps/desktop/src-tauri/gen/
+
+# 本地临时产物与调试目录（勿提交）
+tmp/
+services/workbench/tmp_*.py
+*Fminimax*
+
+# 含明文第三方凭证，禁止入库（文件保留在本机）
+一些内容的记录/钉钉测试群机器人webhook.txt
+一些内容的记录/钉钉测试应用.txt
+一些内容的记录/企业微信测试应用.txt

@@ -13,15 +13,18 @@ from app.core.errors import AppError, BadRequest
 import json
 
 import base64
+import binascii
 from pathlib import Path as FilePath
 
-from app.domain import confirm, knowledge, meetings, state
-from app.domain.lesson_prep import service as lesson_service
+from app.domain import confirm, documents, knowledge, meetings, state
 from app.domain.teaching import document_import, homework as homework_service
 from app.domain.center import Center
 from app.domain.state_routes import center_docs
 
 router = APIRouter(prefix="/api", tags=["knowledge"])
+
+# 图片只允许来自本机资料目录：越界路径一律 400，不做"先读再说"。
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 
 class DocIn(BaseModel):
@@ -65,7 +68,10 @@ def import_knowledge_file(
     db: Database = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    raw = base64.b64decode(payload.data or "", validate=False)
+    try:
+        raw = base64.b64decode(payload.data or "", validate=False)
+    except (ValueError, binascii.Error) as exc:
+        raise BadRequest("文件内容不是有效的 base64", code="bad_base64") from exc
     name = FilePath(payload.filename or "未命名资料").name or "未命名资料"
     local_error: BadRequest | None = None
 
@@ -155,9 +161,10 @@ def knowledge_files(settings: Settings = Depends(get_settings)) -> dict:
 @router.get("/knowledge/files/content")
 def knowledge_file_content(path: str = Query(min_length=1, max_length=1000), settings: Settings = Depends(get_settings)) -> FileResponse:
     root = knowledge.personal_dir(settings.workspace_root, settings.documents_dir).resolve()
-    target = FilePath(path).resolve()
-    if target != root and root not in target.parents:
-        raise BadRequest("文件不在个人库内", code="outside_personal_dir")
+    try:
+        target = documents.resolve_under(root, path)
+    except ValueError as exc:
+        raise BadRequest("文件不在个人库内", code="outside_personal_dir") from exc
     if not target.is_file():
         raise BadRequest("文件不存在", code="file_missing")
     return FileResponse(target)
@@ -173,8 +180,11 @@ def textbook_points(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     token = state.session(db, settings)["token"]
-    query = f"/api/kb/textbook/points?subject={subject}&grade={grade}&unit={unit}"
-    result = request.app.state.center.get(query, token)
+    result = request.app.state.center.get(
+        "/api/kb/textbook/points",
+        token,
+        params={"subject": subject, "grade": grade, "unit": unit},
+    )
     if not result.ok or result.data is None:
         raise AppError(502, "center_unavailable", result.error or "校内中心不可用")
     return result.data
@@ -202,8 +212,9 @@ def read_knowledge(doc_id: str, db: Database = Depends(get_db)) -> dict:
 
 
 @router.delete("/knowledge/{doc_id}")
-def delete_knowledge(doc_id: str, db: Database = Depends(get_db)) -> dict:
-    return knowledge.delete_doc(db, doc_id)
+def delete_knowledge(doc_id: str, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    store_dir = knowledge.personal_dir(settings.workspace_root, settings.documents_dir)
+    return knowledge.delete_doc(db, doc_id, store_dir=store_dir)
 
 
 @router.get("/confirmations")
@@ -295,7 +306,9 @@ def my_access_requests(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     token = state.session(db, settings)["token"]
-    result = request.app.state.center.get(f"/api/kb/access-requests/mine?status={status}", token)
+    result = request.app.state.center.get(
+        "/api/kb/access-requests/mine", token, params={"status": status}
+    )
     if not result.ok or result.data is None:
         raise AppError(502, "center_unavailable", result.error or "校内中心不可用")
     return result.data
@@ -336,7 +349,7 @@ def reject_access_request(
 
 
 class PublishBody(BaseModel):
-    source: str = Field(pattern="^(lesson|homework|meeting)$")
+    source: str = Field(pattern="^(homework|meeting)$")
     id: str = Field(min_length=1, max_length=64)
 
 
@@ -360,11 +373,7 @@ def publish_to_school(
     db: Database = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    if payload.source == "lesson":
-        plan = lesson_service.get_plan(db, payload.id)
-        title = "教案共享：" + str(plan.get("title", "")).strip()
-        body = "课程包内容：\n\n" + json.dumps(plan.get("document", plan), ensure_ascii=False, indent=2)
-    elif payload.source == "homework":
+    if payload.source == "homework":
         assignment = homework_service.get_assignment(db, payload.id)
         review = assignment.get("review") or {}
         title = "作业讲评共享：" + str(assignment.get("title", "")).strip()
@@ -457,7 +466,9 @@ def publish_meetings(
     """把本机历史会议纪要批量提交校本库审核（跳过空纪要）。"""
     token = state.session(db, settings)["token"]
     submitted = skipped = failed = 0
-    for meeting in meetings.list_meetings(db, limit=100):
+    for item in meetings.list_meetings(db, limit=100):
+        # 列表只带摘要字段（没有纪要正文），要提交纪得回读完整记录。
+        meeting = meetings.get_meeting(db, item["id"])
         minutes = str(meeting.get("minutes") or "").strip()
         if not minutes:
             skipped += 1
@@ -489,6 +500,25 @@ class VisionBody(BaseModel):
     prompt: str = Field(default="", max_length=500)
 
 
+def _resolve_image(settings: Settings, raw: str) -> FilePath:
+    """图片只允许来自本机受管目录（教师工作区 / 资料目录 / 本机文件目录）：
+    目录穿越、空路径、非图片扩展名一律 400。模型读不到这三个目录之外的任何文件。"""
+    text = str(raw or "").strip()
+    if not text:
+        raise AppError(400, "image_path_missing", "缺少图片路径")
+    for root in (settings.workspace_root, settings.documents_dir, settings.files_dir):
+        if not root:
+            continue
+        try:
+            path = documents.resolve_under(root, text)
+        except ValueError:
+            continue
+        if path.suffix.lower() not in IMAGE_SUFFIXES:
+            raise AppError(400, "unsupported_image", "只支持 png、jpg、jpeg、webp 图片")
+        return path
+    raise AppError(400, "outside_documents", "图片必须位于教师工作区、资料目录或本机文件目录内")
+
+
 @router.post("/kb/vision")
 def read_image(
     payload: VisionBody,
@@ -497,7 +527,7 @@ def read_image(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     """把本机图片交给校内 OCR，返回文字；图片不发往公网。"""
-    path = FilePath(payload.path).expanduser()
+    path = _resolve_image(settings, payload.path)
     if not path.is_file():
         raise AppError(400, "image_missing", "找不到这张图片")
     data = path.read_bytes()

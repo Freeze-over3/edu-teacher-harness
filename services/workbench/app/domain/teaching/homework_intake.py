@@ -159,6 +159,8 @@ def receive_files(db,set_id,files,channel,*,student_id="",received_at=None):
         batch=("qr:" if shared else "student:")+fingerprint.hexdigest()
     with db.transaction() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT status FROM homework_sets WHERE id=?",(set_id,)).fetchone()[0] != "confirmed":
+            raise Conflict("本次发布已撤销或套题尚未确认，不能提交。",code="publication_cancelled")
         if student_id:
             if not conn.execute("""SELECT 1 FROM class_edu_students WHERE id=? AND class_id=? AND deleted_at IS NULL
                                 AND (?='' OR id=?)""",(student_id,paper["class_id"],paper["student_id"],paper["student_id"])).fetchone():
@@ -746,3 +748,5 @@ def split_page(db,set_id,rid,percent):
                 ids.append(pk)
         conn.execute("UPDATE homework_receipts SET status='split',read_key='' WHERE id=?",(rid,))
     return {"ids":ids}
+
+

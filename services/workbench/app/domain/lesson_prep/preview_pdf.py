@@ -22,6 +22,14 @@ def _key_lock(key: str) -> threading.Lock:
         return _LOCKS.setdefault(key, threading.Lock())
 
 
+def find_node() -> str:
+    """本机 Node.js：没有就明确报错，不要等 subprocess 抛 FileNotFoundError。"""
+    node = shutil.which("node")
+    if not node:
+        raise AppError(500, "node_missing", "本机没有 Node.js，无法渲染 PDF 预览")
+    return node
+
+
 def _find_cli(start: Path) -> Path:
     for parent in [start, *start.parents]:
         candidate = parent / "packages" / "composition" / "node_modules" / "@deepseek-ai" / "libreoffice-kit" / "lib" / "cli.js"
@@ -44,23 +52,6 @@ def _page_cache_path(settings, key: str, page_no: int) -> Path:
     return settings.files_dir / "previews" / "pages" / key / f"{page_no}.png"
 
 
-def cached_page(settings, *, cache_key: str, page_no: int) -> bytes | None:
-    cached = _page_cache_path(settings, _cache_key(b"", cache_key), page_no)
-    return cached.read_bytes() if cached.is_file() else None
-
-
-def cached_page_count(settings, *, cache_key: str) -> int | None:
-    import fitz
-    cached = _pdf_cache_path(settings, _cache_key(b"", cache_key))
-    if not cached.is_file():
-        return None
-    document = fitz.open(stream=cached.read_bytes(), filetype="pdf")
-    try:
-        return int(document.page_count)
-    finally:
-        document.close()
-
-
 def render_pdf(settings, *, filename: str, body: bytes, cache_key: str | None = None) -> bytes:
     suffix = Path(filename).suffix.lower()
     if suffix not in (".docx", ".pptx"):
@@ -79,9 +70,7 @@ def render_pdf(settings, *, filename: str, body: bytes, cache_key: str | None = 
 
 
 def _render_pdf_locked(settings, *, body: bytes, suffix: str, cached: Path, cache_dir: Path) -> bytes:
-    node = shutil.which("node")
-    if not node:
-        raise AppError(500, "node_missing", "本机没有 Node.js，无法渲染 PDF 预览")
+    node = find_node()
     cli = _find_cli(Path(__file__).resolve())
     work = cache_dir / f"tmp-{uuid.uuid4().hex}"
     work.mkdir(parents=True, exist_ok=True)
@@ -139,4 +128,4 @@ def render_page(settings, *, filename: str, body: bytes, page_no: int, cache_key
         document.close()
 
 
-__all__ = ["cached_page", "cached_page_count", "page_count", "render_page", "render_pdf"]
+__all__ = ["find_node", "page_count", "render_page", "render_pdf"]

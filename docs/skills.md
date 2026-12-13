@@ -14,7 +14,7 @@ packages/composition/skills/<name>/SKILL.md
 
 ```markdown
 ---
-name: lesson-prep
+name: courseware-cocreate
 description: 一句话说明这个技能做什么、什么时候用。
 whenToUse: 教师说什么话、给出什么材料时应该加载它。
 ---
@@ -37,11 +37,13 @@ DSH 的 `skill-filesystem` 从若干根目录扫描技能，只扫一层：目�
 
 | 技能 | 解决什么 | 关键工具 | 产出 |
 |---|---|---|---|
-| `lesson-prep` | 一次完整备课：查资料 → 取规范 → 交课程包 → 写教案/课件 → 登记 → 教师三项核对后确认 | `edu_search_knowledge`、`edu_lesson_plan_spec`、`edu_save_lesson_plan`、`edu_attach_lesson_file`、`edu_confirm_lesson_plan` | 课程包（id/version）、`.docx` 教案、`.pptx` 课件、引用清单 |
+| `courseware-cocreate` | 备课共创：九卡逐节共创 → 看板与页面清单 → 由备课共创页面生成教案与课件 | `edu_search_knowledge`、`edu_lesson_plan_spec`、`edu_save_lesson_plan`、`edu_attach_lesson_file`、`edu_confirm_lesson_plan` | 课程包（id/version）、`.docx` 教案、`.pptx` 课件、引用清单 |
 | `homework-review` | 作业批改后的讲评：按样本口径登记作业与共性错因，生成讲评稿，教师核对两项后确认 | `edu_create_homework`、`edu_record_error`、`edu_generate_review`、`edu_confirm_review` | 作业记录、共性错因清单、讲评稿（带样本范围） |
 | `class-education` | 班级育人的最小记录面：名册、具体观察、三段式跟进卡与推进 | `edu_list_students`、`edu_add_student`、`edu_add_observation`、`edu_create_followup_card`、`edu_review_followup_card` | 名册变更、观察记录、跟进卡与复查结论 |
 | `meeting-notes` | 把会议纪要整理成结构化记录并保存，支持查询；敏感个案不回填公共库 | `edu_save_meeting_minutes`、`edu_list_meetings`、`edu_get_meeting` | 会议记录（标题/时间/参会人/纪要/待办） |
 
+| `primary-html-courseware` | 课件生成（外部技能包）：页面清单 / 教案 → 单文件 HTML 上课课件 + 一键导出 PPTX（10 套风格、离线放映引擎、构建与质检脚本） | 技能自带 `scripts/build_deck.py`、`qa_deck.py`、`export_pptx.py`（不是 `edu_*` 原生工具） | `.html` 课件、`.pptx` |
+备课共创的课件交接默认交给 `primary-html-courseware`（见 `courseware-cocreate/SKILL.md` 第 9 节）；教师明确要「上海课例式 PPTX」时改交 `shanghai-primary-courseware`。它不写 `edu_*` 工具规则，只给模型操作步骤和自带脚本。
 四份技能都要求：不编造来源或事实；引用检索结果要带 `chunk_id` 或 `doc_id`/标题；
 检索命中 `restricted` / `controlled` 或 `outbound_class=controlled` 时，不把原文发给云端模型；
 外发/分发类动作先走 `edu_request_confirmation`。
@@ -128,3 +130,19 @@ node packages\composition\launch.mjs --dump-config
 | 报「引用了不存在的工具」 | 在 `tools/index.js` 里找 `name: 'edu_...'`；没有就改技能文案，或等工具落地 |
 | 同名技能被遮蔽 | 检查 `providerName`；不要用 preset 已占用的 `filesystem` |
 | 改了补丁但没生效 | profile 里是安装副本，重新安装 bundle 或刷新该文件后再 `--dump-config` |
+
+## 备课链路：2026-12-12 起接入 `lesson-plan-coach` / `courseware-coach`
+
+初中语文教案标准流程 · 标准包（v2.3.0）的两个技能已装为产品技能：
+
+| 技能 | 用途 | 接到哪里 |
+|---|---|---|
+| `lesson-plan-coach` | 教案：分轮问答、13 类课型、正式教案十一模块 | 备课共创各节初稿的 system 提示（`_lesson_draft_system`） |
+| `courseware-coach` | 课件：判断层六项必答集、逐页脚本、.pptx 规格 | 暂只登记，未接运行链路（我们产出单文件 HTML） |
+
+### 回滚开关（改环境变量后重启本机服务）
+
+- 教案退回旧行为：`EDU_LESSON_SKILL=legacy` —— 初稿只用内置通用提示，不读技能文件。
+- 课件退回旧行为：`EDU_COURSEWARE_SKILL=legacy` —— 只用内置 `COURSEWARE_SYSTEM`，不注入 references 校验清单。
+- 课件只留单文件 HTML、不导 PPT：`EDU_COURSEWARE_PPTX=off` —— 默认会调技能自带的 `scripts/export_pptx.py` 同步导出 `.pptx`，并把它作为最终展示/下载文件（HTML 仍保留在 `html_path`）。
+- 三个开关互不影响；不设即为新行为。技能目录本身可整目录删除，删除后自动退回旧行为。

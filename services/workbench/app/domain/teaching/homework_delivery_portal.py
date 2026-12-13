@@ -231,6 +231,8 @@ def create_portal(settings=None, database=None):
             if not row:
                 raise Unauthorized("班级展示链接无效")
             paper = get_set(app.state.db,row["set_id"])
+            if paper["status"] == "cancelled":
+                raise AppError(410,"publication_cancelled","本次发布已撤销，班级展示已关闭。")
             if paper["document_kind"] == "exam":
                 return {"mode":"screen","document_kind":"exam","class_name":paper["class_name"],"subject":paper["subject"],
                         "scope":paper["scope"],"total_score":round(sum(q["score"] for q in paper["questions"]),3),
@@ -321,6 +323,10 @@ def create_portal(settings=None, database=None):
                     raise BadRequest("答卷文件总量超过 16 MiB")
             else:
                 files=[("答卷."+MEDIA_EXT[media_type],bytes(buf))]
+                if media_type in ("image/jpeg","image/png"):
+                    from app.domain.teaching.homework_photo import MAX_IMAGE_BYTES
+                    if len(files[0][1])>MAX_IMAGE_BYTES:
+                        raise BadRequest("照片超过 3 MiB，请压缩后重传")
             if not student_id and delivery.resolve_class_ticket(app.state.db,bearer(request))!=set_id:
                 raise Unauthorized("二维码已失效")
             rows=receive_files(app.state.db,set_id,files,"student",student_id=student_id)
@@ -339,6 +345,26 @@ def create_portal(settings=None, database=None):
 
 _local_lock = threading.Lock()
 _local = {}
+_atexit_registered = False
+
+
+def _stop_local_servers() -> None:
+    """进程退出时停掉本进程起的本地学生门户，避免 8847 端口被占死、后续用例互相干扰。"""
+    with _local_lock:
+        entries = list(_local.values())
+        _local.clear()
+    for thread, _url, server in entries:
+        server.should_exit = True
+        thread.join(timeout=5)
+
+
+def _register_atexit() -> None:
+    global _atexit_registered
+    if _atexit_registered:
+        return
+    _atexit_registered = True
+    import atexit
+    atexit.register(_stop_local_servers)
 
 
 def portal_url(settings, db):
@@ -374,6 +400,7 @@ def portal_url(settings, db):
             sock.close()
             raise BadRequest("学生门户端口不可用，请检查 EDU_HOMEWORK_LOCAL_PORT 或学校门户地址") from None
         _local[identity]=(thread,url,server)
+        _register_atexit()
         return url,True
 
 

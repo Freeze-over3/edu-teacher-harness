@@ -78,30 +78,7 @@ export const LOCAL_RULES = [
   { method: 'PATCH', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/sections/\\d+/edit$`) },
   { method: 'PATCH', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/archive-scope$`) },
   { method: 'GET', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/file$`) },
-  { method: 'GET', pattern: /^\/api\/lesson-plans$/ },
-  { method: 'POST', pattern: /^\/api\/lesson-plans$/ },
-  { method: 'GET', pattern: /^\/api\/lesson-plans\/spec$/ },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}$`) },
-  { method: 'POST', pattern: new RegExp(`^/api/lesson-plans/${ID}/(versions|confirm)$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/readiness$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/files$`) },
-  { method: 'POST', pattern: new RegExp(`^/api/lesson-plans/${ID}/files$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/preview$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/pdf$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/pages$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/pages/\\d+$`) },
-  { method: 'PATCH', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/confirm$`) },
-  { method: 'POST', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/editable$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/edit$`) },
-  { method: 'PUT', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/edit$`) },
-  { method: 'POST', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/slides$`) },
-  { method: 'DELETE', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/slides/\\d+$`) },
-  { method: 'PUT', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/slides/\\d+/notes$`) },
-  { method: 'POST', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/reveal$`) },
-  { method: 'GET', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/path$`) },
-  { method: 'POST', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}/open$`) },
-  { method: 'DELETE', pattern: new RegExp(`^/api/lesson-plans/${ID}/files/${ID}$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/preview$`) },
 
   { method: 'GET', pattern: /^\/api\/org\/classes$/ },
   { method: 'POST', pattern: /^\/api\/org\/classes$/ },
@@ -153,6 +130,11 @@ export const LOCAL_RULES = [
   { method: 'DELETE', pattern: new RegExp(`^/api/homework/sets/${ID}/student-ticket/${ID}$`) },
   { method: 'POST', pattern: /^\/api\/homework\/import-table$/ },
   { method: 'POST', pattern: /^\/api\/homework\/read-photo$/ },
+  { method: 'POST', pattern: /^\/api\/homework\/reference-answers\/prepare$/ },
+  { method: 'GET', pattern: /^\/api\/homework\/figures\/[0-9a-f]{64}$/ },
+  { method: 'POST', pattern: /^\/api\/homework\/generate-questions$/ },
+  { method: 'POST', pattern: /^\/api\/homework\/estimate-minutes$/ },
+  { method: 'POST', pattern: new RegExp(`^/api/homework/sets/${ID}/cancel$`) },
   { method: 'GET', pattern: new RegExp(`^/api/homework/sets/${ID}/review-insights$`) },
   { method: 'POST', pattern: new RegExp(`^/api/homework/sets/${ID}/review-slides$`) },
   { method: 'GET', pattern: /^\/api\/homework\/sets$/ },
@@ -215,6 +197,17 @@ export const LOCAL_RULES = [
   { method: 'GET', pattern: /^\/api\/analysis\/exam-papers$/ },
   { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/stats$`) },
   { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/students/${ID}/stats$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/report$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/report/file$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/report/pages$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/report/pages/\\d+$`) },
+  { method: 'POST', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/students/${ID}/report$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/students/${ID}/report/file$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/students/${ID}/report/pages$`) },
+  { method: 'GET', pattern: new RegExp(`^/api/analysis/exam-papers/${ID}/students/${ID}/report/pages/\\d+$`) },
+  { method: 'POST', pattern: /^\/api\/analysis\/homework-reports$/ },
+  { method: 'GET', pattern: /^\/api\/analysis\/homework-reports\/(file|pages)$/ },
+  { method: 'GET', pattern: /^\/api\/analysis\/homework-reports\/pages\/\d+$/ },
   { method: 'POST', pattern: /^\/api\/analysis\/survey-rounds$/ },
   { method: 'GET', pattern: /^\/api\/analysis\/survey-rounds$/ },
   { method: 'GET', pattern: /^\/api\/analysis\/homework-stats$/ },
@@ -356,12 +349,19 @@ export function apply(ctx) {
         if (req.headers['content-type']) headers['Content-Type'] = req.headers['content-type']
 
         const controller = new AbortController()
+        const cancellable = method === 'POST' && (path === '/api/homework/generate-questions' ||
+          new RegExp(`^/api/homework/exam-imports/${ID}(?:/questions/${ID})?/recognize$`).test(path))
+        const onClose = () => {
+          if (!res.writableEnded) controller.abort()
+        }
+        if (cancellable) res.once('close', onClose)
         const photo = path === '/api/homework/read-photo'
         const chunk = /^\/api\/homework\/uploads\/[A-Za-z0-9_-]+\/chunks\/\d+$/.test(path)
         const limit = chunk ? 360 * 1024 : photo || path === '/api/homework/import-table' ? 4 * 1024 * 1024 + 4096 : Infinity
         const preparesAnswers = method === 'POST' && (path === '/api/homework/reference-answers/prepare' ||
           path === '/api/homework/sets/test-publish' || /^\/api\/homework\/sets\/[A-Za-z0-9_-]+\/(?:publish(?:-selection)?|reference-answers\/complete|grade)$/.test(path))
-        const timeout = (preparesAnswers || path === '/api/homework/exam-bank/blueprint-draw' || path.startsWith('/api/homework/exam-imports/') || path === '/api/homework/generate-questions' || path === '/api/homework/estimate-minutes' || (method === 'POST' && path.startsWith('/api/homework/exam-imports'))) ? 270_000 : photo ? 135_000 : TIMEOUT_MS
+        const lessonLong = method === 'POST' && (/^\/api\/lesson-cocreate\/[A-Za-z0-9_-]+\/(generate|archive|reflection\/polish)$/.test(path) || /^\/api\/lesson-cocreate\/[A-Za-z0-9_-]+\/sections\/\d+\/(draft|feedback)$/.test(path))
+        const timeout = (lessonLong || preparesAnswers || path === '/api/homework/exam-bank/blueprint-draw' || path.startsWith('/api/homework/exam-imports/') || path === '/api/homework/generate-questions' || path === '/api/homework/estimate-minutes' || (method === 'POST' && path.startsWith('/api/homework/exam-imports'))) ? 270_000 : photo ? 135_000 : TIMEOUT_MS
         const timer = setTimeout(() => controller.abort(), timeout)
         try {
           const upstream = await fetch(`${local}${path}${url.search}`, {
@@ -394,6 +394,7 @@ export function apply(ctx) {
           res.writeHead(upstream.status, responseHeaders)
           res.end(body)
         } catch (error) {
+          if (cancellable && res.destroyed) return
           if (res.headersSent) return res.destroy()
           if (error.code === 'homework_import_too_large') {
             return send(res, 413, { error: { code: error.code, message: '作业导入文件请控制在 3 MiB 以内' } })
@@ -406,6 +407,7 @@ export function apply(ctx) {
           })
         } finally {
           clearTimeout(timer)
+          if (cancellable) res.off('close', onClose)
         }
       },
     }),

@@ -112,9 +112,18 @@ def estimate_homework_minutes(payload: dict, db: Database = Depends(get_db), set
 
 
 @router.post("/generate-questions")
-def preview_generated_questions(payload: dict, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
-    token, grade = _teacher_model_context(payload, db, settings)
-    result = generate_questions(settings, token, grade, payload)
+def preview_generated_questions(payload: dict, db: Database = Depends(get_db), settings: Settings = Depends(get_settings),
+                                request: Request = None):
+    from .homework_generation import teacher_content, generation_request, check_generation_active
+    teacher_content(payload)
+    marker = generation_request.set(request)
+    try:
+        check_generation_active()
+        token, grade = _teacher_model_context(payload, db, settings)
+        result = generate_questions(settings, token, grade, payload)
+        check_generation_active()
+    finally:
+        generation_request.reset(marker)
     illustrated = [q for q in result["questions"] if "figure" in q]
     if illustrated:
         from app.domain.teaching import homework_bank, homework_diagrams, homework_figures

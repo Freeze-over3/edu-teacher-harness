@@ -15,26 +15,37 @@ import json
 import math
 import uuid
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
-from app.core.clock import now_iso
+from app.core.clock import now, now_iso
 from app.core.db import Database
 from app.domain.teaching import score_statistics, survey_defs
 
 HALF_LIFE_DAYS = 30
+DEFAULT_TIMEZONE = "Asia/Shanghai"
 BLOOM_ALPHA = {1: 0.10, 2: 0.15, 3: 0.20, 4: 0.20, 5: 0.15, 6: 0.20}
 DIFFICULTY_WEIGHT = {1: 1.0, 2: 1.5, 3: 2.0}
 
 
-def _days(value: str) -> float:
+def _local_today(timezone: str = DEFAULT_TIMEZONE) -> date:
+    """今天按配置时区算：不要用本机时区，也不要用 UTC。"""
+    try:
+        zone = ZoneInfo(timezone)
+    except Exception:  # 时区配置写错时退回产品默认值
+        zone = ZoneInfo(DEFAULT_TIMEZONE)
+    return now().astimezone(zone).date()
+
+
+def _days(value: str, timezone: str = DEFAULT_TIMEZONE) -> float:
     try:
         moment = datetime.fromisoformat(str(value).replace("Z", "+00:00")).date()
     except ValueError:
         return 0.0
-    return max(0.0, (date.today() - moment).days)
+    return max(0.0, (_local_today(timezone) - moment).days)
 
 
-def _weight(value: str) -> float:
-    return 2 ** (-_days(value) / HALF_LIFE_DAYS)
+def _weight(value: str, timezone: str = DEFAULT_TIMEZONE) -> float:
+    return 2 ** (-_days(value, timezone) / HALF_LIFE_DAYS)
 
 
 def _conf(n: int) -> float:
@@ -67,7 +78,7 @@ def _valid_attempts(rows: list[dict]) -> tuple[list[dict], bool]:
     return kept, True
 
 
-def _mastery(rows: list[dict]) -> tuple[float | None, dict[str, float], int]:
+def _mastery(rows: list[dict], timezone: str = DEFAULT_TIMEZONE) -> tuple[float | None, dict[str, float], int]:
     grouped: dict[str, list[dict]] = {}
     for row in rows:
         for kp in json.loads(row["kp_ids"] or "[]"):
@@ -77,7 +88,7 @@ def _mastery(rows: list[dict]) -> tuple[float | None, dict[str, float], int]:
         total = 0.0
         hit = 0.0
         for item in items:
-            weight = _weight(item["answered_at"]) * DIFFICULTY_WEIGHT.get(int(item["difficulty"] or 1), 1.0)
+            weight = _weight(item["answered_at"], timezone) * DIFFICULTY_WEIGHT.get(int(item["difficulty"] or 1), 1.0)
             total += weight
             hit += weight * (1.0 if int(item["correct"]) else 0.0)
         if total > 0:
@@ -87,12 +98,12 @@ def _mastery(rows: list[dict]) -> tuple[float | None, dict[str, float], int]:
     return _score(sum(values.values()) / len(values)), values, len(rows)
 
 
-def _retention(rows: list[dict]) -> tuple[float | None, str]:
+def _retention(rows: list[dict], timezone: str = DEFAULT_TIMEZONE) -> tuple[float | None, str]:
     if not rows:
         return None, "无作答"
     # 没有“学习发生日”，用最近 2 天与 7 天前分别近似近/远两次观测。
-    recent = [row for row in rows if _days(row["answered_at"]) <= 2]
-    older = [row for row in rows if _days(row["answered_at"]) >= 7]
+    recent = [row for row in rows if _days(row["answered_at"], timezone) <= 2]
+    older = [row for row in rows if _days(row["answered_at"], timezone) >= 7]
     if not recent or not older:
         return 100.0, "样本不足，按规格默认 R=100 待观察；当前用≤2天/≥7天作答近似学习后观测"
     near = sum(int(row["correct"]) for row in recent) / len(recent) * 100
@@ -241,7 +252,8 @@ def _surveys(db: Database, class_id: str, student_id: str = "") -> dict | None:
             "count": len(rows), "students": len(students), "alphas": alphas}
 
 
-def _trend(db: Database, class_id: str, student_id: str = "", subject: str = "") -> dict | None:
+def _trend(db: Database, class_id: str, student_id: str = "", subject: str = "",
+           timezone: str = DEFAULT_TIMEZONE) -> dict | None:
     clause, extra = _student_where(student_id)
     if subject:
         clause += " AND subject = ?"
@@ -257,7 +269,8 @@ def _trend(db: Database, class_id: str, student_id: str = "", subject: str = "")
     mean = sum(percents) / len(percents)
     sd = math.sqrt(sum((value - mean) ** 2 for value in percents) / len(percents)) or 1.0
     ts = [50 + 10 * (value - mean) / sd for value in percents]
-    days = [max(0.0, (date.today() - datetime.fromisoformat(str(row["exam_on"])).date()).days) for row in rows]
+    today = _local_today(timezone)
+    days = [max(0.0, (today - datetime.fromisoformat(str(row["exam_on"])).date()).days) for row in rows]
     x = [-day / 30 for day in days]
     x_mean = sum(x) / len(x)
     y_mean = sum(ts) / len(ts)
@@ -278,9 +291,14 @@ def _structure(rows: list[dict]) -> float | None:
     return _score(0.4 * rates[1] + 0.4 * rates[2] + 0.2 * rates[3])
 
 
-def layer_summary(db: Database, class_id: str) -> list[dict]:
+# 已撤销的发布不计入六维统计（回收与统计随撤销一起下架）。
+_CANCELLED = (" AND NOT EXISTS(SELECT 1 FROM homework_sets s WHERE s.id = analysis_attempts.set_id"
+              " AND s.status = 'cancelled')")
+
+
+def layer_summary(db: Database, class_id: str, timezone: str = DEFAULT_TIMEZONE) -> list[dict]:
     """按学生知识掌握度做四档分档（优/良/中/待提升，阈值见口径底座），只返回层级汇总，不返回个人排名。"""
-    rows = [dict(row) for row in db.query("SELECT * FROM analysis_attempts WHERE class_id = ?", (class_id,))]
+    rows = [dict(row) for row in db.query("SELECT * FROM analysis_attempts WHERE class_id = ?" + _CANCELLED, (class_id,))]
     by_student: dict[str, list[dict]] = {}
     for row in rows:
         by_student.setdefault(str(row["student_id"]), []).append(row)
@@ -288,7 +306,7 @@ def layer_summary(db: Database, class_id: str) -> list[dict]:
     for student_id, items in by_student.items():
         total = hit = 0.0
         for item in items:
-            weight = _weight(item["answered_at"]) * DIFFICULTY_WEIGHT.get(int(item["difficulty"] or 1), 1.0)
+            weight = _weight(item["answered_at"], timezone) * DIFFICULTY_WEIGHT.get(int(item["difficulty"] or 1), 1.0)
             total += weight
             hit += weight * (1.0 if int(item["correct"]) else 0.0)
         if total > 0:
@@ -430,15 +448,16 @@ def _focus_counts(db: Database, class_id: str) -> dict | None:
     }
 
 
-def report(db: Database, class_id: str, student_id: str = "", subject: str = "") -> dict:
+def report(db: Database, class_id: str, student_id: str = "", subject: str = "",
+            timezone: str = DEFAULT_TIMEZONE) -> dict:
     students = {str(row["id"]) for row in db.query("SELECT id FROM class_edu_students WHERE class_id = ? AND deleted_at IS NULL", (class_id,))}
     clause, extra = _student_where(student_id)
     if subject:
         clause += " AND subject = ?"
         extra = (*extra, subject)
-    rows = [dict(row) for row in db.query("SELECT * FROM analysis_attempts WHERE class_id = ?" + clause, (class_id, *extra))]
+    rows = [dict(row) for row in db.query("SELECT * FROM analysis_attempts WHERE class_id = ?" + clause + _CANCELLED, (class_id, *extra))]
     rows, valid_checked = _valid_attempts(rows)
-    mastery, kp_values, attempts_n = _mastery(rows)
+    mastery, kp_values, attempts_n = _mastery(rows, timezone)
     # 决策点 1：优先用成绩诊断模块的考试知识点掌握度（A+ 级证据），缺考试数据时回退作业作答
     exam_mastery = score_statistics.kp_mastery(db, class_id, student_id, subject)
     if exam_mastery:
@@ -446,7 +465,7 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
         mastery = _score(sum(kp_values.values()) / len(kp_values))
         attempts_n = max(attempts_n, len(exam_mastery))
     conf = _conf(attempts_n)
-    retention, retention_note = _retention(rows)
+    retention, retention_note = _retention(rows, timezone)
     gap, gap_note = _gap(db, kp_values, conf)
     dimensions = []
     reasons: list[str] = []
@@ -489,7 +508,7 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
             d2 = _score(0.6 * bbar + 0.2 * s + 0.2 * t)
     dimensions.append({"key": "D2", "name": "认知与能力", "value": d2, "conf": conf, "detail": {}, "note": ""})
 
-    trend = _trend(db, class_id, student_id, subject)
+    trend = _trend(db, class_id, student_id, subject, timezone)
     structure = _structure(rows)
     target_row = db.query_one("SELECT target_score FROM analysis_student_targets WHERE student_id = ?", (student_id,)) if student_id else db.query_one("SELECT target_score FROM analysis_targets WHERE class_id = ?", (class_id,))
     target = float(target_row["target_score"]) if target_row else None
@@ -538,7 +557,7 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
         reasons.append("D5：使用标准化量表（各构念 α ≥ 0.7），仅作教师参考")
     else:
         d5 = None
-        reasons.append("D5：无完整标准化量表，不出 D5 分；仅输出可观察行为事实")
+        reasons.append("D5 为事实维度：没有标准化量表时只报可观察行为事实（发言、求助、订正闭环、提交、耗时），不出心理评分")
     detail = {"survey_reference": surveys or None, "behavior_facts": behavior_facts or None}
     dimensions.append({"key": "D5", "name": "情意态度", "value": d5, "conf": _conf(behavior["count"] if behavior else 0), "detail": detail, "note": "可观察行为事实，非心理测量；无完整标准化量表时不出 D5 分"})
 
@@ -568,7 +587,7 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
         "student_id": student_id,
         "subject": subject,
         "scope": "subject" if subject else "class",
-        "layers": layer_summary(db, class_id) if not student_id and not subject else [],
+        "layers": layer_summary(db, class_id, timezone) if not student_id and not subject else [],
         "conf": conf,
         "reasons": reasons,
         "limitations": [
@@ -593,3 +612,46 @@ def report(db: Database, class_id: str, student_id: str = "", subject: str = "")
             {"key": "consent", "label": "个体数据授权（班级聚合无需）", "ok": not student_id},
         ],
     }
+
+
+# ---- 快照 ----
+
+
+def _insert_snapshot(db: Database, class_id: str, student_id: str, period: str, data: dict, stamp: str) -> None:
+    values = {item["key"].lower(): item["value"] for item in data["dimensions"]}
+    detail = {
+        "reasons": data["reasons"],
+        "mbar": next((item.get("detail", {}).get("Mbar") for item in data["dimensions"] if item["key"] == "D1"), None),
+    }
+    db.execute(
+        """INSERT INTO analysis_snapshots
+               (id, class_id, student_id, period, d1, d2, d3, d4, d5, d6, conf, detail, computed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            uuid.uuid4().hex, class_id, student_id, period,
+            values.get("d1"), values.get("d2"), values.get("d3"), values.get("d4"),
+            values.get("d5"), values.get("d6"),
+            data["conf"], json.dumps(detail, ensure_ascii=False), stamp,
+        ),
+    )
+
+
+def save_snapshots(db: Database, class_id: str, *, period: str = "",
+                   timezone: str = DEFAULT_TIMEZONE) -> dict:
+    """写班级级与学生级快照。
+
+    学生视图按 student_id 过滤快照；只写班级级快照时，学生六维永远是"未计算"。
+    """
+    stamp = now_iso()
+    period = str(period or stamp[:7])
+    class_data = report(db, class_id, timezone=timezone)
+    _insert_snapshot(db, class_id, "", period, class_data, stamp)
+    students = db.query(
+        "SELECT id FROM class_edu_students WHERE class_id = ? AND deleted_at IS NULL ORDER BY id",
+        (class_id,),
+    )
+    for row in students:
+        student_id = str(row["id"])
+        data = report(db, class_id, student_id, timezone=timezone)
+        _insert_snapshot(db, class_id, student_id, period, data, stamp)
+    return {"saved": True, "period": period, "student_count": len(students), "report": class_data}

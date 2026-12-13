@@ -17,6 +17,7 @@ from urllib.parse import quote
 from zipfile import BadZipFile, ZipFile
 
 import pymupdf
+from anyio import from_thread
 from PIL import Image, ImageOps
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
@@ -108,11 +109,51 @@ def _encoded(img):
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
-def _ocr(request, token, image, prompt, *, page_batch=False, crop_retry=False):
-    result = request.app.state.center.post("/api/vision/ocr", token,
-        json={"image_base64": _encoded(image), "prompt": prompt}, timeout=20 if page_batch or crop_retry else 125)
+def _source_no(item):
+    match = re.fullmatch(r"([0-9]{1,3})[.．、]?",str(item.get("source_no") or "").strip())
+    return match[1] if match else ""
+
+
+def _ocr(request, token, image, prompt, *, page_batch=False, crop_retry=False, pdf_fallback=None):
+    center = request.app.state.center
+    encoded = _encoded(image)
+    result = center.post("/api/vision/ocr", token,
+        json={"image_base64": encoded, "prompt": prompt}, timeout=20 if page_batch or crop_retry else 125)
+
+    def recover():
+        # 仅补救原卷识别。优先使用可信文字层，无文字层时向同一校内模型请求完整转写。
+        if pdf_fallback:
+            return pdf_fallback
+        settings = getattr(center,"settings",None)
+        if token and settings and settings.center_url and not crop_retry:
+            blocks = [{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":encoded}},
+                      {"type":"text","text":prompt}]
+            body = {"messages":[{"role":"user","content":blocks}],"max_tokens":8192,
+                    "stream":False,"thinking":{"type":"disabled"}}
+            try:
+                rows = homework_generation._model_json(settings,token,body,timeout=20 if page_batch else 85)
+            except AppError as exc:
+                if exc.status in (401,403):
+                    raise
+                return None
+            if isinstance(rows,dict):
+                rows = rows.get("questions")
+            if isinstance(rows,list) and rows and all(isinstance(q,dict) for q in rows):
+                try:
+                    for row in rows:
+                        _question(row)
+                        if prompt==PAGE_PROMPT:
+                            _box(row)
+                except BadRequest:
+                    return None
+                return rows
+
     if not result.ok:
         message = result.error or "学校视觉模型暂不可用，请重试"
+        if "vision_empty" in message or message in ("校内中心返回 502","校内中心不可达：ConnectTimeout","校内中心不可达：ConnectError"):
+            recovered = recover()
+            if recovered:
+                return recovered
         # 只对视觉模型自身失败或离线切换到本机，不掩盖校内登录、权限和请求错误。
         if (any(tag in message for tag in ("vision_empty", "vision_failed", "vision_unavailable",
                                            "vision_not_configured", "校内中心不可达", "未配置校内中心地址",
@@ -125,7 +166,7 @@ def _ocr(request, token, image, prompt, *, page_batch=False, crop_retry=False):
                 return []
             if crop_retry:
                 raise AppError(502, "exam_vision_unavailable", message)
-            local = homework_exam_vision.transcribe(image,single=prompt==ONE_PROMPT)
+            local = pdf_fallback or homework_exam_vision.transcribe(image,single=prompt==ONE_PROMPT)
             if local:
                 return local
         raise AppError(502, "exam_vision_unavailable", message)
@@ -138,14 +179,20 @@ def _ocr(request, token, image, prompt, *, page_batch=False, crop_retry=False):
         if not isinstance(items,list) or any(not isinstance(q,dict) for q in items):
             raise ValueError()
     except (ValueError, TypeError, AttributeError) as exc:
+        recovered = recover()
+        if recovered:
+            return recovered
         if page_batch:
             return []
         if crop_retry:
             raise AppError(502, "exam_vision_format", "未能识别本题，请核对原卷后重试。") from exc
-        local = homework_exam_vision.transcribe(image,single=prompt==ONE_PROMPT)
+        local = pdf_fallback or homework_exam_vision.transcribe(image,single=prompt==ONE_PROMPT)
         if local:
             return local
         raise AppError(502, "exam_vision_format", "未读出完整题目，请检查图片清晰度或拆分过密的试卷页。") from exc
+    # JSON 完整不代表整页识别完。仅在原卷已逐行核对且题号连续时，直接采用原文，不猜补漏题。
+    if pdf_fallback and len(items)<len(pdf_fallback):
+        return pdf_fallback
     if not page_batch and not crop_retry and not items and image.convert("L").getextrema()[0]<180:
         # 模型把有字的页面判为空白时，仅在本机确实定位到印刷题号时改用后备结果。
         local=homework_exam_vision.transcribe(image,single=prompt==ONE_PROMPT)
@@ -155,8 +202,7 @@ def _ocr(request, token, image, prompt, *, page_batch=False, crop_retry=False):
 
 
 def _recognition_info(item):
-    no = str(item.get("source_no") or "").strip()
-    return {"source_no": no if re.fullmatch(r"[0-9]{1,3}",no) else "",
+    return {"source_no": _source_no(item),
             "recognition": item.get("recognition") if item.get("recognition") in ("windows_ocr","school_transcript","pdf_text") else "school_model"}
 
 
@@ -211,7 +257,7 @@ def _public(row):
     return row
 
 
-def _detail(db, account, iid):
+def _detail(db, account, iid, template=False):
     detail = _public(_row(db,account,iid,SUMMARY+",questions,word_original IS NOT NULL AS word_original_available"))
     detail["word_original_available"]=bool(detail["word_original_available"])
     for q in detail["questions"]:
@@ -227,6 +273,7 @@ def _detail(db, account, iid):
             if len(grids) == 1:
                 xs, ys = grids[0]
                 q["figure_table"] = {"rows": len(ys)-1, "columns": len(xs)-1}
+    detail["template_meta"] = homework_blueprints.metadata(db,account,detail,_image,template)
     return detail
 
 
@@ -261,9 +308,7 @@ def create(payload:dict, account=Depends(_account), db=Depends(get_db), settings
         db.execute("UPDATE homework_exam_imports SET recent_hidden=0 WHERE school=? AND owner=? AND id=? AND recent_hidden=1",(*account,iid))
         if word:
             db.execute("UPDATE homework_exam_imports SET word_original=? WHERE school=? AND owner=? AND id=? AND word_original IS NULL",(data,*account,iid))
-    draft = _detail(db,account,iid)
-    draft["template_meta"] = homework_blueprints.metadata(db, account, draft, _image)
-    return draft
+    return _detail(db,account,iid)
 
 
 @router.get("")
@@ -297,7 +342,7 @@ def history(class_id:str, subject:str, account=Depends(_account), db=Depends(get
     rows=db.query("""SELECT s.id,s.scope,s.subject,s.class_id,c.name AS class_name,c.grade,(s.test_owner<>'') AS test_mode,
                             s.question_count,s.document_kind,s.status,s.created_at
                      FROM homework_sets s JOIN org_classes c ON c.id=s.class_id
-                     WHERE (s.test_owner='' OR s.test_owner=?) AND c.deleted_at IS NULL AND s.class_id=? AND s.subject=?
+                     WHERE s.status!='cancelled' AND (s.test_owner='' OR s.test_owner=?) AND c.deleted_at IS NULL AND s.class_id=? AND s.subject=?
                      AND (s.document_kind='homework' OR s.status='confirmed')
                      ORDER BY s.created_at DESC,s.id DESC""",(owner,class_id,subject))
     for row in rows:
@@ -307,13 +352,13 @@ def history(class_id:str, subject:str, account=Depends(_account), db=Depends(get
 
 @router.post("/history/{set_id}/save")
 def save_history(set_id:str, request:Request, account=Depends(_account), db=Depends(get_db), settings=Depends(get_settings)):
-    from .homework_set import get_set, _clean_questions
+    from .homework_set import clean_questions, get_set
     paper=get_set(db,set_id)
     _history_scope(db,settings,account,paper)
     if paper["document_kind"]=="exam" and paper["status"]!="confirmed":
         raise BadRequest("请先确认这份历史试卷")
     grade=db.scalar("SELECT grade FROM org_classes WHERE id=? AND deleted_at IS NULL",(paper["class_id"],))
-    questions=_clean_questions(paper["questions"])
+    questions=clean_questions(paper["questions"])
     snapshot=json.dumps(questions,ensure_ascii=False,sort_keys=True)
     version=hashlib.sha256(snapshot.encode()).hexdigest()
     with db.transaction() as conn:
@@ -351,8 +396,7 @@ def detail(iid:str, account=Depends(_account), db=Depends(get_db), template:bool
             raise NotFound("历史套题导入记录")
         return {**row,"source_kind":"history","questions":json.loads(row["questions"])}
     _recover_figures(db,account,iid)
-    draft = _detail(db,account,iid)
-    draft["template_meta"] = homework_blueprints.metadata(db, account, draft, _image, template)
+    draft = _detail(db,account,iid,template)
     if print_frame:
         from . import homework_print_frame
         try:
@@ -590,7 +634,7 @@ def _scan_items(request, token, image, anchors):
         items = _ocr(request, token, image, PAGE_PROMPT, page_batch=True)
         by_number = {}
         for item in items:
-            no = str(item.get("source_no") or "").strip()
+            no = _source_no(item)
             by_number[no] = None if no in by_number else item
         for i in missing:
             no, region, section, *_ = anchors[i]
@@ -617,6 +661,12 @@ def _scan_items(request, token, image, anchors):
     return [matched[i] for i in range(len(anchors))]
 
 
+def _check_recognition_connection(request):
+    # 同步识别在工作线程执行，回到请求所在的事件循环查询断开状态。
+    if from_thread.run(request.is_disconnected):
+        raise AppError(499,"exam_recognition_cancelled","试卷识别已中断")
+
+
 @router.post("/{iid}/recognize")
 def read_page(iid:str, payload:dict, request:Request, account=Depends(_account), db=Depends(get_db), settings=Depends(get_settings)):
     row = _row(db,account,iid,"source,name,subject,revision,questions,processed_pages,page_count")
@@ -633,7 +683,7 @@ def read_page(iid:str, payload:dict, request:Request, account=Depends(_account),
         raise Conflict("请先识别前一页")
     questions = json.loads(row["questions"])
     token = state.session(db,settings)["token"]
-    items = boxes = None
+    items = boxes = pdf_fallback = None
     anchors = []
     is_pdf = Path(row["name"]).suffix.lower()==".pdf"
     if is_pdf and row["subject"]=="语文":
@@ -645,15 +695,25 @@ def read_page(iid:str, payload:dict, request:Request, account=Depends(_account),
         image = _image(row["source"],row["name"],page)
         if is_pdf and row["subject"]=="数学":
             with pymupdf.open(stream=row["source"],filetype="pdf") as pdf:
-                scanned = len(pdf[page-1].get_text().strip())<40
+                current = pdf[page-1]
+                pdf_fallback = homework_exam_pdf_text.math_page_items(current,questions)
+                scanned = not pdf_fallback and len(current.get_text().strip())<40
             preceding = questions[-1] if questions else {}
             anchors = homework_exam_scan.regions(image,preceding.get("source_no"),preceding.get("scan_section",""),preceding.get("scan_rule")) if scanned else []
             if anchors:
                 items = _scan_items(request,token,image,anchors)
                 boxes = [anchor[1] for anchor in anchors]
     if items is None:
-        items = _ocr(request,token,image,PAGE_PROMPT)
-        boxes = _regions(image,items)
+        if pdf_fallback:
+            items = _ocr(request,token,image,PAGE_PROMPT,pdf_fallback=pdf_fallback)
+        else:
+            items = _ocr(request,token,image,PAGE_PROMPT)
+        if items is pdf_fallback:
+            boxes = [_box(item) for item in items]
+            image = None
+        else:
+            boxes = _regions(image,items)
+    _check_recognition_connection(request)
     additions=[]
     continuation=bool(items and items[0].get("continuation") is True and questions)
     for i,(item,box) in enumerate(zip(items,boxes)):
@@ -699,6 +759,7 @@ def read_page(iid:str, payload:dict, request:Request, account=Depends(_account),
             if new.get("figure_id") and not older.get("figure_id"):
                 merged[-1]["figure_id"]=new["figure_id"]
         merged.extend(additions[1 if continuation else 0:])
+        _check_recognition_connection(request)
         try:
             return _commit(db,account,iid,row["revision"],merged,page)
         except Conflict:
@@ -861,7 +922,7 @@ def edit(iid:str,qid:str,payload:dict,account=Depends(_account),db=Depends(get_d
 
 @router.post("/{iid}/questions/{qid}/recognize")
 def reread(iid:str,qid:str,payload:dict,request:Request,account=Depends(_account),db=Depends(get_db),settings=Depends(get_settings)):
-    row,qs,q = _target(db,account,iid,qid,_revision(payload),source=True)
+    row,_,q = _target(db,account,iid,qid,_revision(payload),source=True)
     crops = _crops(row,q)
     image = crops[0]
     if len(crops)>1:
@@ -880,14 +941,25 @@ def reread(iid:str,qid:str,payload:dict,request:Request,account=Depends(_account
     if not info["source_no"]:
         info["source_no"] = q.get("source_no","")
     updated=_question(items[0])
+    original=q.copy()
     if q.get("recognition")=="pdf_text" and not q.get("score_status"): _native_score(q)
     if q.get("score_status") in ("printed","teacher"):
         updated["score"]=q["score"]
     if q.get("scan_section"):
         updated["type"]=q["scan_section"]
         updated["kind"]="subjective" if updated["type"]=="解答题" else "objective"
-    q.update({**updated,**info})
-    return _commit(db,account,iid,row["revision"],qs,row["processed_pages"])
+    # 识别期间其他题可以独立校对。只合并本题，保留同题的并发人工修改。
+    for attempt in range(4):
+        latest,questions,target = _target(db,account,iid,qid)
+        if target!=original:
+            raise Conflict("本题在识别期间已更新，已保留最新内容，请核对后再操作")
+        target.update({**q,**updated,**info})
+        _check_recognition_connection(request)
+        try:
+            return _commit(db,account,iid,latest["revision"],questions,latest["processed_pages"])
+        except Conflict:
+            if attempt==3:
+                raise
 
 
 @router.post("/{iid}/save")
@@ -905,12 +977,15 @@ def save(iid:str,payload:dict,request:Request,account=Depends(_account),db=Depen
     for n,q in enumerate(qs,1):
         if not q["answer"].strip():
             raise BadRequest(f"原卷第 {n} 题尚缺参考答案，请先校对补齐")
-    saved=duplicates=0
+    saved=duplicates=submitted=0
     for start in range(0,len(qs),MAX_QUESTIONS):
         result=homework_bank.save_questions({"subject":detail["subject"],"grade":detail["grade"],
             "pool":pool,"import_only":True,"questions":qs[start:start+MAX_QUESTIONS]},request,account,db,settings)
         saved+=result["saved"]
         duplicates+=result["duplicates"]
+        submitted+=result.get("submitted",0)
+    if submitted:
+        return {"saved":saved,"duplicates":duplicates,"submitted":submitted,"import":detail}
     pools=sorted(set([*detail["saved_pools"],pool]))
     if not db.execute("""UPDATE homework_exam_imports SET saved_pools=?,revision=revision+1
                        WHERE school=? AND owner=? AND id=? AND revision=?""",

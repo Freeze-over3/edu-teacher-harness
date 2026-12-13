@@ -9,10 +9,8 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import secrets
-import threading
 import uuid
 import urllib.error
 import urllib.request
@@ -20,6 +18,7 @@ from dataclasses import replace
 from pathlib import Path
 from urllib.parse import quote
 
+import httpx
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,10 +27,11 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import AppError, BadRequest, NotFound
 from app.core.clock import now_iso
-from app.domain import state
+from app.domain import center, state
 from app.domain.lesson_prep import preview_pdf
 from app.domain.teaching import activity, analysis_import, class_analysis, homework_file, permissions, six_dimension_report as six_report, homework_set, parent_communication, class_edu, homework, homework_grading, org, parent_mapping, parent_messages, six_dimension, survey_defs, workflow, writing
 from app.domain.teaching import score_statistics
+from app.domain.teaching import score_diagnosis_report as score_report
 
 router = APIRouter(prefix="/api", tags=["teaching"])
 
@@ -149,23 +149,64 @@ class SnoozeIn(BaseModel):
     days: int = Field(default=1, ge=1, le=30)
 
 
+def _number(source: dict, key: str, default: float, *, minimum: float | None = None,
+            maximum: float | None = None) -> float:
+    """数值字段：缺省才用默认值，0 是有效值，不是"没填"；不是数字一律 400。"""
+    raw = source.get(key)
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        value = float(default)
+    else:
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            raise BadRequest(key + " 必须是数字", code="bad_number") from None
+    if minimum is not None:
+        value = max(minimum, value)
+    if maximum is not None:
+        value = min(maximum, value)
+    return value
+
+
 # ---- 班级与课表 ----
-
-
-def _center_profile(settings: Settings) -> dict:
+def _center_profile(settings: Settings, report_http_error=False) -> dict:
     if not settings.center_url or not settings.token:
         return {}
-    request = urllib.request.Request(
-        settings.center_url.rstrip("/") + "/api/auth/profile",
-        headers={"Authorization": "Bearer " + settings.token},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            data = json.loads(response.read() or b"{}")
-    except (urllib.error.URLError, TimeoutError):
-        return {}
-    data["account"] = settings.teacher_account
-    return data
+    url = settings.center_url.rstrip("/") + "/api/auth/profile"
+    headers = {"Authorization": "Bearer " + settings.token}
+    # Windows 本机代理偶发空 502。优先复用校内连接，故障时切换线路，其他环境沿用原顺序。
+    paths = ("pooled", "default", "pooled") if center.prefer_school_direct(url) else ("default", "default", "direct")
+    for attempt, path in enumerate(paths):
+        try:
+            if path == "pooled":
+                response = center.school_direct("GET", url, headers=headers, timeout=5)
+                response.raise_for_status()
+                data = response.json()
+            else:
+                handler = urllib.request.ProxyHandler({}) if path == "direct" else urllib.request.ProxyHandler()
+                request = urllib.request.Request(url, headers=headers)
+                with urllib.request.build_opener(handler).open(request, timeout=5) as response:
+                    data = json.load(response)
+            if not isinstance(data, dict) or not data:
+                raise ValueError("empty profile")
+            data["account"] = settings.teacher_account
+            return data
+        except (urllib.error.HTTPError, httpx.HTTPStatusError) as exc:
+            status = exc.code if isinstance(exc, urllib.error.HTTPError) else exc.response.status_code
+            if attempt + 1 < len(paths) and status in (500, 502, 503, 504):
+                continue
+            if report_http_error:
+                if status in (401, 403):
+                    raise AppError(status, "profile_denied", "当前会话无权读取教师画像") from None
+                raise AppError(status, "profile_unavailable", f"读取任教信息失败，校内中心返回 {status}。") from None
+            return {}
+        except (urllib.error.URLError, TimeoutError, httpx.RequestError):
+            continue
+        except ValueError:
+            if attempt + 1 == len(paths):
+                raise AppError(502, "profile_unavailable", "校内中心未返回有效的任教信息。") from None
+    return {}
+
+
 
 
 def _has_identity(db: Database, profile: dict) -> bool:
@@ -524,7 +565,6 @@ def list_todos(
     db: Database = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    workflow.rollover(db, timezone=settings.timezone)
     items = workflow.list_todos(
         db,
         limit=limit,
@@ -572,16 +612,80 @@ __all__ = ["router"]
 
 
 def _school_paper_scope(set_id: str, settings: Settings=Depends(get_settings), db:Database=Depends(get_db)):
-    if settings.center_url:
-        _visible_paper(db,settings,homework_set.get_set(db,set_id))
+    data = homework_set.get_set(db,set_id)
+    if settings.center_url or data["test_mode"]:
+        _visible_paper(db,settings,data)
 
 
 def _school_homework_scope(set_id: str, settings: Settings=Depends(get_settings), db:Database=Depends(get_db)):
     data=homework_set.get_set(db,set_id)
-    if data["document_kind"]=="exam" and data["delivery_state"] not in ("sent","partial","recorded"):
-        raise AppError(409,"exam_not_sent","请先发送试卷")
     if settings.center_url or data["test_mode"]:
         _visible_paper(db,settings,data)
+    if data["status"] == "cancelled":
+        raise AppError(409,"publication_cancelled","本次发布已撤销，回收和统计已下架。")
+    if data["document_kind"]=="exam" and data["delivery_state"] not in ("sent","partial","recorded"):
+        raise AppError(409,"exam_not_sent","请先发送试卷")
+
+
+def _test_owner(db, settings):
+    who = state.identity(db,settings)
+    if not who["account"] or not who["school_code"] or (settings.center_url and not state.session(db,settings)["valid"]):
+        return ""
+    return json.dumps([who["school_code"],who["account"]],ensure_ascii=False)
+
+
+@router.post("/homework/sets/test-publish")
+def test_publish_homework(payload: dict, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    owner = _test_owner(db,settings)
+    if not owner:
+        raise AppError(401,"unauthorized","请先登录本校教师工作台")
+    class_id, subject = payload.get("class_id"), payload.get("subject")
+    if not isinstance(class_id,str) or not class_id or not isinstance(subject,str) or not subject.strip():
+        raise BadRequest("请选择班级和学科")
+    name = db.scalar("SELECT name FROM org_classes WHERE id=? AND deleted_at IS NULL",(class_id,))
+    if settings.center_url:
+        from .homework_processing_routes import homework_profile
+        roles = homework_profile(db,settings,cached=True)["assignments"] or _homework_roles(db,settings)
+    else:
+        roles = permissions.assignments(db,state.identity(db,settings))
+    scope = homework_set.desk_scope(roles)
+    if not name or ((name,"") not in scope and (name,subject) not in scope):
+        raise AppError(403,"forbidden","请选择当前教师任教的班级和学科")
+    if payload.get("student_id") and not db.scalar("SELECT 1 FROM class_edu_students WHERE class_id=? AND id=? AND deleted_at IS NULL",
+                                                  (class_id,payload["student_id"])):
+        raise BadRequest("学生不在所选班级内")
+    return homework_set.save_set(db,payload,test_owner=owner,settings=settings)
+
+
+@router.post("/homework/reference-answers/prepare")
+def prepare_homework_answers(payload: dict, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    subject, class_id = payload.get("subject"), payload.get("class_id")
+    if not isinstance(subject, str) or not subject.strip() or not isinstance(class_id, str) or not class_id:
+        raise BadRequest("请选择班级和学科")
+    name = db.scalar("SELECT name FROM org_classes WHERE id=? AND deleted_at IS NULL", (class_id,))
+    scope = homework_set.desk_scope(_history_roles(db, settings))
+    if not name or ((name, "") not in scope and (name, subject) not in scope):
+        raise AppError(403, "forbidden", "请选择当前教师任教的班级和学科")
+    questions = homework_set.clean_questions(payload.get("questions"), manual_entry=True)
+    completed = homework_set.prepare_reference_answers(db, settings, subject, questions)
+    return {"questions": [{**source, "no": q["no"], "answer": q["answer"], "kind": q["kind"]}
+                          for source, q in zip(payload["questions"], completed)]}
+
+
+@router.patch("/homework/sets/{set_id}/reference-answers")
+def edit_homework_answers(set_id: str, payload: dict, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    paper = homework_set.get_set(db, set_id)
+    _visible_paper(db, settings, paper, allow_cached=True)
+    if paper["document_kind"] not in ("homework","exam") or paper["delivery_state"] not in ("sent", "partial", "recorded"):
+        raise AppError(409, "homework_not_sent", "请选择已发布作业")
+    return homework_set.update_reference_answers(db, set_id, payload.get("answers"))
+
+
+@router.post("/homework/sets/{set_id}/reference-answers/complete")
+def complete_published_homework_answers(set_id: str, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    paper = homework_set.get_set(db, set_id)
+    _visible_paper(db, settings, paper, allow_cached=True)
+    return homework_set.complete_published_answers(db, settings, paper)
 
 
 @router.post("/homework/sets")
@@ -630,6 +734,13 @@ def get_homework_set(set_id: str, db: Database = Depends(get_db), settings: Sett
     return data
 
 
+@router.get("/homework/default-title")
+def default_homework_title(class_id: str, subject: str, document_kind: str = "homework",
+                           settings: Settings = Depends(get_settings), db: Database = Depends(get_db)):
+    _guard_class(db, settings, class_id, subject=subject)
+    return homework_set.next_title(db, class_id, subject, document_kind, _test_owner(db, settings))
+
+
 @router.get("/homework/desk")
 def homework_desk(settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
     from app.domain.teaching.homework_desk import history
@@ -637,6 +748,15 @@ def homework_desk(settings: Settings = Depends(get_settings), db: Database = Dep
     roles = _desk_roles(db,settings,owner)
     return {**homework_set.desk(db,roles,test_owner=owner),"exams":homework_set.desk(db,roles,"exam",test_owner=owner)["items"],
             **history(db,homework_set.desk_scope(roles))}
+
+
+def _desk_roles(db, settings, owner):
+    try:
+        return _homework_roles(db,settings)
+    except AppError as exc:
+        if exc.status not in (502,503,504) or not owner or not db.scalar("SELECT 1 FROM homework_sets WHERE test_owner=? LIMIT 1",(owner,)):
+            raise
+        return []
 
 
 def _homework_profile(db: Database, settings: Settings) -> dict:
@@ -667,9 +787,36 @@ def _homework_roles(db: Database, settings: Settings) -> list[dict]:
 
 def _review_scope(db: Database, settings: Settings, set_id: str) -> None:
     data = homework_set.get_set(db, set_id)
+    _visible_paper(db,settings,data)
+    if data["status"] == "cancelled":
+        raise AppError(409,"publication_cancelled","本次发布已撤销，回收和统计已下架。")
     if data["document_kind"]=="exam" and data["delivery_state"] not in ("sent","partial","recorded"):
         raise AppError(409,"exam_not_sent","请先发送试卷")
-    _visible_paper(db,settings,data)
+
+
+def _history_roles(db,settings):
+    from .homework_processing_routes import homework_profile
+    try:
+        roles=homework_profile(db,settings)["assignments"] if settings.center_url else _homework_roles(db,settings)
+    except AppError as exc:
+        if exc.status in (401,403):
+            state.delete_meta(db,"homework_publish_profile")
+        if exc.status not in (502,503,504) or not settings.center_url:
+            raise
+        roles=homework_profile(db,settings,cached=True)["assignments"]
+        if not roles:
+            raise AppError(exc.status,"history_permission_unavailable",
+                           "校内中心暂时不可达，当前账号尚无有效的任教缓存。连接学校网络后打开作业发布以同步。") from None
+    if not roles and not settings.center_url:
+        roles=permissions.assignments(db,state.identity(db,settings))
+    return roles
+
+
+@router.post("/homework/sets/{set_id}/cancel")
+def cancel_homework_publication(set_id: str, payload: dict, db: Database=Depends(get_db), settings: Settings=Depends(get_settings)) -> dict:
+    paper = homework_set.get_set(db,set_id)
+    _visible_paper(db,settings,paper,allow_cached=True)
+    return homework_set.cancel_set(db,set_id)
 
 
 def _visible_paper(db: Database, settings: Settings, data: dict, *,allow_cached=False) -> None:
@@ -862,7 +1009,7 @@ def analysis_status(class_id: str, settings: Settings = Depends(get_settings), d
     _guard_class(db, settings, class_id)
     return {
         "class_id": class_id,
-        "attempts": int(db.scalar("SELECT COUNT(*) FROM analysis_attempts WHERE class_id = ?", (class_id,)) or 0),
+        "attempts": int(db.scalar("SELECT COUNT(*) FROM analysis_attempts WHERE class_id = ? AND NOT EXISTS (SELECT 1 FROM homework_sets s WHERE s.id=analysis_attempts.set_id AND s.status='cancelled')", (class_id,)) or 0),
         "exams": int(db.scalar("SELECT COUNT(*) FROM analysis_exams WHERE class_id = ?", (class_id,)) or 0),
         "behaviors": int(db.scalar("SELECT COUNT(*) FROM analysis_behaviors WHERE class_id = ?", (class_id,)) or 0),
         "surveys": int(db.scalar("SELECT COUNT(*) FROM analysis_surveys WHERE class_id = ?", (class_id,)) or 0),
@@ -874,7 +1021,7 @@ def analysis_status(class_id: str, settings: Settings = Depends(get_settings), d
 @router.get("/analysis/classes/{class_id}/six-dimension")
 def six_dimension_report(class_id: str, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
     _guard_class(db, settings, class_id, head_only=True)
-    return six_dimension.report(db, class_id)
+    return six_dimension.report(db, class_id, timezone=settings.timezone)
 
 
 def _class_report_file_path(settings: Settings, class_id: str, month: str) -> Path:
@@ -886,7 +1033,7 @@ def _class_report_file_path(settings: Settings, class_id: str, month: str) -> Pa
 def class_six_dimension_report(class_id: str, payload: dict | None = None, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
     _guard_class(db, settings, class_id, head_only=True)
     class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (class_id,))
-    report = six_dimension.report(db, class_id)
+    report = six_dimension.report(db, class_id, timezone=settings.timezone)
     month = str((payload or {}).get("month") or now_iso()[:7])
     payload_bytes, filename = six_report.build_class(report, class_name=str(class_row["name"]) if class_row else "", month=month)
     path = _class_report_file_path(settings, class_id, month)
@@ -903,7 +1050,7 @@ def class_saved_report(class_id: str, month: str = Query(default="", max_length=
     path = _class_report_file_path(settings, class_id, key)
     if not path.exists():
         raise NotFound("该班级的学情报告")
-    filename = "班级学情报告_" + (str(class_row["name"]) if class_row else "班级") + "_" + key + ".docx"
+    filename = "班级学情分析报告_" + key + ".docx"
     return Response(content=path.read_bytes(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename)})
 
 
@@ -922,6 +1069,186 @@ def class_report_page(class_id: str, page_no: int, month: str = Query(default=""
     path = _class_report_file_path(settings, class_id, _report_month_key(month))
     if not path.exists():
         raise NotFound("该班级的学情报告")
+    image = preview_pdf.render_page(settings, filename=path.name, body=path.read_bytes(), page_no=page_no)
+    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+def _safe_id(value: str) -> str:
+    return "".join(ch for ch in str(value) if ch.isalnum() or ch in "-_") or "x"
+
+
+def _student_label(db: Database, student_id: str) -> str:
+    """报告里允许出现的最小标识：学号；没有学号时用 ID 末四位。"""
+    row = db.query_one("SELECT student_no FROM class_edu_students WHERE id = ?", (student_id,))
+    if row is None:
+        row = db.query_one("SELECT student_no FROM org_students WHERE id = ?", (student_id,))
+    number = str(row["student_no"]) if row is not None and row["student_no"] else ""
+    return number or ("S-" + str(student_id)[-4:])
+
+
+def _exam_report_root(settings: Settings, paper_id: str) -> Path:
+    return Path(settings.documents_dir) / "homework" / "reports" / "exams" / _safe_id(paper_id)
+
+
+def _homework_report_root(settings: Settings, class_id: str) -> Path:
+    return Path(settings.documents_dir) / "homework" / "reports" / "homework" / _safe_id(class_id)
+
+
+@router.post("/analysis/exam-papers/{paper_id}/report")
+def exam_class_report(paper_id: str, payload: dict | None = None, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    """班级考试诊断报告：统计层算数，技能层成文，直接落 Word。"""
+    stats = score_statistics.class_exam_stats(db, paper_id)
+    if stats is None:
+        raise NotFound("试卷成绩")
+    class_id = str(stats["paper"]["class_id"])
+    _guard_class(db, settings, class_id, head_only=True)
+    month = str((payload or {}).get("month") or now_iso()[:7])
+    row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (class_id,))
+    body, filename = score_report.build_exam_class(
+        stats, class_name=str(row["name"]) if row is not None else "", month=month,
+        label_of=lambda sid: _student_label(db, str(sid)),
+    )
+    path = _exam_report_root(settings, paper_id) / ("class-" + _report_month_key(month) + ".docx")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(body)
+    base = "/api/analysis/exam-papers/" + paper_id + "/report"
+    return {"kind": "exam-class", "filename": filename, "month": month, "path": str(path),
+            "download_url": base + "/file?month=" + month, "pages_url": base + "/pages?month=" + month}
+
+
+@router.post("/analysis/exam-papers/{paper_id}/students/{student_id}/report")
+def exam_student_report(paper_id: str, student_id: str, payload: dict | None = None, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    stats = score_statistics.student_exam_stats(db, paper_id, student_id)
+    if stats is None:
+        raise NotFound("学生成绩")
+    _guard_class(db, settings, str(stats["paper"]["class_id"]), head_only=True)
+    month = str((payload or {}).get("month") or now_iso()[:7])
+    body, filename = score_report.build_exam_student(stats, label=_student_label(db, student_id), month=month)
+    path = _exam_report_root(settings, paper_id) / ("student-" + _safe_id(student_id) + "-" + _report_month_key(month) + ".docx")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(body)
+    base = "/api/analysis/exam-papers/" + paper_id + "/students/" + student_id + "/report"
+    return {"kind": "exam-student", "filename": filename, "month": month, "path": str(path),
+            "download_url": base + "/file?month=" + month, "pages_url": base + "/pages?month=" + month}
+
+
+@router.get("/analysis/exam-papers/{paper_id}/report/file")
+def exam_class_report_file(paper_id: str, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> Response:
+    stats = score_statistics.class_exam_stats(db, paper_id)
+    if stats is None:
+        raise NotFound("试卷成绩")
+    _guard_class(db, settings, str(stats["paper"]["class_id"]), head_only=True)
+    key = _report_month_key(month)
+    path = _exam_report_root(settings, paper_id) / ("class-" + key + ".docx")
+    if not path.exists():
+        raise NotFound("班级成绩诊断报告")
+    filename = "班级成绩诊断报告_" + key + ".docx"
+    return Response(content=path.read_bytes(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename)})
+
+
+@router.get("/analysis/exam-papers/{paper_id}/report/pages")
+def exam_class_report_pages(paper_id: str, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    path = _exam_report_root(settings, paper_id) / ("class-" + _report_month_key(month) + ".docx")
+    if not path.exists():
+        raise NotFound("班级成绩诊断报告")
+    return {"count": preview_pdf.page_count(settings, filename=path.name, body=path.read_bytes())}
+
+
+@router.get("/analysis/exam-papers/{paper_id}/report/pages/{page_no}")
+def exam_class_report_page(paper_id: str, page_no: int, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings)) -> Response:
+    path = _exam_report_root(settings, paper_id) / ("class-" + _report_month_key(month) + ".docx")
+    if not path.exists():
+        raise NotFound("班级成绩诊断报告")
+    image = preview_pdf.render_page(settings, filename=path.name, body=path.read_bytes(), page_no=page_no)
+    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/analysis/exam-papers/{paper_id}/students/{student_id}/report/file")
+def exam_student_report_file(paper_id: str, student_id: str, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings)) -> Response:
+    key = _report_month_key(month)
+    path = _exam_report_root(settings, paper_id) / ("student-" + _safe_id(student_id) + "-" + key + ".docx")
+    if not path.exists():
+        raise NotFound("个体成绩诊断报告")
+    filename = "个体成绩诊断报告_" + key + ".docx"
+    return Response(content=path.read_bytes(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename)})
+
+
+@router.get("/analysis/exam-papers/{paper_id}/students/{student_id}/report/pages")
+def exam_student_report_pages(paper_id: str, student_id: str, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings)) -> dict:
+    path = _exam_report_root(settings, paper_id) / ("student-" + _safe_id(student_id) + "-" + _report_month_key(month) + ".docx")
+    if not path.exists():
+        raise NotFound("个体成绩诊断报告")
+    return {"count": preview_pdf.page_count(settings, filename=path.name, body=path.read_bytes())}
+
+
+@router.get("/analysis/exam-papers/{paper_id}/students/{student_id}/report/pages/{page_no}")
+def exam_student_report_page(paper_id: str, student_id: str, page_no: int, month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings)) -> Response:
+    path = _exam_report_root(settings, paper_id) / ("student-" + _safe_id(student_id) + "-" + _report_month_key(month) + ".docx")
+    if not path.exists():
+        raise NotFound("个体成绩诊断报告")
+    image = preview_pdf.render_page(settings, filename=path.name, body=path.read_bytes(), page_no=page_no)
+    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.post("/analysis/homework-reports")
+def homework_report(payload: dict | None = None, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
+    """平时作业诊断：有 student_id 出个体报告，否则出班级报告。"""
+    body = payload or {}
+    class_id = str(body.get("class_id") or "")
+    student_id = str(body.get("student_id") or "")
+    subject = str(body.get("subject") or "")
+    month = str(body.get("month") or now_iso()[:7])
+    if not class_id:
+        raise BadRequest("需要 class_id", code="bad_report")
+    _guard_class(db, settings, class_id, head_only=True)
+    row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (class_id,))
+    if student_id:
+        stats = score_statistics.student_homework_stats(db, class_id, student_id, subject)
+        data, filename = score_report.build_homework_student(stats, label=_student_label(db, student_id), month=month, subject=subject)
+        key = "student-" + _safe_id(student_id) + "-" + _report_month_key(month)
+        kind = "homework-student"
+    else:
+        stats = score_statistics.class_homework_stats(db, class_id, subject)
+        data, filename = score_report.build_homework_class(stats, class_name=str(row["name"]) if row is not None else "", month=month, subject=subject)
+        key = "class-" + _report_month_key(month)
+        kind = "homework-class"
+    path = _homework_report_root(settings, class_id) / (key + ".docx")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    base = "/api/analysis/homework-reports"
+    query = "?class_id=" + class_id + "&student_id=" + student_id + "&month=" + month
+    return {"kind": kind, "filename": filename, "month": month, "path": str(path),
+            "download_url": base + "/file" + query, "pages_url": base + "/pages" + query}
+
+
+@router.get("/analysis/homework-reports/file")
+def homework_report_file(class_id: str = Query(...), student_id: str = Query(default=""), month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings)) -> Response:
+    key = ("student-" + _safe_id(student_id) + "-" if student_id else "class-") + _report_month_key(month)
+    path = _homework_report_root(settings, class_id) / (key + ".docx")
+    if not path.exists():
+        raise NotFound("作业诊断报告")
+    filename = ("个体" if student_id else "班级") + "作业诊断报告_" + _report_month_key(month) + ".docx"
+    return Response(content=path.read_bytes(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename)})
+
+
+@router.get("/analysis/homework-reports/pages")
+def homework_report_pages(class_id: str = Query(...), student_id: str = Query(default=""), month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings)) -> dict:
+    key = ("student-" + _safe_id(student_id) + "-" if student_id else "class-") + _report_month_key(month)
+    path = _homework_report_root(settings, class_id) / (key + ".docx")
+    if not path.exists():
+        raise NotFound("作业诊断报告")
+    return {"count": preview_pdf.page_count(settings, filename=path.name, body=path.read_bytes())}
+
+
+@router.get("/analysis/homework-reports/pages/{page_no}")
+def homework_report_page(class_id: str, page_no: int, student_id: str = Query(default=""), month: str = Query(default="", max_length=7), settings: Settings = Depends(get_settings)) -> Response:
+    key = ("student-" + _safe_id(student_id) + "-" if student_id else "class-") + _report_month_key(month)
+    path = _homework_report_root(settings, class_id) / (key + ".docx")
+    if not path.exists():
+        raise NotFound("作业诊断报告")
     image = preview_pdf.render_page(settings, filename=path.name, body=path.read_bytes(), page_no=page_no)
     return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
@@ -983,7 +1310,7 @@ def import_exams(payload: dict, db: Database = Depends(get_db)) -> dict:
             "INSERT INTO analysis_exams (id, class_id, student_id, exam_on, score, full_score, subject, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 uuid.uuid4().hex, class_id, str(item.get("student_id") or ""), str(item.get("exam_on") or ""),
-                float(item.get("score") or 0), float(item.get("full_score") or 100),
+                float(item.get("score") or 0), _number(item, "full_score", 100.0),
                 str(item.get("subject") or ""), str(item.get("note") or "")[:200], now_iso(),
             ),
         )
@@ -1008,7 +1335,7 @@ def import_exam_paper(payload: dict, settings: Settings = Depends(get_settings),
         "INSERT INTO exam_papers (id, class_id, name, subject, exam_on, full_score, grade_count, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (
             paper_id, class_id, name, str(payload.get("subject") or ""), exam_on,
-            float(payload.get("full_score") or 100), int(payload.get("grade_count") or 0), stamp,
+            _number(payload, "full_score", 100.0), int(payload.get("grade_count") or 0), stamp,
         ),
     )
     questions = payload.get("questions") or []
@@ -1168,14 +1495,14 @@ def create_survey_round(payload: dict, settings: Settings = Depends(get_settings
     _guard_class(db, settings, class_id, head_only=True)
     name = str(payload.get("name") or "").strip() or "学情自评"
     term = str(payload.get("term") or "").strip()
+    from app.domain.teaching.homework_delivery_portal import portal_url
+    base, _local = portal_url(settings, db)
     token = secrets.token_urlsafe(32)
     round_id = uuid.uuid4().hex
     db.execute(
         "INSERT INTO analysis_survey_rounds (id, class_id, name, term, token, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         (round_id, class_id, name, term, token, now_iso()),
     )
-    from app.domain.teaching.homework_delivery_portal import portal_url
-    base, _local = portal_url(settings, db)
     return {"id": round_id, "class_id": class_id, "name": name, "term": term,
             "token": token, "url": base + "survey/" + token}
 
@@ -1216,22 +1543,14 @@ def import_kp_graph(payload: dict, db: Database = Depends(get_db)) -> dict:
 
 
 @router.post("/analysis/snapshots")
-def save_snapshot(payload: dict, db: Database = Depends(get_db)) -> dict:
+def save_snapshot(payload: dict, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
     class_id = str(payload.get("class_id") or "")
     if not class_id:
         raise BadRequest("需要 class_id", code="bad_class")
-    data = six_dimension.report(db, class_id)
-    values = {item["key"].lower(): item["value"] for item in data["dimensions"]}
-    db.execute(
-        """INSERT INTO analysis_snapshots (id, class_id, period, d1, d2, d3, d4, d5, d6, conf, detail, computed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (
-            uuid.uuid4().hex, class_id, str(payload.get("period") or now_iso()[:7]),
-            values.get("d1"), values.get("d2"), values.get("d3"), values.get("d4"), values.get("d5"), values.get("d6"),
-            data["conf"], json.dumps({"reasons": data["reasons"], "mbar": next((item.get("detail", {}).get("Mbar") for item in data["dimensions"] if item["key"] == "D1"), None)}, ensure_ascii=False), now_iso(),
-        ),
+    # 班级级 + 学生级快照都写：学生视图按 student_id 过滤快照。
+    return six_dimension.save_snapshots(
+        db, class_id, period=str(payload.get("period") or ""), timezone=settings.timezone
     )
-    return {"saved": True, "report": data}
 
 
 @router.get("/analysis/classes/{class_id}/target")
@@ -1242,8 +1561,7 @@ def get_analysis_target(class_id: str, db: Database = Depends(get_db)) -> dict:
 
 @router.post("/analysis/classes/{class_id}/target")
 def save_analysis_target(class_id: str, payload: dict, db: Database = Depends(get_db)) -> dict:
-    score = float(payload.get("target_score") or 85)
-    score = max(0.0, min(100.0, score))
+    score = _number(payload, "target_score", 85.0, minimum=0.0, maximum=100.0)
     db.execute(
         "INSERT INTO analysis_targets (class_id, target_score, updated_at) VALUES (?, ?, ?) "
         "ON CONFLICT(class_id) DO UPDATE SET target_score = excluded.target_score, updated_at = excluded.updated_at",
@@ -1262,7 +1580,7 @@ def teacher_profile(settings: Settings = Depends(get_settings), db: Database = D
     """当前登录教师的画像：地区、学制、学科、班级、教材、渠道、任职关系。"""
     if not settings.center_url:
         return {"assignments": [], "classes": [], "subjects": []}
-    data = _center_profile(settings)
+    data = _center_profile(settings,True)
     if not data:
         raise AppError(502, "profile_unreachable", "读取教师画像失败：校内中心不可达")
     permissions.sync(db, data)
@@ -1326,50 +1644,6 @@ def homework_export(set_id: str, db: Database = Depends(get_db), settings: Setti
                     headers={"Content-Disposition": "attachment; filename=homework.docx; filename*=UTF-8''" + quote(filename)})
 
 
-_HOMEWORK_PREWARMED: set[str] = set()
-
-
-def _warm_homework_preview(settings: Settings, data: dict) -> None:
-    set_id = str(data.get("id") or "")
-    if not set_id:
-        return
-    class_name = str(data.get("class_name") or "")
-    cache_key = _homework_preview_cache_key(set_id, data, class_name)
-    if cache_key in _HOMEWORK_PREWARMED:
-        return
-    _HOMEWORK_PREWARMED.add(cache_key)
-
-    def run() -> None:
-        try:
-            payload, filename = homework_file.build_docx({
-                "title": "试卷" if data.get("document_kind") == "exam" else "作业预览",
-                "class_name": class_name,
-                "subject": data.get("subject") or "",
-                "scope": data.get("scope") or "",
-                "extra_scope": data.get("extra_scope") or "",
-                "questions": data.get("questions") or [],
-            })
-            preview_pdf.render_pdf(settings, filename=filename, body=payload, cache_key=cache_key)
-        except Exception:
-            pass
-
-    threading.Thread(target=run, name="homework-preview-warm", daemon=True).start()
-
-
-def _homework_preview_cache_key(set_id: str, data: dict, class_name: str) -> str:
-    fingerprint = {
-        "set": set_id,
-        "kind": data.get("document_kind"),
-        "class": class_name,
-        "subject": data.get("subject"),
-        "scope": data.get("scope"),
-        "extra_scope": data.get("extra_scope"),
-        "questions": data.get("questions") or [],
-    }
-    digest = hashlib.sha256(json.dumps(fingerprint, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()
-    return "homework:" + set_id + ":" + digest
-
-
 @router.get("/homework/sets/{set_id}/preview-pages", dependencies=[Depends(_school_paper_scope)])
 def homework_preview_pages(
     set_id: str,
@@ -1422,7 +1696,7 @@ def _save_analysis_rows(db: Database, student: dict, kind: str, rows: list[dict]
             day = analysis_import.month_day(item.get("date") or item.get("exam_on"), month)
             db.execute(
                 "INSERT INTO analysis_exams (id, class_id, student_id, exam_on, score, full_score, subject, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (uuid.uuid4().hex, class_id, student_id, day, float(item.get("score") or 0), float(item.get("full_score") or 100), str(item.get("subject") or ""), "", stamp),
+                (uuid.uuid4().hex, class_id, student_id, day, float(item.get("score") or 0), _number(item, "full_score", 100.0), str(item.get("subject") or ""), "", stamp),
             )
         elif kind == "behaviors":
             day = analysis_import.month_day(item.get("date") or item.get("day"), month)
@@ -1490,15 +1764,15 @@ def student_six_dimension(student_id: str, settings: Settings = Depends(get_sett
     class_id = str(student["class_id"])
     profile = _center_profile(settings)
     if not _has_identity(db, profile):
-        return six_dimension.report(db, class_id, student_id)
+        return six_dimension.report(db, class_id, student_id, timezone=settings.timezone)
     rows = permissions.assignments(db, profile, class_id)
     if any(row["role"] == "head_teacher" for row in rows):
-        return six_dimension.report(db, class_id, student_id)
+        return six_dimension.report(db, class_id, student_id, timezone=settings.timezone)
     subject = next((row["subject"] for row in rows if row["subject"]), "")
     if not subject:
         from app.core.errors import Forbidden
         raise Forbidden("当前账号没有该班级的学情权限")
-    return six_dimension.report(db, class_id, student_id, subject)
+    return six_dimension.report(db, class_id, student_id, subject, timezone=settings.timezone)
 
 
 @router.post("/analysis/students/{student_id}/manual")
@@ -1541,7 +1815,7 @@ def student_target(student_id: str, db: Database = Depends(get_db)) -> dict:
 
 @router.post("/analysis/students/{student_id}/target")
 def save_student_target(student_id: str, payload: dict, db: Database = Depends(get_db)) -> dict:
-    score = max(0.0, min(100.0, float(payload.get("target_score") or 85)))
+    score = _number(payload, "target_score", 85.0, minimum=0.0, maximum=100.0)
     db.execute(
         "INSERT INTO analysis_student_targets (student_id, target_score, updated_at) VALUES (?, ?, ?) "
         "ON CONFLICT(student_id) DO UPDATE SET target_score = excluded.target_score, updated_at = excluded.updated_at",
@@ -1555,7 +1829,7 @@ def student_six_dimension_report(student_id: str, payload: dict | None = None, s
     student = class_edu.get_student(db, student_id)
     _guard_class(db, settings, str(student["class_id"]), head_only=True)
     class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (str(student["class_id"]),))
-    report = six_dimension.report(db, str(student["class_id"]), student_id)
+    report = six_dimension.report(db, str(student["class_id"]), student_id, timezone=settings.timezone)
     month = str((payload or {}).get("month") or now_iso()[:7])
     payload_bytes, filename = six_report.build(
         report,
@@ -1566,11 +1840,9 @@ def student_six_dimension_report(student_id: str, payload: dict | None = None, s
     path = _report_file_path(settings, student_id, month)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(payload_bytes)
-    return Response(
-        content=payload_bytes,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename)},
-    )
+    base = "/api/analysis/students/" + student_id + "/report"
+    return {"filename": filename, "month": month, "path": str(path),
+            "download_url": base + "/file?month=" + month, "pages_url": base + "/pages?month=" + month}
 
 
 @router.get("/analysis/students/{student_id}/report/file")
@@ -1582,7 +1854,7 @@ def student_saved_report(student_id: str, month: str = Query(default="", max_len
     path = _report_file_path(settings, student_id, key)
     if not path.exists():
         raise NotFound("该月六维报告")
-    filename = "六维学情报告_" + str(student.get("name") or "学生") + "_" + key + ".docx"
+    filename = "学生个体学情分析报告_" + key + ".docx"
     return Response(
         content=path.read_bytes(),
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1591,112 +1863,25 @@ def student_saved_report(student_id: str, month: str = Query(default="", max_len
 
 
 @router.get("/analysis/students/{student_id}/report/pages")
-def student_report_pages(student_id: str, payload: dict | None = None, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+def student_report_pages(student_id: str, month: str = Query(default="", max_length=7), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     student = class_edu.get_student(db, student_id)
     _guard_class(db, settings, str(student["class_id"]), head_only=True)
-    class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (str(student["class_id"]),))
-    report = six_dimension.report(db, str(student["class_id"]), student_id)
-    body, filename = six_report.build(report, student_name=str(student.get("name") or ""), class_name=str(class_row["name"]) if class_row else "", month=now_iso()[:7])
-    return {"count": preview_pdf.page_count(settings, filename=filename, body=body)}
+    path = _report_file_path(settings, student_id, _report_month_key(month))
+    if not path.exists():
+        raise NotFound("该月学情报告")
+    return {"count": preview_pdf.page_count(settings, filename=path.name, body=path.read_bytes())}
 
 
 @router.get("/analysis/students/{student_id}/report/pages/{page_no}")
-def student_report_page(student_id: str, page_no: int, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> Response:
+def student_report_page(student_id: str, page_no: int, month: str = Query(default="", max_length=7), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> Response:
     student = class_edu.get_student(db, student_id)
     _guard_class(db, settings, str(student["class_id"]), head_only=True)
-    class_row = db.query_one("SELECT name FROM org_classes WHERE id = ?", (str(student["class_id"]),))
-    report = six_dimension.report(db, str(student["class_id"]), student_id)
-    body, filename = six_report.build(report, student_name=str(student.get("name") or ""), class_name=str(class_row["name"]) if class_row else "", month=now_iso()[:7])
-    image = preview_pdf.render_page(settings, filename=filename, body=body, page_no=page_no)
+    path = _report_file_path(settings, student_id, _report_month_key(month))
+    if not path.exists():
+        raise NotFound("该月学情报告")
+    image = preview_pdf.render_page(settings, filename=path.name, body=path.read_bytes(), page_no=page_no)
     return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
 
-
-def _test_owner(db, settings):
-    who = state.identity(db,settings)
-    if not who["account"] or not who["school_code"] or (settings.center_url and not state.session(db,settings)["valid"]):
-        return ""
-    return json.dumps([who["school_code"],who["account"]],ensure_ascii=False)
-
-@router.post("/homework/sets/test-publish")
-def test_publish_homework(payload: dict, settings: Settings = Depends(get_settings), db: Database = Depends(get_db)) -> dict:
-    owner = _test_owner(db,settings)
-    if not owner:
-        raise AppError(401,"unauthorized","请先登录本校教师工作台")
-    class_id, subject = payload.get("class_id"), payload.get("subject")
-    if not isinstance(class_id,str) or not class_id or not isinstance(subject,str) or not subject.strip():
-        raise BadRequest("请选择班级和学科")
-    name = db.scalar("SELECT name FROM org_classes WHERE id=? AND deleted_at IS NULL",(class_id,))
-    if settings.center_url:
-        from .homework_processing_routes import homework_profile
-        roles = homework_profile(db,settings,cached=True)["assignments"] or _homework_roles(db,settings)
-    else:
-        roles = permissions.assignments(db,state.identity(db,settings))
-    scope = homework_set.desk_scope(roles)
-    if not name or ((name,"") not in scope and (name,subject) not in scope):
-        raise AppError(403,"forbidden","请选择当前教师任教的班级和学科")
-    if payload.get("student_id") and not db.scalar("SELECT 1 FROM class_edu_students WHERE class_id=? AND id=? AND deleted_at IS NULL",
-                                                  (class_id,payload["student_id"])):
-        raise BadRequest("学生不在所选班级内")
-    return homework_set.save_set(db,payload,test_owner=owner,settings=settings)
-
-@router.post("/homework/reference-answers/prepare")
-def prepare_homework_answers(payload: dict, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
-    subject, class_id = payload.get("subject"), payload.get("class_id")
-    if not isinstance(subject, str) or not subject.strip() or not isinstance(class_id, str) or not class_id:
-        raise BadRequest("请选择班级和学科")
-    name = db.scalar("SELECT name FROM org_classes WHERE id=? AND deleted_at IS NULL", (class_id,))
-    scope = homework_set.desk_scope(_history_roles(db, settings))
-    if not name or ((name, "") not in scope and (name, subject) not in scope):
-        raise AppError(403, "forbidden", "请选择当前教师任教的班级和学科")
-    questions = homework_set._clean_questions(payload.get("questions"), manual_entry=True)
-    completed = homework_set.prepare_reference_answers(db, settings, subject, questions)
-    return {"questions": [{**source, "no": q["no"], "answer": q["answer"], "kind": q["kind"]}
-                          for source, q in zip(payload["questions"], completed)]}
-
-@router.patch("/homework/sets/{set_id}/reference-answers")
-def edit_homework_answers(set_id: str, payload: dict, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
-    paper = homework_set.get_set(db, set_id)
-    _visible_paper(db, settings, paper, allow_cached=True)
-    if paper["document_kind"] not in ("homework","exam") or paper["delivery_state"] not in ("sent", "partial", "recorded"):
-        raise AppError(409, "homework_not_sent", "请选择已发布作业")
-    return homework_set.update_reference_answers(db, set_id, payload.get("answers"))
-
-@router.post("/homework/sets/{set_id}/reference-answers/complete")
-def complete_published_homework_answers(set_id: str, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
-    paper = homework_set.get_set(db, set_id)
-    _visible_paper(db, settings, paper, allow_cached=True)
-    return homework_set.complete_published_answers(db, settings, paper)
-
-@router.get("/homework/default-title")
-def default_homework_title(class_id: str, subject: str, document_kind: str = "homework",
-                           settings: Settings = Depends(get_settings), db: Database = Depends(get_db)):
-    _guard_class(db, settings, class_id, subject=subject)
-    return homework_set.next_title(db, class_id, subject, document_kind, _test_owner(db, settings))
-
-def _desk_roles(db, settings, owner):
-    try:
-        return _homework_roles(db,settings)
-    except AppError as exc:
-        if exc.status not in (502,503,504) or not owner or not db.scalar("SELECT 1 FROM homework_sets WHERE test_owner=? LIMIT 1",(owner,)):
-            raise
-        return []
-
-def _history_roles(db,settings):
-    from .homework_processing_routes import homework_profile
-    try:
-        roles=homework_profile(db,settings)["assignments"] if settings.center_url else _homework_roles(db,settings)
-    except AppError as exc:
-        if exc.status in (401,403):
-            state.delete_meta(db,"homework_publish_profile")
-        if exc.status not in (502,503,504) or not settings.center_url:
-            raise
-        roles=homework_profile(db,settings,cached=True)["assignments"]
-        if not roles:
-            raise AppError(exc.status,"history_permission_unavailable",
-                           "校内中心暂时不可达，当前账号尚无有效的任教缓存。连接学校网络后打开作业发布以同步。") from None
-    if not roles and not settings.center_url:
-        roles=permissions.assignments(db,state.identity(db,settings))
-    return roles
 
 from . import homework_bank, homework_delivery_routes, homework_intake_routes, homework_processing_routes
 

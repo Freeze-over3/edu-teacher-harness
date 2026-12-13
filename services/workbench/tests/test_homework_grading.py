@@ -21,11 +21,14 @@ def _set(client, **overrides):
 
 
 def test_objective_grading_and_history(client):
-    set_id = _set(client)
-    client.post(
+    klass = client.post("/api/class-edu/classes", json={"name": "五年级1班"}).json()
+    student = client.post(f"/api/class-edu/classes/{klass['id']}/students", json={"name": "张三"}).json()
+    set_id = _set(client, class_id=klass["id"])
+    submitted = client.post(
         f"/api/homework/sets/{set_id}/submissions",
-        json={"student_id": "s-1", "answers": [{"no": 1, "answer": "0.9"}, {"no": 2, "answer": "0.7"}]},
+        json={"student_id": student["id"], "answers": [{"no": 1, "answer": "0.9"}, {"no": 2, "answer": "0.7"}]},
     )
+    assert submitted.is_success, submitted.text
     graded = client.post(f"/api/homework/sets/{set_id}/grade")
     assert graded.status_code == 200, graded.text
     assert graded.json()["graded"] == 1

@@ -32,6 +32,7 @@ class MeetingIn(BaseModel):
     participants: str = Field(default="", max_length=2000)
     summary: str = Field(default="", max_length=5000)
     summary_points: list[Any] = Field(default_factory=list)
+    point_due: dict[str, Any] | None = None
     minutes: str = Field(default="", max_length=100000)
     actions: list[Any] = Field(default_factory=list)
 
@@ -45,6 +46,7 @@ class MeetingPatch(BaseModel):
     participants: str | None = Field(default=None, max_length=2000)
     summary: str | None = Field(default=None, max_length=5000)
     summary_points: list[Any] | None = None
+    point_due: dict[str, Any] | None = None
     minutes: str | None = Field(default=None, max_length=100000)
     actions: list[Any] | None = None
 
@@ -76,6 +78,7 @@ def create_meeting(
         participants=payload.participants,
         summary=payload.summary,
         summary_points=payload.summary_points,
+        point_due=payload.point_due,
         minutes=payload.minutes,
         actions=payload.actions,
         timezone=settings.timezone,
@@ -103,6 +106,7 @@ def update_meeting(
         participants=payload.participants,
         summary=payload.summary,
         summary_points=payload.summary_points,
+        point_due=payload.point_due,
         minutes=payload.minutes,
         actions=payload.actions,
         timezone=settings.timezone,

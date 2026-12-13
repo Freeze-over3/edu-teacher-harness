@@ -58,11 +58,12 @@ const exportsObject = loaded.factory((specifier) => {
   return assert.fail(`unexpected module: ${specifier}`)
 })
 assert.equal(typeof exportsObject.apply, 'function')
-assert.deepEqual(exportsObject.inject, ['slots', 'layout', 'sessions', 'uiWorkspace', 'remote', 'remote.commands', 'fileActions', 'contextMenus', 'remote.session', 'remote.officeToPdf'])
+assert.deepEqual(exportsObject.inject, ['slots', 'layout', 'sessions', 'workspaces', 'uiWorkspace', 'remote', 'remote.commands', 'fileActions', 'contextMenus', 'remote.session', 'remote.officeToPdf'])
 
 const registrations = []
 const fakeCtx = {
   sessions: { create: async () => 'session-1', binding: () => undefined },
+  workspaces: { archiveSession: async () => {}, unarchiveSession: async () => {} },
   remote: { commands: { execute: async () => ({ ok: true }) } },
   fileActions: { canSaveAs: false, save: async () => ({ status: 'requested' }) },
   uiWorkspace: {
@@ -104,7 +105,7 @@ assert.deepEqual(
 )
 assert.deepEqual(
   sidebarPanels.map((entry) => entry.options.label()),
-  ['通知中心', '备课共创', '作业中心', '班级育人', '资料中心', '会议记录'],
+  ['通知中心', '备课中心', '作业中心', '班级育人', '资料中心', '会议记录'],
 )
 
 const footerActions = registrations.filter((entry) => entry.options.name === 'sidebar.footer.action')
@@ -128,20 +129,96 @@ for (const panel of sidebarPanels) {
   assert.ok(panel.Component({ size: 20 }), `${panel.options.id} icon did not render`)
 }
 
-// 备课页必须能下载成品，且生成过程留在本页显示进度。
-assert.match(source, /教案与课件/, 'lesson page has no deliverable section')
-assert.match(source, /\/files\//, 'lesson page does not link lesson files')
-assert.match(source, /lessonSteps/, 'lesson page has no step progress')
-assert.match(source, /edu-progress/, 'lesson page has no progress UI')
-assert.match(source, /后台生成中/, 'lesson generation should stay on the page')
-assert.match(source, /提交中…/, 'lesson generation gives no immediate feedback')
-assert.match(source, /sessions\.retain|sessions\.using|retain\(created/, 'background session is not retained, so its binding is unavailable')
-assert.match(source, /cwd: cwd|\{ cwd \}/, 'lesson session is not created in the teacher workspace')
-assert.match(source, /lessonJobListeners/, 'lesson progress is component-local, so switching pages loses it')
-assert.match(source, /collapsed/, 'collapsing progress loses the job instead of hiding it')
+// 通知中心 / 我的待办：单三角展开、旧场景卡左右布局（学校事务/班级事务）、拖拽排序；通知保留高亮。
+assert.match(source, /edu-tri-toggle/, 'notification center has no single caret toggle')
+assert.match(source, /onPointerDown: \(event\) => \{/, 'todos cannot be reordered by dragging')
+assert.match(source, /startPointerDrag/, 'pointer drag helper is missing')
+assert.match(source, /localStorage\.setItem\("edu:todo:order"/, 'todo order is not persisted')
+assert.match(source, /edu-notice-dot/, 'notification unread highlight was not restored')
+assert.match(source, /edu-block-notice/, 'notification highlight card was not restored')
+assert.match(source, /\.edu-todo-groups\{[^}]*grid-template-columns:repeat\(2/, 'todo cards are not two side-by-side cards')
+assert.match(source, /edu-scene-card/, 'todo cards do not reuse the old scene card layout')
+assert.match(source, /\.edu-scene-card\{[^}]*border-left:1px solid/, 'todo card still has the colored left stripe override')
+assert.match(source, /todoGroupOf/, 'todo grouping helper is missing')
+assert.match(source, /\["school", "学校事务"\]/, 'school todo card is missing')
+assert.match(source, /\["class", "班级事务"\]/, 'class todo card is missing')
+assert.doesNotMatch(source, /日常待办|无日期待办/, 'old daily/undated grouping should be gone')
+assert.match(source, /\.edu-memo-calendar\{[^}]*height:288px/, 'memo card should have a fixed, compact height')
+assert.match(source, /\.edu-memo-due\{[^}]*24px \* 4/, 'memo due list should show at most four rows')
+assert.match(source, /\.edu-scene-list\{[^}]*4 \* 72px/, 'todo cards should show at most four rows')
+assert.match(source, /\.edu-memo-due\{[^}]*background:transparent/, 'memo due list should have no background fill')
+assert.match(source, /edu-memo-text/, 'memo due item has no done styling hook')
+assert.match(source, /\.edu-memo-editor textarea\{[^}]*height:50%/, 'memo textarea default height is not halved')
+assert.match(source, /sortByOrder/, 'memo todos should be reorderable')
+assert.match(source, /is-notify/, 'notification center has no no-scrollbar marker')
+assert.match(source, /\.edu-page\.is-notify \.edu-body::-webkit-scrollbar\{display:none/, 'notification center scrollbar is still visible')
+assert.doesNotMatch(source, /共性短板|数据门禁|结构分布/, 'class analysis still shows the removed cards')
+assert.doesNotMatch(source, /hoverStudent|const hoverCard|onStageMove|setHover/, 'student hover popup is still wired')
+assert.doesNotMatch(source, /\+ 新建待办/, 'global new-todo button is still rendered')
+assert.doesNotMatch(source, /className: "edu-radar-risk"/, 'student analysis detail cards are still rendered')
+assert.match(source, /k12-student-analysis/, 'class analysis does not load the k12-student-analysis skill')
+assert.match(source, /async function runPrompt\(lines, options\)/, 'silent generation helper is missing')
+assert.doesNotMatch(source, /ui\.startSession\(undefined, \{ prompt, whenDraftExists/, 'report generation still opens a chat draft')
+assert.match(source, /score-diagnosis/, 'score diagnosis skill is missing')
+assert.match(source, /present 交付该文件/, 'report prompts do not require native file delivery')
+assert.match(source, /archiveSession\(created\)/, 'silent generation sessions are not archived out of the session list')
+assert.match(source, /REPORT_TASKS = new Map\(\)/, 'report progress is not kept across page switches')
+assert.match(source, /useReportTask\(/, 'report progress hook is missing')
+assert.match(source, /function ReportDocCard\(/, 'report file card is missing')
+assert.doesNotMatch(source, /unarchiveSession\(created\)/, 'silent generation still unarchives the session')
+assert.doesNotMatch(source, /openSession\(created\)/, 'silent generation still opens a session view')
+assert.doesNotMatch(source, /h\(ReportFileCard, \{ file:/, 'plugin still draws its own report file card')
+assert.match(source, /h\(ReportDocCard,/, 'shared report doc card is not used')
+assert.match(source, /报告已生成/, 'report completion message is missing')
+assert.ok((source.match(/runPrompt\([^)]*\{ taskKey:/g) || []).length >= 1, 'progress bar is not wired to report flow')
+assert.match(source, /\.edu-iframe-analysis \.edu-radar-label\{font-size:13\.5px\}/, 'overview radar labels are not enlarged')
+assert.match(source, /\["cocreate", "备课中心", LessonCocreateTab\]/, 'sidebar still says 备课共创')
+assert.match(source, /"将勾选加入待办"/, 'meeting merged todo dropdown missing')
+assert.match(source, /className: "edu-point-due"/, 'meeting point due date input missing')
+assert.match(source, /point_due/, 'meeting point due field is not persisted')
+assert.match(source, /\[\["school", "学校事务"\], \["class", "班级事务"\], \["memo", "个人备忘录"\]\]/, 'meeting todo targets are not school/class/memo')
+assert.match(source, /addPickedPoints\(key\)/, 'meeting todo dropdown handler missing')
+assert.match(source, /edu:memo:" \+ todayIso/, 'meeting memo target is not written to the local memo store')
+assert.match(source, /\.edu-template-element\{[^}]*font-size:13px/, 'template element chips are not prominent')
+assert.match(source, /hHd-Xa_collapsed \.hHd-Xa_panelRow\.hHd-Xa_panelActive\{background:rgba\(215,16,25/, 'collapsed active sidebar box is not deepened')
+assert.match(source, /\[data-slot="sidebar"\] \.hHd-Xa_panelRow\.hHd-Xa_panelActive::before\{display:none!important\}/, 'active sidebar item still shows the left vertical bar')
+assert.match(source, /hHd-Xa_collapsed \.hHd-Xa_panelRow\.hHd-Xa_panelActive\{background:rgba\(215,16,25,\.06\)/, 'collapsed active frame is not subtle')
+assert.match(source, /\.cubgiG_seat\{display:none!important\}/, 'conversation hero preset dropdown is still visible')
+// 卡片倾斜效果已按 2026-12-12 的意见整体移除，这里反向锁住，避免又被加回来
+assert.doesNotMatch(source, /perspective\(900px\) rotateX/, 'global card tilt effect came back')
+assert.doesNotMatch(source, /--edu-rx/, 'card tilt variables came back')
+assert.match(source, /onClick: \(\) => \{ if \(onOpenAnalysis\) onOpenAnalysis\(\); \} \}, "班级学情"/, 'class analysis entry should stay enabled')
+assert.doesNotMatch(source, /edu-report-generate", onClick: \(\) => \{\}/, 'student analysis report button is still a no-op')
+assert.doesNotMatch(source, /btn-dark", onClick: \(\) => \{\} \}, "个体成绩诊断"/, 'individual diagnosis button is still a no-op')
+assert.match(source, /edu-cocreate-chat-avatar", style: \{ background: "#000" \}, "aria-hidden": "true"/, 'chat header avatar should be a plain black square')
+assert.doesNotMatch(source, /edu-cocreate-chat-avatar" \}, "AI"/, 'chat header avatar still shows AI text')
+assert.doesNotMatch(source, /onClick: \(\) => \{\} \}, "生成详细学情报告"/, 'detailed report button is still a no-op')
+assert.match(source, /disabled: busy \|\| !setup\.topic\.trim\(\) \|\| !setup\.class_id, onClick: create/, 'cocreate start button should be restored')
+assert.match(source, /disabled: busy \|\| isPending\("generate"\) \|\| \(blockingChecks\.length > 0 && !override\), onClick: generate/, 'cocreate export button should be restored')
+assert.match(source, /edu-cocreate-chat-avatar/, 'AI badge in chat was not restored')
+assert.doesNotMatch(source, /只记录 AI 提问与教师回答|记录中|AI 先问再写|忽略并记录/, 'removed chat copies/buttons came back')
+assert.doesNotMatch(source, /查看全部 →|去处理 →/, 'notification center still shows the removed extra entrances')
+
+// 备课共创：课型按学科自适应、文体自动识别、7 节流程、文件类型筛选与右键菜单。
+assert.match(source, /CO_CREATE_LESSON_TYPES_BY_SUBJECT/, 'lesson types are not subject-aware')
+assert.match(source, /"语文": \["新授", "复习", "习题", "写作", "阅读"\]/, 'chinese subject still offers experiment lesson type')
+assert.match(source, /lessonTypesForSubject/, 'lesson type options are not derived from subject')
+assert.match(source, /classDisplay/, 'class selector does not show subject with class')
+assert.doesNotMatch(source, /"co-course-type"/, 'course type is still a teacher parameter')
+assert.doesNotMatch(source, /"co-textbook"/, 'textbook still appears in the cocreate setup')
+assert.match(source, /CO_CREATE_FILE_FILTERS/, 'recent lessons have no file type filter')
+assert.match(source, /co-file-type/, 'cocreate setup has no file type dropdown')
+assert.match(source, /aspect-ratio:1\/1/, 'add-section button is not sized like a square')
+assert.match(source, /edu-template-remove/, 'inline template element entrance is missing')
+assert.match(source, /edu-item-elements/, 'inline template element area is missing')
+assert.doesNotMatch(source, /edu-lesson-menu/, 'template element actions should stay inline, not in a context menu')
+assert.match(source, /\[1, 2, 10, 11\]/, 'auto sections still show in the teacher flow')
+assert.match(source, /·问答/, 'section header does not read like 教学目标·问答')
+assert.match(source, /（AI生成）/, 'draft header does not repeat the section name')
+assert.match(source, /cleanGeneratedText/, 'generated content is not cleaned of warning markers')
+assert.doesNotMatch(source, /初稿 v|长按环节可拖动排序/, 'cocreate still shows the removed draft label or microcopy')
 assert.match(source, /pickDirectory\(\)/, 'settings tab does not call the DSH directory picker')
 assert.match(source, /"基础"/, 'settings tab does not explain required capability packs')
-assert.doesNotMatch(source, /\/export\.docx/, 'lesson panel still links a cloud-side format conversion')
 
 // 检索合并：个人（本机）+ 公共/校本（校内中心），并在中心不可用时明说。
 assert.match(source, /\/edu\/api\/knowledge\/search/, 'knowledge tab does not search through the merged endpoint')
@@ -153,14 +230,10 @@ assert.match(source, /batch-confirm/, 'confirm panel has no batch confirmation')
 assert.match(source, /acknowledge_risk/, 'confirm panel does not ask for risk acknowledgement')
 assert.match(source, /30 秒内可撤销/, 'confirm panel does not explain the undo window')
 
-// 课程文件分别确认后才能下载。
-assert.match(source, /确认此文件/, 'lesson page has no per-file confirmation')
-assert.match(source, /confirmed_at/, 'lesson page does not show file confirmation state')
-
 // 会议记录：纪要存在本机，页面要能直接读本机会议的增删改查端点，并显示待办。
 assert.match(source, /\/api\/meetings/, 'meeting page does not call the local meetings endpoint')
 assert.match(source, /待办/, 'meeting page does not show action items')
 
 console.log(
-  'client bundle OK: teaching panels with sidebar entries; per-file lesson confirmation; merged knowledge search; meeting minutes',
+  'client bundle OK: teaching panels with sidebar entries; cocreate 7-section flow; notification center and todos; merged knowledge search; meeting minutes',
 )

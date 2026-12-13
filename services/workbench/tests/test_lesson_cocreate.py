@@ -2,6 +2,46 @@
 
 from __future__ import annotations
 
+import json
+
+import pytest
+
+from app.domain.teaching import lesson_cocreate
+
+
+@pytest.fixture(autouse=True)
+def fake_model(monkeypatch):
+    """逐节问题改由模型生成后，本文件所有用例都用一个确定性的假模型。"""
+
+    def fake(settings, system, prompt, max_tokens=1600):
+        if "请从下列文章类型" in prompt:
+            return "叙事类现代文"
+        if "当前环节" in prompt:
+            return json.dumps([
+                {"text": "这个环节想让学生完成什么可观察的动作？", "options": ["先说出依据再下判断", "圈出关键句再回答"]},
+                {"text": "你希望看到什么证据，判断这个环节完成？", "options": ["能说出依据句", "能独立完成练习"]},
+            ], ensure_ascii=False)
+        if "请写 2–4 段短初稿" in prompt:
+            return "第一段：学生先独立圈画。\n\n第二段：教师只追问依据。"
+        if "请按四段要求分析" in prompt:
+            return json.dumps({
+                "understood": "我理解到的修改点。",
+                "good": ["保住了学生动作"],
+                "risk": ["可能仍然讲得多"],
+                "options": [{"text": "把修改落成学生动作", "benefit": "可检查", "cost": "多写一句标准"}],
+            }, ensure_ascii=False)
+        if "affected" in prompt:
+            return json.dumps({"affected": True, "reason": "环节与教案结构相关", "suggestions": ["补一条学生动作"]}, ensure_ascii=False)
+        if "原问题" in prompt:
+            return json.dumps({"question": "换一种问法：这个环节的关键动作是什么？", "options": ["先圈画再回答", "直接说出依据"]}, ensure_ascii=False)
+        if "润色" in prompt:
+            return "学生独处时动脑；我讲多了；明天先删一段讲解。"
+        if "请向教师详细解释这个问题" in prompt:
+            return "这道题想确认学生在这个环节的可观察动作。"
+        return "已完成。"
+
+    monkeypatch.setattr(lesson_cocreate, "_llm_text", fake)
+
 
 def _create(client):
     response = client.post("/api/lesson-cocreate", json={
@@ -498,3 +538,31 @@ def test_teacher_answer_can_be_supplemented_with_text(client):
     assert supplemented.status_code == 200, supplemented.text
     restored = next(item for item in supplemented.json()["sections"] if item["id"] == 3)["questions"][0]
     assert "再补一句依据" in restored["answer"]["text"]
+
+
+def test_recent_lessons_report_file_types(client):
+    state = _create(client)
+    listed = client.get("/api/lesson-cocreate").json()["items"]
+    item = next(entry for entry in listed if entry["id"] == state["id"])
+    assert item["file_types"] == []
+    generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={
+        "override": True, "override_reason": "文件类型测试",
+    })
+    assert generated.status_code == 200, generated.text
+    listed = client.get("/api/lesson-cocreate").json()["items"]
+    item = next(entry for entry in listed if entry["id"] == state["id"])
+    assert item["file_types"] == ["教案"]
+
+
+def test_file_type_is_stored_and_validated(client):
+    slides = _create(client) if False else client.post("/api/lesson-cocreate", json={
+        "topic": "观沧海", "file_type": "幻灯片",
+    })
+    assert slides.status_code == 200, slides.text
+    assert slides.json()["meta"]["file_type"] == "幻灯片"
+    default = client.post("/api/lesson-cocreate", json={"topic": "观沧海"})
+    assert default.status_code == 200, default.text
+    assert default.json()["meta"]["file_type"] == "教案"
+    bad = client.post("/api/lesson-cocreate", json={"topic": "观沧海", "file_type": "音频"})
+    assert bad.status_code == 400, bad.text
+    assert bad.json()["error"]["code"] == "bad_file_type"

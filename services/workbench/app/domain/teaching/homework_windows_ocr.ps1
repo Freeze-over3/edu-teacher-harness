@@ -1,4 +1,4 @@
-param([string]$InputImage)
+param([string]$InputImage, [switch]$Layout, [string]$Language, [switch]$Batch)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null=[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
@@ -13,13 +13,32 @@ function AwaitResult($Operation,$ResultType) {
     $task.GetAwaiter().GetResult()
 }
 $ocr=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-$file=AwaitResult ([Windows.Storage.StorageFile]::GetFileFromPathAsync($InputImage)) ([Windows.Storage.StorageFile])
-$stream=AwaitResult ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
-try {
-    $decoder=AwaitResult ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-    $bitmap=AwaitResult ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-    try { $result=AwaitResult ($ocr.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult]) }
-    finally { $bitmap.Dispose() }
-} finally { $stream.Dispose() }
-[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false)
-$result.Lines | ForEach-Object { $_.Text }
+if ($Language) {
+    $lang = [Windows.Globalization.Language,Windows.Globalization,ContentType=WindowsRuntime]::new($Language)
+    $override = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)
+    if ($override) { $ocr = $override }
+}
+$images = if ($Batch) { Get-Content -LiteralPath $InputImage -Encoding UTF8 } else { $InputImage }
+foreach ($image in $images) {
+    $file=AwaitResult ([Windows.Storage.StorageFile]::GetFileFromPathAsync($image)) ([Windows.Storage.StorageFile])
+    $stream=AwaitResult ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+    try {
+        $decoder=AwaitResult ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+        $bitmap=AwaitResult ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+        try { $result=AwaitResult ($ocr.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult]) }
+        finally { $bitmap.Dispose() }
+    } finally { $stream.Dispose() }
+    [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false)
+    if ($Layout) {
+        $lines = @(foreach ($line in $result.Lines) {
+            $words = @(foreach ($word in $line.Words) {
+                $box = $word.BoundingRect
+                ,@($word.Text, $box.X, $box.Y, $box.Width, $box.Height)
+            })
+            @{words = $words}
+        })
+        ConvertTo-Json -InputObject $lines -Depth 5 -Compress
+    } else {
+        $result.Lines | ForEach-Object { $_.Text }
+    }
+}

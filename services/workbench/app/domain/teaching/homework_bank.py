@@ -12,7 +12,7 @@ from app.core.db import Database
 from app.core.errors import AppError, BadRequest, Conflict, Unauthorized
 from app.domain import state
 from app.domain.homework_bank_queries import browse_page
-from app.domain.teaching.homework_set import _clean_questions
+from app.domain.teaching.homework_set import clean_questions
 
 router = APIRouter(prefix="/homework", tags=["homework"])
 
@@ -26,47 +26,98 @@ def identity(db: Database = Depends(get_db), settings: Settings = Depends(get_se
     return who["school_code"], who["account"]
 
 
-def school_call(request, db, settings, payload=None, *, importing=False, query=None, suffix=""):
-    token = state.session(db, settings)
-    if not token["valid"]:
-        raise Unauthorized("使用校级题库需要有效的校内登录")
-    center = request.app.state.center
-    path = "/api/homework/shared-questions" + ("/import" if importing else suffix)
-    if payload is None:
-        result = center.get(path, token["token"], params=query) if query is not None else center.get(path, token["token"])
-    else:
-        result = center.post(path, token["token"], json=payload)
-    reason = result.error or ""
-    missing = reason == "校内中心返回 404" or reason.endswith("（not_found）")
-    old_filter = (suffix == "/browse" and result.ok and query.get("question_type")
-                  and isinstance(result.data, dict) and result.data.get("question_type") != query["question_type"])
-    if payload is None and suffix in ("/browse","/candidates") and (missing or old_filter):
-        # 2.0 原始中心的基础 GET 已按令牌限定本校。只在本次读取内使用旧接口返回的题目。
-        rows = school_call(request, db, settings).get("items")
-        if not isinstance(rows, list) or not all(isinstance(q, dict) and isinstance(q.get("stem"), str) and isinstance(q.get("subject"), str) for q in rows):
-            raise AppError(502, "school_bank_format", "校内中心返回的共享题目格式不正确。")
-        if suffix == "/candidates":
-            return {"items": [q for q in rows if q["subject"] == query["subject"]], "next_after": None}
-        snapshot = Database(":memory:")
+SCHOOL_SOURCE = "校级共享题库"
+
+
+def _school_result(result):
+    if result.ok and isinstance(result.data, dict):
+        return result.data
+    reason = result.error or "暂时无法连接校内中心"
+    for status, code in ((401,"unauthorized"),(403,"forbidden"),(429,"rate_limited")):
+        if reason == f"校内中心返回 {status}" or reason.endswith(f"（{code}）"):
+            raise AppError(status, code, reason)
+    if reason == "校内中心返回 404":
+        raise AppError(503, "school_bank_unavailable", "校内中心尚未开通共享题库，暂时无法读取学校题目。可切换到个人题库，或联系学校管理员。")
+    raise AppError(503, "school_bank_unavailable", "校内资料暂不可用：" + reason)
+
+
+def _school_questions(center, token):
+    # 检索只返回片段。先按教师权限列校内目录，再读取可见题库的完整正文。
+    def read(path):
+        result = center.get(path, token)
+        if not result.ok and result.error in ("校内中心返回 502", "校内中心不可达：ConnectTimeout", "校内中心不可达：ConnectError"):
+            result = center.get(path, token)
+        return _school_result(result)
+
+    docs = read("/api/kb/documents?corpus=school&limit=500").get("items")
+    if not isinstance(docs, list):
+        raise AppError(502, "school_bank_format", "校内资料目录格式不正确。")
+    rows = {}
+    for doc in docs:
+        if (not isinstance(doc,dict) or doc.get("corpus")!="school" or doc.get("status")!="active"
+                or doc.get("permission") not in ("school","public") or doc.get("source")!=SCHOOL_SOURCE):
+            continue
+        key = doc.get("id")
+        if not isinstance(key,str) or not key.replace("-","").replace("_","").isalnum():
+            raise AppError(502, "school_bank_format", "共享题库资料编号无效。")
+        detail = read(f"/api/kb/documents/{key}/read")
+        if detail.get("id")!=key or detail.get("zone")!="school":
+            raise AppError(502, "school_bank_format", "共享题库与校内资料不一致。")
         try:
-            snapshot.execute("CREATE TABLE shared(subject TEXT, grade TEXT, stem TEXT, answer TEXT, question TEXT)")
-            with snapshot.transaction() as conn:
-                conn.executemany("INSERT INTO shared VALUES(?,?,?,?,?)", (
-                    (q["subject"],q.get("grade") or "",q["stem"],q.get("answer") or "",json.dumps(q,ensure_ascii=False)) for q in rows))
-            return browse_page(snapshot, "shared", "1=1", (), **query)
-        finally:
-            snapshot.close()
-    if not result.ok or not isinstance(result.data, dict):
-        reason = result.error or "暂时无法连接校内中心"
-        for status, code in ((401,"unauthorized"),(403,"forbidden"),(429,"rate_limited")):
-            if reason == f"校内中心返回 {status}" or reason.endswith(f"（{code}）"):
-                raise AppError(status, code, reason)
-        if "404" in reason:
-            if payload is None:
-                raise AppError(503, "school_bank_unavailable", "校内中心尚未开通共享题库，暂时无法读取学校题目。可切换到个人题库，或联系学校管理员。")
-            reason = "请在校内中心部署共享题库接口（含试卷导入去重）"
-        raise AppError(503, "school_bank_unavailable", "校级题库暂不可用：" + reason)
-    return result.data
+            data = json.loads(detail["body"])
+            subject, grade = data["subject"], data.get("grade","")
+            if not isinstance(subject,str) or not subject.strip() or not isinstance(grade,str):
+                raise ValueError
+            questions = clean_questions(data["questions"])
+        except (ValueError, KeyError, TypeError, BadRequest) as exc:
+            raise AppError(502, "school_bank_format", "校内共享题库缺少完整的学科或题目。") from exc
+        for q in questions:
+            rows.setdefault((subject,grade,q["stem"]), {**q, "subject":subject, "grade":grade, "pool":"school",
+                "editable":False, "source":doc.get("title") or SCHOOL_SOURCE, "source_scope":str(data.get("scope") or "")})
+    return rows
+
+
+def school_call(request, db, settings, payload=None, *, importing=False, query=None, suffix=""):
+    session = state.session(db, settings)
+    if not session["valid"]:
+        raise Unauthorized("使用校级题库需要有效的校内登录")
+    center, token = request.app.state.center, session["token"]
+    # 全部题库分页时只在同一次教师请求内复用目录，避免跨账号或跨请求缓存。
+    cache = getattr(request, "state", None)
+    entries = getattr(cache, "school_questions", None)
+    if entries is None:
+        entries = _school_questions(center, token)
+        if cache is not None:
+            cache.school_questions = entries
+    if payload is not None:
+        subject, grade = payload["subject"], payload["grade"]
+        if payload.get("previous"):
+            raise BadRequest("校内共享题目由资料中心审核，不能直接修改。")
+        unique = {q["stem"]:q for q in payload["questions"] if (subject,grade,q["stem"]) not in entries}
+        result = {"saved":0,"duplicates":len(payload["questions"])-len(unique),"submitted":len(unique)}
+        if unique:
+            topic = payload.get("scope") or next(iter(unique.values())).get("knowledge_point") or ""
+            content = {"subject":subject,"grade":grade,"scope":topic,"questions":list(unique.values())}
+            title = " · ".join(filter(None,[SCHOOL_SOURCE,grade+subject,topic,f"{len(unique)} 题"]))
+            receipt = _school_result(center.post("/api/kb/submissions", token, json={
+                "corpus":"school","source":SCHOOL_SOURCE,"title":title[:200],"body":json.dumps(content,ensure_ascii=False)}))
+            if not receipt.get("id") or receipt.get("status")!="pending":
+                raise AppError(502,"school_submission_unknown","未收到校内资料审核回执，请在资料中心核对投稿。")
+        return result
+    rows = list(entries.values())
+    if suffix == "/candidates":
+        return {"items":[q for q in rows if q["subject"]==query["subject"]], "next_after":None}
+    if suffix != "/browse":
+        return {"items":rows}
+    snapshot = Database(":memory:")
+    try:
+        snapshot.execute("CREATE TABLE shared(subject TEXT, grade TEXT, stem TEXT, answer TEXT, question TEXT)")
+        with snapshot.transaction() as conn:
+            conn.executemany("INSERT INTO shared VALUES(?,?,?,?,?)", (
+                (q["subject"],q["grade"],q["stem"],q["answer"],json.dumps(q,ensure_ascii=False)) for q in rows))
+        return browse_page(snapshot, "shared", "1=1", (), **query)
+    finally:
+        snapshot.close()
 
 
 @router.get("/figures/{key}")
@@ -104,10 +155,9 @@ def import_private(conn, account, subject, grade, questions, source_scope=""):
     return {"saved":saved,"duplicates":len(questions)-saved}
 
 
-@router.post("/bank")
-def save_questions(payload: dict, request: Request, account=Depends(identity), db: Database = Depends(get_db),
-                   settings: Settings = Depends(get_settings)):
-    questions = _clean_questions(payload.get("questions"))
+def save_questions_impl(payload: dict, request: Request, account, db: Database, settings: Settings) -> dict:
+    """保存题目到个人/校级题库：路由与"回收历史套题"共用同一段逻辑。"""
+    questions = clean_questions(payload.get("questions"))
     subject = str(payload.get("subject") or "").strip()
     grade = str(payload.get("grade") or "").strip()
     if not subject or len(subject) > 32 or len(grade) > 32:
@@ -116,7 +166,7 @@ def save_questions(payload: dict, request: Request, account=Depends(identity), d
         op=homework_figures.share if payload.get("pool")=="school" else homework_figures.get
         op(db,account,key,request.app.state.center,state.session(db,settings)["token"])
     if payload.get("pool") == "school":
-        return school_call(request, db, settings, {"subject": subject, "grade": grade, "questions": questions, "previous":payload.get("previous")},
+        return school_call(request, db, settings, {"subject": subject, "grade": grade, "questions": questions, "scope":str(payload.get("scope") or payload.get("source_scope") or "")[:500], "previous":payload.get("previous")},
                            importing=payload.get("import_only") is True)
     if payload.get("pool", "private") != "private":
         raise BadRequest("请选择个人或校级题库")
@@ -143,13 +193,19 @@ def save_questions(payload: dict, request: Request, account=Depends(identity), d
     return {"saved": len(questions)}
 
 
+@router.post("/bank")
+def save_questions(payload: dict, request: Request, account=Depends(identity), db: Database = Depends(get_db),
+                   settings: Settings = Depends(get_settings)):
+    return save_questions_impl(payload, request, account, db, settings)
+
+
 @router.get("/bank/completed-sets")
 def completed_sets(db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
     from .routes import _history_roles,_test_owner
     from .homework_set import desk_scope
     scope = desk_scope(_history_roles(db, settings))
     rows = db.query("""SELECT s.id,s.scope,s.subject,c.name AS class_name,c.grade AS grade
-                       FROM homework_sets s JOIN org_classes c ON c.id=s.class_id WHERE (s.test_owner='' OR s.test_owner=?) AND c.deleted_at IS NULL
+                       FROM homework_sets s JOIN org_classes c ON c.id=s.class_id WHERE s.status!='cancelled' AND (s.test_owner='' OR s.test_owner=?) AND c.deleted_at IS NULL
                        AND EXISTS(SELECT 1 FROM homework_submissions g WHERE g.set_id=s.id)
                        AND NOT EXISTS(SELECT 1 FROM homework_submissions g WHERE g.set_id=s.id AND g.grade_status<>'confirmed')
                        ORDER BY s.created_at DESC""",(_test_owner(db,settings),))
@@ -167,8 +223,8 @@ def recover_set(set_id: str, request: Request, account=Depends(identity), db: Da
     for q in questions:
         if not q.get("source"):
             q["source"] = (completed["scope"] or "历史套题")[:300]
-    return save_questions({"subject":completed["subject"],"grade":completed["grade"],"questions":questions},
-                          request,account,db,settings)
+    return save_questions_impl({"subject":completed["subject"],"grade":completed["grade"],"questions":questions},
+                               request,account,db,settings)
 
 
 @router.get("/templates")
@@ -180,7 +236,7 @@ def templates(account=Depends(identity), db: Database = Depends(get_db)):
 
 @router.post("/templates")
 def save_template(payload: dict, account=Depends(identity), db: Database = Depends(get_db)):
-    questions = _clean_questions(payload.get("questions"))
+    questions = clean_questions(payload.get("questions"))
     title = str(payload.get("title") or "").strip()
     subject = str(payload.get("subject") or "").strip()
     if not title or len(title) > 120 or len(subject) > 32:

@@ -10,8 +10,7 @@
 
 const DEFAULT_LOCAL = 'http://127.0.0.1:8811'
 
-import { stat } from 'node:fs/promises'
-import { extname, isAbsolute, relative, resolve } from 'node:path'
+import { isAbsolute, relative, resolve } from 'node:path'
 
 /** @type {string} */
 export const name = 'edu-tools'
@@ -60,32 +59,6 @@ async function call(method, path, body) {
     throw new Error(message)
   }
   return data
-}
-
-const ATTACH_TYPES = {
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-}
-const MAX_ATTACH = 20 * 1024 * 1024
-
-/**
- * 把会话里生成的教案/课件登记到课程包：只接受教师工作区里的文件。
- * @param args - `{ plan_id, path }`；path 相对工作区。
- * @returns 本机文件记录。
- */
-async function attachLessonFile(args) {
-  const planId = required(args, 'plan_id')
-  const path = required(args, 'path')
-  const base = resolve(process.env.EDU_WORKSPACE_ROOT || process.cwd())
-  // 相对路径按工作区解析；绝对路径也接受，但必须落在工作区内——
-  // 模型两种写法都常见，拒绝一种只会让它多绕一步。
-  const target = resolve(base, path)
-  const rel = relative(base, target)
-  if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new Error('文件必须位于教师工作区内')
-  if (!ATTACH_TYPES[extname(target).toLowerCase()]) throw new Error('只接受 .docx 教案与 .pptx 课件')
-  const info = await stat(target)
-  if (info.size > MAX_ATTACH) throw new Error('文件超过 20 MB')
-  return call('POST', `/api/lesson-plans/${encodeURIComponent(planId)}/files`, { path: target })
 }
 
 /** 图片读取与教案附件共用同一条边界：文件必须落在教师工作区内，防止模型借 OCR 读取任意本机文件。 */
@@ -174,12 +147,12 @@ const SPECS = [
   {
     name: 'edu_publish_to_school',
     description:
-      '把教师确认过的教案或会议纪要提交到校本库审核。只提交，不直接共享；管理员通过后才进入校本库。',
+      '把教师确认过的作业讲评稿或会议纪要提交到校本库审核。只提交，不直接共享；管理员通过后才进入校本库。',
     parameters: {
       type: 'object',
       properties: {
-        source: { type: 'string', enum: ['lesson', 'homework', 'meeting'], description: '要共享的是课程包、作业讲评稿还是会议纪要' },
-        id: { type: 'string', description: '课程包 id 或会议 id' },
+        source: { type: 'string', enum: ['homework', 'meeting'], description: '要共享的是作业讲评稿还是会议纪要' },
+        id: { type: 'string', description: '作业 id 或会议 id' },
       },
       required: ['source', 'id'],
       additionalProperties: false,
@@ -357,85 +330,6 @@ const SPECS = [
       additionalProperties: false,
     },
     run: (args) => call('POST', '/api/homework/sets/' + encodeURIComponent(args.set_id) + '/confirm', {}),
-  },
-  {
-    name: 'edu_lesson_plan_spec',
-    description: '返回课程包的结构规范：允许的内容块、字段、最小值与校验规则。写课程包前先调用。',
-    parameters: { type: 'object', properties: {}, additionalProperties: false },
-    run: () => call('GET', '/api/lesson-plans/spec'),
-  },
-  {
-    name: 'edu_list_lesson_plans',
-    description: '列出教师已提交的课程包（最新在前），含版本、状态与成品文件数。',
-    parameters: {
-      type: 'object',
-      properties: { limit: { type: 'integer', minimum: 1, maximum: 200 } },
-      additionalProperties: false,
-    },
-    run: (args) => call('GET', `/api/lesson-plans?limit=${Number(args.limit || 20)}`),
-  },
-  {
-    name: 'edu_get_lesson_plan',
-    description: '按课程包 id 读取内容，可指定历史版本。',
-    parameters: {
-      type: 'object',
-      properties: {
-        plan_id: { type: 'string' },
-        version: { type: 'integer', minimum: 1 },
-      },
-      required: ['plan_id'],
-      additionalProperties: false,
-    },
-    run: (args) => {
-      const suffix = args.version ? `?version=${Number(args.version)}` : ''
-      return call('GET', `/api/lesson-plans/${encodeURIComponent(required(args, 'plan_id'))}${suffix}`)
-    },
-  },
-  {
-    name: 'edu_save_lesson_plan',
-    description: '提交一份课程包。文档会被规范化并校验；返回标题、版本号与校验提示。',
-    parameters: {
-      type: 'object',
-      properties: {
-        document: { type: 'object', description: '课程包文档：{meta:{...}, blocks:[...]}' },
-        title: { type: 'string' },
-      },
-      required: ['document'],
-      additionalProperties: false,
-    },
-    run: (args) => call('POST', '/api/lesson-plans', { document: args.document, title: args.title }),
-  },
-  {
-    name: 'edu_confirm_lesson_plan',
-    description: '确认课程包当前版本：三项人工核对必须全部给齐，确认后状态变为 confirmed。',
-    parameters: {
-      type: 'object',
-      properties: {
-        plan_id: { type: 'string' },
-        manual_checks: { type: 'array', items: { type: 'string' } },
-        note: { type: 'string' },
-      },
-      required: ['plan_id', 'manual_checks'],
-      additionalProperties: false,
-    },
-    run: (args) => call('POST', `/api/lesson-plans/${encodeURIComponent(required(args, 'plan_id'))}/confirm`, {
-      checks: { manual: args.manual_checks },
-      note: args.note || '',
-    }),
-  },
-  {
-    name: 'edu_attach_lesson_file',
-    description: '把教师工作区里的 .docx 教案或 .pptx 课件登记到课程包，备课页即可下载；文件留在本机。',
-    parameters: {
-      type: 'object',
-      properties: {
-        plan_id: { type: 'string' },
-        path: { type: 'string', description: '相对教师工作区的文件路径' },
-      },
-      required: ['plan_id', 'path'],
-      additionalProperties: false,
-    },
-    run: (args) => attachLessonFile(args),
   },
   {
     name: 'edu_request_confirmation',

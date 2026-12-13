@@ -27,7 +27,7 @@ def sync(request,db,settings,scope,set_id=None):
     rows=db.query(f"""WITH allowed(class_name,subject) AS (VALUES {values})
         SELECT s.id set_id,c.name class_name,s.subject,COUNT(*) papers,SUM(g.total_score) score,SUM(g.max_score) maximum
         FROM homework_sets s JOIN homework_submissions g ON g.set_id=s.id JOIN org_classes c ON c.id=s.class_id
-        WHERE s.test_owner='' AND g.grade_published_at!='' AND c.deleted_at IS NULL AND EXISTS(SELECT 1 FROM allowed a WHERE a.class_name=c.name
+        WHERE s.status!='cancelled' AND s.test_owner='' AND g.grade_published_at!='' AND c.deleted_at IS NULL AND EXISTS(SELECT 1 FROM allowed a WHERE a.class_name=c.name
         AND (a.subject='' OR a.subject=s.subject)){where} GROUP BY s.id""",params)
     for i in range(0,len(rows),500):
         call(request,db,settings,"/sync",{"items":rows[i:i+500]})

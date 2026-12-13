@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import base64
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from app.api.deps import get_db, get_settings
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import BadRequest, NotFound
+from app.domain.lesson_prep import preview_pdf
+from app.domain import state as app_state
 from app.domain.teaching import lesson_cocreate
 
 router = APIRouter(prefix="/api", tags=["lesson-cocreate"])
@@ -22,14 +25,22 @@ def _expected(payload: dict) -> int | None:
     return int(value) if value is not None else None
 
 
+def _payload_section(payload: dict) -> int | None:
+    value = payload.get("section_id")
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 @router.get("/lesson-cocreate")
 def list_lesson_cocreate(db: Database = Depends(get_db)) -> dict:
     return {"items": lesson_cocreate.list_lessons(db)}
 
 
 @router.post("/lesson-cocreate")
-def create_lesson_cocreate(payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
-    return lesson_cocreate.create_lesson(db, payload or {})
+def create_lesson_cocreate(payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    return lesson_cocreate.create_lesson(db, payload or {}, settings)
 
 
 @router.get("/lesson-cocreate/stats")
@@ -68,6 +79,14 @@ def archived_options(db: Database = Depends(get_db)) -> dict:
     return {"items": lesson_cocreate.archived_options(db)}
 
 
+@router.get("/lesson-cocreate/options")
+def lesson_options(subject: str = "语文") -> dict:
+    return {
+        "lesson_types": lesson_cocreate.lesson_types_for_subject(subject),
+        "course_types": list(lesson_cocreate.COURSE_TYPES),
+    }
+
+
 @router.get("/lesson-cocreate/settings")
 def get_settings_profile(db: Database = Depends(get_db)) -> dict:
     return lesson_cocreate.get_lesson_settings(db)
@@ -104,11 +123,15 @@ def patch_preset(lesson_id: str, payload: dict = Body(default_factory=dict), db:
 
 @router.post("/lesson-cocreate/{lesson_id}/answers")
 def answer_question(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
-    return lesson_cocreate.answer_question(db, lesson_id, str(payload.get("question_id") or ""), str(payload.get("answer") or ""), _expected(payload))
+    return lesson_cocreate.answer_question(db, lesson_id, str(payload.get("question_id") or ""), str(payload.get("answer") or ""), _expected(payload), _payload_section(payload))
 
 
 @router.post("/lesson-cocreate/{lesson_id}/sections/{section_id}/draft")
 def draft_section(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    # 模型网关要用「会话里的 token」，不是环境变量里的空值：与作业等模块取法一致
+    session = app_state.session(db, settings)
+    if session.get("token"):
+        settings = replace(settings, token=session["token"])
     return lesson_cocreate.generate_draft(db, lesson_id, section_id, _expected(payload), settings, bool(payload.get("use_ai")))
 
 
@@ -119,6 +142,10 @@ def edit_draft(lesson_id: str, section_id: int, payload: dict = Body(default_fac
 
 @router.post("/lesson-cocreate/{lesson_id}/sections/{section_id}/feedback")
 def feedback_section(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    # 模型网关要用「会话里的 token」，不是环境变量里的空值：与作业等模块取法一致
+    session = app_state.session(db, settings)
+    if session.get("token"):
+        settings = replace(settings, token=session["token"])
     result = lesson_cocreate.analyze_feedback(db, lesson_id, section_id, str(payload.get("text") or ""), str(payload.get("action") or "revise"), _expected(payload), settings, bool(payload.get("use_ai")))
     return {**result["lesson"], "analysis": result["analysis"]}
 
@@ -164,10 +191,10 @@ def update_archive_scope(lesson_id: str, payload: dict = Body(default_factory=di
 
 
 @router.post("/lesson-cocreate/{lesson_id}/advance")
-def advance_section(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db)) -> dict:
+def advance_section(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     raw_section = payload.get("section_id")
     section_id = int(raw_section) if str(raw_section or "").isdigit() else None
-    return lesson_cocreate.advance_section(db, lesson_id, _expected(payload), section_id)
+    return lesson_cocreate.advance_section(db, lesson_id, _expected(payload), section_id, settings)
 
 
 @router.post("/lesson-cocreate/{lesson_id}/reflection/polish")
@@ -189,8 +216,19 @@ def check_lesson(lesson_id: str, db: Database = Depends(get_db)) -> dict:
 
 @router.post("/lesson-cocreate/{lesson_id}/generate")
 def generate_lesson(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    # 模型网关要用「会话里的 token」，不是环境变量里的空值：与作业等模块取法一致
+    session = app_state.session(db, settings)
+    if session.get("token"):
+        settings = replace(settings, token=session["token"])
+    # 模型网关要用「会话里的 token」，不是环境变量里的空值：与作业等模块取法一致
     override = bool(payload.get("override"))
-    state, path = lesson_cocreate.generate_docx(db, settings.documents_dir, lesson_id, override, str(payload.get("override_reason") or ""))
+    current = lesson_cocreate.load_lesson(db, lesson_id)
+    file_type = str((current.get("meta") or {}).get("file_type") or "教案")
+    if file_type in ("幻灯片", "课件"):
+        # 课件：后台静默出 .pptx，不起模型会话
+        state, path = lesson_cocreate.generate_courseware(db, settings, settings.documents_dir, lesson_id)
+    else:
+        state, path = lesson_cocreate.generate_docx(db, settings.documents_dir, lesson_id, override, str(payload.get("override_reason") or ""), settings=settings)
     state["download_url"] = "/edu/api/lesson-cocreate/" + lesson_id + "/file"
     return state
 
@@ -204,7 +242,35 @@ def download_lesson_file(lesson_id: str, db: Database = Depends(get_db), setting
         path = Path(settings.documents_dir) / path
     if not path.exists() or not path.is_file():
         raise NotFound("还没有生成的教案文件", code="file_not_found")
-    return FileResponse(path, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", filename=path.name)
+    suffix = path.suffix.lower()
+    if suffix == ".html":
+        mime = "text/html; charset=utf-8"
+    elif suffix == ".pptx":
+        mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    else:
+        mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return FileResponse(path, media_type=mime, filename=path.name)
+
+
+@router.get("/lesson-cocreate/{lesson_id}/preview")
+def preview_lesson_file(lesson_id: str, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> Response:
+    """将已生成的教案转成 PDF 供侧边栏式预览，不暴露下载动作。"""
+    state = lesson_cocreate.load_lesson(db, lesson_id)
+    output = state.get("output") or {}
+    path = Path(str(output.get("path") or ""))
+    if not path.is_absolute():
+        path = Path(settings.documents_dir) / path
+    if not path.exists() or not path.is_file():
+        raise NotFound("还没有生成的教案文件", code="file_not_found")
+    if path.suffix.lower() not in (".docx", ".pptx"):
+        raise BadRequest("当前文件类型不支持预览", code="unsupported_preview")
+    stat = path.stat()
+    key = "lesson:" + str(lesson_id) + ":" + str(stat.st_mtime_ns) + ":" + str(stat.st_size)
+    try:
+        payload = preview_pdf.render_pdf(settings, filename=path.name, body=path.read_bytes(), cache_key=key)
+    except Exception as exc:
+        raise BadRequest("预览生成失败：" + str(exc), code="preview_failed") from exc
+    return Response(content=payload, media_type="application/pdf", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/lesson-cocreate/{lesson_id}/archive")

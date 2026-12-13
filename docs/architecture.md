@@ -99,7 +99,7 @@
 
 | 技能 | 解决什么 | 主要工具 |
 |---|---|---|
-| `lesson-prep` | 备课到成品：检索 → 规范 → 课程包 → .docx/.pptx → 登记 → 确认 | `edu_search_knowledge`、`edu_lesson_plan_spec`、`edu_save_lesson_plan`、`edu_attach_lesson_file` |
+| `courseware-cocreate` | 备课共创：九卡逐节共创 → 看板与页面清单 → 页面生成 .docx/.pptx | `edu_search_knowledge`、`edu_lesson_plan_spec`、`edu_save_lesson_plan`、`edu_attach_lesson_file` |
 | `homework-review` | 作业与讲评：样本口径、共性错因、讲评草稿、确认 | `edu_create_homework`、`edu_record_error`、`edu_generate_review`、`edu_confirm_review` |
 | `class-education` | 名册、观察记录、三段式跟进卡 | `edu_list_students`、`edu_add_observation`、`edu_create_followup_card` |
 | `meeting-notes` | 会议纪要整理与归档（本机） | `edu_save_meeting_minutes`、`edu_list_meetings`、`edu_get_meeting` |

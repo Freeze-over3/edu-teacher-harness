@@ -77,3 +77,4 @@ def start_scanner(db,settings):
         stop.set()
         thread.join()
     return finish
+

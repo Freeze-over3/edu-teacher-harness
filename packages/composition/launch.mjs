@@ -14,7 +14,8 @@
 import { spawn, spawnSync } from 'node:child_process'
 import http from 'node:http'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -80,7 +81,7 @@ function readTokenFile() {
 async function fetchMe(token) {
   if (!token) return null
   try {
-    const response = await fetch(`${centerUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+    const response = await fetch(`${centerUrl}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) })
     if (!response.ok) return null
     return await response.json()
   } catch {
@@ -166,6 +167,7 @@ let uiServer = null
 let workbench = null
 let dshChild = null
 let webUrl = ''
+let loginError = ''
 
 function loginPage(error = '') {
   const message = error ? `<p class="err">${error.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</p>` : ''
@@ -190,8 +192,8 @@ html.tauri #ltb{display:flex}
 #ltb .w{font-weight:700;letter-spacing:-.03em}
 #ltb .g{font-size:7px;font-weight:800;letter-spacing:.06em;padding:2px 3px;border-radius:3px;background:#D71019;color:#fff}
 #ltb .d{flex:1;height:100%}
-#ltb button{width:46px;height:32px;border:0;border-radius:6px;background:transparent;color:inherit;display:grid;place-items:center;padding:0}
-#ltb button:hover{background:rgba(118,118,128,.14)}
+#ltb button{width:46px;height:32px;border:0;border-radius:6px;background:transparent!important;box-shadow:none!important;color:inherit;display:grid;place-items:center;padding:0}
+#ltb button:hover{background:rgba(118,118,128,.14)!important}
 #ltb button[data-win=close]:hover{background:rgba(118,118,128,.14);color:inherit}</style></head>
 <body><div id="ltb" data-tauri-drag-region><div class="b" data-tauri-drag-region><span class="w">meansfuture</span><span class="g">HARNESS</span></div><div class="d" data-tauri-drag-region></div><button type="button" data-win="minimize" aria-label="最小化"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2"/></svg></button><button type="button" data-win="maximize" aria-label="最大化"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button><button type="button" data-win="close" aria-label="关闭"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.2"/></svg></button></div><div class="card"><h1>meansfuture <span class="tag">HARNESS</span></h1><p class="sub">教师工作台 · 用学校账号登录</p>${message}
 <form method="post" action="/login" id="login-form">
@@ -247,11 +249,11 @@ html.tauri #ltb{display:flex}
 #ltb .b{display:flex;align-items:center;gap:6px;padding-right:8px;font-weight:700;letter-spacing:-.03em}
 #ltb .g{font-size:7px;font-weight:800;letter-spacing:.06em;padding:2px 3px;border-radius:3px;background:#D71019;color:#fff}
 #ltb .d{flex:1;height:100%}
-#ltb button{width:46px;height:32px;border:0;border-radius:6px;background:transparent;color:inherit;display:grid;place-items:center;padding:0}
-#ltb button:hover{background:rgba(118,118,128,.14)}
+#ltb button{width:46px;height:32px;border:0;border-radius:6px;background:transparent!important;box-shadow:none!important;color:inherit;display:grid;place-items:center;padding:0}
+#ltb button:hover{background:rgba(118,118,128,.14)!important}
 #ltb button[data-win=close]:hover{background:rgba(118,118,128,.14);color:inherit}</style></head>
 <body><div id="ltb" data-tauri-drag-region><div class="b" data-tauri-drag-region>meansfuture <span class="g">HARNESS</span></div><div class="d" data-tauri-drag-region></div><button type="button" data-win="minimize" aria-label="最小化"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2"/></svg></button><button type="button" data-win="maximize" aria-label="最大化"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button><button type="button" data-win="close" aria-label="关闭"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.2"/></svg></button></div><div class="card"><h1>meansfuture HARNESS</h1><p>正在启动工作台…</p><p id="hint" style="color:rgba(60,60,67,.62);font-size:13px">首次启动需要几秒</p></div>
-<script>async function tick(){try{const r=await fetch('/status');const j=await r.json();if(j.url){location.replace(j.url);return}}catch(e){}setTimeout(tick,500)}tick();
+<script>async function tick(){try{const r=await fetch('/status');const j=await r.json();if(j.loginRequired){location.replace('/login');return}if(j.url){location.replace(j.url);return}}catch(e){}setTimeout(tick,500)}tick();
 if(window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow){
   document.documentElement.classList.add('tauri');
   var win=window.__TAURI__.window.getCurrentWindow();
@@ -270,6 +272,7 @@ async function centerLogin(account, password) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ account, password, client: 'shell' }),
+      signal: AbortSignal.timeout(15000),
     })
   } catch (error) {
     const reason = (error && error.cause && error.cause.code) || (error && error.message) || '网络错误'
@@ -279,40 +282,58 @@ async function centerLogin(account, password) {
   if (!response.ok) {
     throw new Error(payload?.error?.message || `登录失败（${response.status}）`)
   }
+  if (typeof payload.token !== 'string' || !payload.token.trim()) throw new Error('登录响应缺少有效令牌，请重新登录。')
   return payload
 }
 
 async function syncRuntimeSession(payload) {
-  if (!workbench || !payload || !payload.token) return
-  try {
-    await fetch(`http://127.0.0.1:${localPort}/api/session`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token: payload.token,
-        expires_at: payload.expires_at || '',
-        teacher: payload.teacher || {},
-        school: payload.school || {},
-      }),
-    })
-  } catch { /* 本机服务暂时不可用时，启动流程仍按原令牌继续 */ }
+  const response = await fetch(`${localUrl}/api/session`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: payload.token, expires_at: payload.expires_at || '',
+      teacher: payload.teacher || {}, school: payload.school || {} }),
+    signal: AbortSignal.timeout(4000),
+  })
+  const result = response.ok && await response.json()
+  if (result?.ok !== true || result.valid !== true) throw new Error('本机服务未确认有效会话，请重新登录。')
+}
+
+// DSH 和 MCP 在启动时读取教师身份。新登录交给新的启动器，旧工作台退出后才开始新会话。
+async function restartWithLogin(payload) {
+  const child = spawn(process.execPath, [process.argv[1], ...process.argv.slice(2)], {
+    detached: true, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    env: { ...process.env, EDU_UI: '1', EDU_LOGIN_HANDOFF: '1', EDU_TOKEN: '', EDU_RESUME_CURRENT_SESSION: '0' },
+  })
+  await once(child, 'spawn')
+  await new Promise((done, fail) => child.send(payload, (error) => error ? fail(error) : done()))
 }
 
 /** 浏览器内登录：起一个只监听 127.0.0.1 的页面，登录成功后才继续启动 DSH。 */
-async function uiSignIn() {
-  let settle = null
+async function uiSignIn(resume = false) {
+  let settle
   const result = new Promise((resolve) => {
-    settle = resolve
+    if (!resume) settle = resolve
   })
+  let submitting = false
   const server = http.createServer(async (req, res) => {
-    if (req.method === 'GET' && (req.url === '/' || req.url.startsWith('/?'))) {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-      res.end(loginPage())
+    const route = new URL(req.url, 'http://127.0.0.1')
+    if (req.method === 'GET' && ['/', '/login'].includes(route.pathname)) {
+      const showForm = route.pathname === '/login' || route.searchParams.get('login') === '1' || route.searchParams.get('logout') === '1' || settle || loginError
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      // A warm launcher may outlive the signed-in teacher session.
+      let expired = false
+      if (!showForm && webUrl && !submitting) {
+        try {
+          const response = await fetch(`${localUrl}/api/session`, { signal: AbortSignal.timeout(2500) })
+          expired = response.ok && (await response.json()).valid === false
+        } catch { /* Allow the workbench to offer a retry if the local service is unreachable. */ }
+      }
+      res.end(showForm || expired ? loginPage(loginError || (expired ? "教师登录已过期，请重新登录。" : "")) : waitingPage())
       return
     }
     if (req.method === 'GET' && req.url.startsWith('/status')) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-      res.end(JSON.stringify({ url: webUrl }))
+      res.end(JSON.stringify({ url: submitting ? '' : webUrl, loginRequired: Boolean(loginError) && !submitting }))
       return
     }
     if (req.method === 'POST' && req.url.startsWith('/logout')) {
@@ -327,16 +348,31 @@ async function uiSignIn() {
       return
     }
     if (req.method === 'POST' && req.url === '/login') {
+      if (submitting) {
+        res.writeHead(409, { 'content-type': 'text/html; charset=utf-8' })
+        res.end(loginPage('登录正在进行，请稍候。'))
+        return
+      }
+      submitting = true
       const chunks = []
-      for await (const chunk of req) chunks.push(chunk)
-      const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'))
       try {
+        for await (const chunk of req) chunks.push(chunk)
+        const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'))
         const payload = await centerLogin(form.get('account') || '', form.get('password') || '')
-        await syncRuntimeSession(payload)
+        const restarting = !settle
+        if (restarting) {
+          await restartWithLogin(payload)
+          res.once('finish', () => shutdown(0))
+        } else {
+          settle(payload)
+          settle = null
+          submitting = false
+        }
+        loginError = ''
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
         res.end(waitingPage())
-        settle(payload)
       } catch (error) {
+        submitting = false
         log('login.failed', { message: error instanceof Error ? error.message : String(error) })
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
         res.end(loginPage(String(error instanceof Error ? error.message : error)))
@@ -352,12 +388,62 @@ async function uiSignIn() {
   })
   uiServer = server
   console.log(`登录页：http://127.0.0.1:${UI_PORT}/`)
-  return result
+  return resume ? null : result
+}
+
+async function previousLogin() {
+  try {
+    const response = await fetch(`${localUrl}/api/session`, { signal: AbortSignal.timeout(1500) })
+    if (response.ok) {
+      if ((await response.json()).valid !== true) return { allowProvided: false }
+      const identity = await fetch(`${localUrl}/api/whoami`, { signal: AbortSignal.timeout(1500) })
+      if (identity.ok) return { allowProvided: true, teacherId: (await identity.json()).teacher?.id }
+    }
+  } catch { /* 维护重载会先关闭本机服务，下面只读上次的会话状态。 */ }
+
+  const configured = process.env.EDU_LOCAL_DB_PATH || 'edu.db'
+  const path = isAbsolute(configured) ? configured : join(dataRoot, 'local', basename(configured))
+  if (!existsSync(path)) return { allowProvided: true }
+  let db
+  try {
+    const { DatabaseSync } = await import('node:sqlite')
+    db = new DatabaseSync(path, { readOnly: true })
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_meta'").get()) return { allowProvided: true }
+    if (db.prepare("SELECT 1 FROM local_meta WHERE key='runtime_logout' AND value='1'").get()) return { allowProvided: false }
+    const row = db.prepare(`SELECT json_extract(i.value,'$.id') AS teacherId
+      FROM local_meta s, local_meta i WHERE s.key='session' AND i.key='identity'
+      AND length(json_extract(s.value,'$.token')) > 0 AND (coalesce(json_extract(s.value,'$.expires_at'),'')=''
+      OR julianday(json_extract(s.value,'$.expires_at')) > julianday('now'))`).get()
+    return { allowProvided: true, teacherId: row?.teacherId }
+  } catch {
+    return { allowProvided: false }
+  } finally { db?.close() }
 }
 
 async function resolveToken() {
+  if (UI_MODE && process.env.EDU_LOGIN_HANDOFF === '1' && process.send) {
+    delete process.env.EDU_LOGIN_HANDOFF
+    const disconnected = once(process, 'disconnect')
+    const [payload] = await once(process, 'message')
+    await disconnected
+    await uiSignIn(true)
+    return { token: payload.token, payload }
+  }
   const provided = process.env.EDU_TOKEN
-  if (await tokenIsValid(provided)) return { token: provided, payload: null }
+  if (!UI_MODE && await tokenIsValid(provided)) return { token: provided, payload: null }
+
+  if (UI_MODE && process.env.EDU_LOGOUT !== '1' && (provided || process.env.EDU_RESUME_CURRENT_SESSION === '1')) {
+    delete process.env.EDU_RESUME_CURRENT_SESSION
+    const previous = await previousLogin()
+    if (previous.allowProvided && (provided || previous.teacherId)) {
+      const candidate = provided || readTokenFile()
+      const identity = await fetchMe(candidate)
+      if (identity?.teacher?.id && (!previous.teacherId || String(identity.teacher.id) === String(previous.teacherId))) {
+        await uiSignIn(true)
+        return { token: candidate, payload: null, resumed: Boolean(previous.teacherId) }
+      }
+    }
+  }
 
   // 默认每次启动都要登录；EDU_REMEMBER=1 时才复用上次的令牌文件（会话有效期 12 小时）。
   if (!UI_MODE && process.env.EDU_REMEMBER === '1') {
@@ -367,11 +453,6 @@ async function resolveToken() {
 
   const payload = UI_MODE ? await uiSignIn() : await signIn()
   log('login.ok', { mode: UI_MODE ? 'ui' : 'tty' })
-  try {
-    writeFileSync(tokenFile, payload.token, { mode: 0o600 })
-  } catch {
-    // 写不了文件不算失败：本次启动仍然有令牌
-  }
   return { token: payload.token, payload }
 }
 
@@ -412,7 +493,7 @@ function readWorkspaceSetting() {
   }
 }
 
-const me = diagnostic ? null : await fetchMe(token)
+const me = diagnostic ? null : (session.payload?.teacher?.id || session.payload?.teacher?.account ? session.payload : await fetchMe(token))
 const teacherKey = safeSegment(me?.teacher?.account || me?.teacher?.id || 'local')
 const customWorkspace = diagnostic ? '' : readWorkspaceSetting()
 // 默认工作区在产品的数据目录里；设置页选了绝对路径时以设置为准（换机也跟随）。
@@ -551,6 +632,9 @@ async function startWorkbench() {
   log('workbench.start')
   const existing = await probeLocal()
   if (existing?.ok) {
+    if (!existing.workspace_root || relative(workspaceRoot, existing.workspace_root) !== '') {
+      throw new Error('本机服务正在使用其他工作区。请关闭原工作台后重新登录。')
+    }
     // 同一台电脑二次启动（例如新开一个窗口）复用已在跑的本机服务。
     reusedWorkbench = true
     console.log(`本机服务已在运行：${localUrl}`)
@@ -559,10 +643,9 @@ async function startWorkbench() {
   }
   const python = resolveServicePython()
   if (!python) {
-    console.error(
+    throw new Error(
       '本机 Python 依赖检查未通过。请在有网络的环境运行安装脚本补齐服务、Office、图像和二维码依赖，或设置 EDU_LOCAL_PYTHON 指向依赖完整的 Python。',
     )
-    process.exit(1)
   }
   workbench = spawn(
     python,
@@ -575,39 +658,32 @@ async function startWorkbench() {
   })
   const health = await waitLocal(20_000)
   if (!health) {
-    console.error(`本机服务未能启动（${localUrl}）。请检查上方 Python 报错。`)
-    process.exit(1)
+    throw new Error(`本机服务未能启动（${localUrl}）。请检查 Python 服务后重新登录。`)
   }
   console.log(`本机服务：${localUrl}`)
   log('workbench.ready', { ms: Date.now() - startedAt })
 }
 
-await startWorkbench()
-
-// 把令牌与身份交给本机服务缓存：断网 12 小时内仍可用本地数据（ADR-0013 D7）。
-if (!diagnostic) {
-  try {
+try {
+  await startWorkbench()
+  if (!diagnostic && !session.resumed) {
     const syncStarted = Date.now()
-    const identity = session.payload || (await fetchMe(token))
     log('session.sync.start', { hasPayload: Boolean(session.payload) })
-    await fetch(`${localUrl}/api/session`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        token,
-        expires_at: session.payload?.expires_at || '',
-        teacher: identity?.teacher || {},
-        school: identity?.school || {},
-      }),
-      signal: AbortSignal.timeout(4000),
-    })
+    await syncRuntimeSession({ ...me, token, expires_at: session.payload?.expires_at })
+    if (session.payload) {
+      try { writeFileSync(tokenFile, token, { mode: 0o600 }) } catch { /* 仅影响下次维护重载 */ }
+    }
     log('session.sync.done', { ms: Date.now() - syncStarted })
     // 首次同步：拉能力配置、待读事件，并补报本机审计；失败不影响启动。
     // 不阻塞登录后的工作台启动，避免中心慢时让教师一直停在“正在启动”。
     void fetch(`${localUrl}/api/center/sync`, { method: 'POST', signal: AbortSignal.timeout(8000) }).catch(() => {})
-  } catch {
-    console.warn('本机服务同步未完成：配置与事件将在下次联网时更新。')
   }
+} catch (error) {
+  if (!uiServer) throw error
+  loginError = error instanceof Error ? error.message : '本机工作台未能启动，请重新登录。'
+  console.warn(loginError)
+  // 保留登录页供重试，禁止启动未同步身份的 DSH。
+  await new Promise(() => {})
 }
 
 function run(args, options = {}) {
@@ -695,19 +771,28 @@ log('dsh.start')
 dshChild = run(args)
 
 function relaunchAfterLogout() {
-  if (process.platform !== 'win32') return
   try {
-    const helper = spawn(
-      process.env.ComSpec || 'cmd.exe',
-      ['/c', 'ping 127.0.0.1 -n 4 >nul & start.cmd'],
-      {
-        cwd: productRoot,
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-        env: { ...process.env, EDU_UI: '1', EDU_REMEMBER: '0', EDU_LOGOUT: '1' },
+    // 登出后由独立的 node 延迟重启自身：不再经过 cmd/start.cmd，避免弹出命令行窗口；
+    // 延迟 1.6 秒等旧进程释放 3280/8922 端口，再拉起登录页。
+    const code = [
+      "setTimeout(function () {",
+      "  var cp = require('child_process');",
+      "  cp.spawn(process.env.EDU_LAUNCH_NODE, JSON.parse(process.env.EDU_LAUNCH_ARGS), { detached: true, stdio: 'ignore', windowsHide: true, env: process.env });",
+      "}, 1600);",
+    ].join("\n")
+    const helper = spawn(process.execPath, ['-e', code], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      env: {
+        ...process.env,
+        EDU_UI: '1',
+        EDU_REMEMBER: '0',
+        EDU_LOGOUT: '1',
+        EDU_LAUNCH_NODE: process.execPath,
+        EDU_LAUNCH_ARGS: JSON.stringify([process.argv[1], ...process.argv.slice(2)]),
       },
-    )
+    })
     helper.unref()
   } catch { /* 重启失败时仍然结束当前会话 */ }
 }
@@ -716,7 +801,13 @@ function shutdown(code) {
   log('shutdown', { code })
   if (uiServer) { try { uiServer.close() } catch { /* 已关闭 */ } }
   if (workbench && !reusedWorkbench) {
-    try { workbench.kill() } catch { /* 已经退出就不用再杀 */ }
+    try {
+      if (process.platform === 'win32') {
+        spawnSync('taskkill', ['/PID', String(workbench.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+      } else {
+        workbench.kill()
+      }
+    } catch { /* 已经退出就不用再杀 */ }
   }
   if (dshChild && dshChild.exitCode === null) {
     try {

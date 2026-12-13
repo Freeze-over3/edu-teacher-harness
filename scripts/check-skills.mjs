@@ -22,10 +22,10 @@ const skillsRoot = join(repoRoot, 'packages', 'composition', 'skills')
 const toolsFile = join(repoRoot, 'packages', 'composition', 'tools', 'index.js')
 
 // 技能目录名即技能名；新增技能时在这里加一行（docs/skills.md 有完整步骤）。
-const SKILLS = ['lesson-prep', 'homework-review', 'class-education', 'meeting-notes', 'k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis', 'parent-communication']
+const SKILLS = ['lesson-plan-coach', 'courseware-coach', 'homework-review', 'class-education', 'meeting-notes', 'k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis', 'parent-communication', 'primary-html-courseware']
 
 // 外部提供的技能包保留其原有章节结构，只校验 frontmatter 与工具引用。
-const EXTERNAL_SKILLS = new Set(['k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis'])
+const EXTERNAL_SKILLS = new Set(['k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis', 'primary-html-courseware', 'lesson-plan-coach', 'courseware-coach'])
 
 // 七个小节是技能对模型的硬约束：缺一节就说明这份技能还没有把某类信息说清。
 const REQUIRED_SECTIONS = [

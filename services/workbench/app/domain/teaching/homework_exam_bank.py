@@ -13,7 +13,7 @@ from app.api.deps import get_db, get_settings
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import AppError, BadRequest
-from app.domain.homework_bank_queries import TYPES, browse_page, candidate_batch, question_type
+from app.domain.homework_bank_queries import TYPES, as_target, browse_page, candidate_batch, matches_target, question_type
 from app.domain.teaching import homework_bank
 from app.domain.teaching.homework_set import MAX_QUESTIONS
 
@@ -23,16 +23,26 @@ LEVELS = {"easy": {"易", "简单", "基础", "容易", "easy"}, "medium": {"中
 
 
 def draw_questions(items, payload):
+    if "title" in payload:
+        from .homework_generation import teacher_content
+        teacher_content(payload, "试卷")
     counts, excluded = payload.get("counts"), payload.get("exclude_stems", [])
     homework = "count" in payload
     labels = TYPES
+    target = ""
     if homework:
         requested_type = payload.get("question_type", "")
         if "counts" in payload or not isinstance(requested_type, str) or requested_type not in ("", *TYPES):
             raise BadRequest("请检查作业题型和题数。")
-        kind = requested_type or "any"
+        if "target_type" in payload:
+            target = payload["target_type"]
+            if not isinstance(target, str) or not 1 <= len(target.strip()) <= 60:
+                raise BadRequest("请填写自定义题型名称，最多60字。")
+            if TYPES.get(requested_type) == target:
+                target = ""
+        kind = "any" if target else requested_type or "any"
         counts = {kind: payload["count"]}
-        labels = {kind: TYPES.get(kind, "作业")}
+        labels = {kind: target or TYPES.get(kind, "作业")}
     if (not isinstance(counts, dict) or not counts.keys() <= labels.keys()
             or any(type(n) is not int or n < 0 for n in counts.values())
             or not 1 <= sum(counts.values()) <= MAX_QUESTIONS):
@@ -49,12 +59,19 @@ def draw_questions(items, payload):
             or not isinstance(level, str) or level not in {"mixed", *LEVELS}):
         raise BadRequest("请检查组卷的学科、年级、范围和难度。")
     terms = [s.casefold() for s in re.split(r"[\s,，、;；]+", scope.strip()) if s and s.casefold()!=subject.strip().casefold()]
+    if target and "title" in payload:
+        # 已由 matches_content 按教材篇名等条件校验，不再要求题干包含书名号。
+        terms = []
     excluded_stems = {s.strip() for s in excluded}
     seen = set()
     keyword = keyword.strip().casefold()
     buckets = {key: [] for key in counts}
     available = {key: 0 for key in counts}
     for q in items:
+        if "title" in payload:
+            from .homework_design_skill import matches_content
+            if not matches_content(q,scope,grade,subject,payload["title"]):
+                continue
         question_grade = (q.get("grade") or "").strip()
         if q.get("subject") != subject.strip():
             continue
@@ -64,6 +81,8 @@ def draw_questions(items, payload):
             continue
         stem = q["stem"].strip()
         if not stem or stem in excluded_stems:
+            continue
+        if target and not matches_target(q.get("type"), stem, target):
             continue
         if terms or keyword:
             searchable = " ".join([q["subject"],stem, q.get("knowledge_point") or "", q.get("source") or "", q.get("source_scope") or "",
@@ -93,6 +112,8 @@ def draw_questions(items, payload):
     result = []
     for kind, label in labels.items():
         for q in random.sample(buckets.get(kind, []), counts.get(kind, 0)):
+            if target:
+                q = as_target(q, target)
             result.append({**q, "type": q.get("type") or "练习" if kind == "any" else label, "no": len(result) + 1})
     return {"questions": result}
 
@@ -100,6 +121,10 @@ def draw_questions(items, payload):
 def _skill_draw(items, payload, pool):
     """仅在作业 Skill 抽题时进入。不调用学校模型，不放宽年级或来源。"""
     from . import homework_design_skill as skill
+    from .homework_generation import teacher_content
+    context = teacher_content(payload)
+    target = context.get("自定义题型")
+    requested_type = "mixed" if target else payload.get("question_type", "mixed")
 
     subject, scope = payload.get("subject"), payload.get("scope", "")
     level = payload.get("difficulty", "mixed")
@@ -114,7 +139,8 @@ def _skill_draw(items, payload, pool):
         raise BadRequest("请检查学科、出题范围、补充要求、难度和已有题目。")
     cfg = skill.bank_plan(payload.get("grade"), subject.strip(), scope, payload.get("count"),
                           instructions=instructions, period=payload.get("period"), stage=payload.get("stage"),
-                          minutes=payload.get("minutes"), assignment_date=payload.get("assignment_date") or payload.get("date"))
+                          minutes=payload.get("minutes"), assignment_date=payload.get("assignment_date") or payload.get("date"),
+                          target_type=target, question_type=requested_type)
     names = {"private":"个人题库","school":"校级共享题库","local":"本地题库","all":"全部题库"}
     # 只去除不限定考点的课程及场景字样。未知知识点不能悄悄退回全科。
     terms = [skill._key(t) for t in skill.scope_terms(scope,cfg["grade"],cfg["subject"])]
@@ -123,8 +149,9 @@ def _skill_draw(items, payload, pool):
     if type(full_count) is not int or not payload["count"]<=full_count<=MAX_QUESTIONS:
         raise BadRequest("整份作业题量不能低于本批题量或超过上限。")
     full_limit = skill.bank_plan(cfg["grade"],cfg["subject"],scope,full_count,instructions=instructions,
-                                stage=cfg["stage"],period=cfg["period"],minutes=cfg["minutes"],
-                                assignment_date=cfg["date"])["count"]
+                                stage=cfg["stage"],period=cfg["period"],minutes=payload.get("minutes"),
+                                assignment_date=cfg["date"],target_type=target,
+                                question_type=requested_type)["count"]
     seen = {skill._key(s) for s in excluded}
     warning = []
 
@@ -163,17 +190,22 @@ def _skill_draw(items, payload, pool):
         if key in seen or (skill.FORBIDDEN.search(stem) and not raw.get("figure_id")):
             continue
         typ = str(raw.get("type") or "").strip()
-        if typ in ("","练习","题目","作业","单选","多选","单选题","多选题","判断","填空","short",*TYPES):
+        if target:
+            if not matches_target(typ, stem, target):
+                continue
+            typ = target
+        elif typ in ("","练习","题目","作业","单选","多选","单选题","多选题","判断","填空","short",*TYPES):
             typ = TYPES.get(question_type(raw), "解答题")
+        if cfg["explicit_type"] and typ not in cfg["types"]:
+            continue
         if cfg["young"] and (not skill.ORAL.search(typ) or skill.WRITING.search(stem)):
             continue
         if cfg["period"]!="课堂" and ("课堂练习" in stem or typ=="听力题"):
             continue
-        if terms:
-            fields = [str(raw.get(k) or "") for k in ("knowledge_point","source_scope","tags")]
-            searchable = skill._key(" ".join([*fields,typ,stem]))
-            if not any(term in searchable for term in terms):
-                continue
+        if not skill.matches_content(raw,scope,cfg["grade"],cfg["subject"],payload["title"]):
+            continue
+        if target:
+            raw = as_target(raw, target)
         diff = str(raw.get("difficulty") or "").lower().strip()
         diff = skill.LEVEL.get(diff) or next((k for k,v in LEVELS.items() if diff in v),"")
         if level!="mixed" and level!=diff:
@@ -224,9 +256,11 @@ def _skill_draw(items, payload, pool):
         used_pools[k[1]] = used_pools.get(k[1],0)+1
         left -= k[2]
     if not result:
+        if context.get("自定义题型"):
+            raise BadRequest(f"{names[pool]}中没有与名称、教学内容和题型「{context['自定义题型']}」匹配的题目，不会改用其他题型。")
         raise BadRequest(f"{names[pool]}中没有满足当前年级、学科、范围、难度、时长和作答方式的题目，请调整条件。")
     if len(result)<payload["count"]:
-        warning.append(f"按教学阶段、题库余量和时长，已选 {len(result)} 题，原计划 {payload['count']} 题。")
+        warning.append(f"受题库余量和时长限制，本批仅选 {len(result)}/{payload['count']} 题，尚缺 {payload['count']-len(result)} 题；未自动降低原计划。")
     available_types = {k[0] for k in totals}
     missing = [t for t in dict.fromkeys(cfg["labels"]) if t not in available_types]
     if missing:
@@ -243,7 +277,7 @@ def _skill_draw(items, payload, pool):
 def draw(payload: dict, request: Request, account=Depends(homework_bank.identity),
          db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
     pool = payload.get("pool", "all" if "count" in payload else "private")
-    use_skill = payload.get("homework_skill") is True
+    use_skill = payload.get("homework_skill") is True or (pool == "local" and "target_type" in payload and "count" in payload)
     if pool not in ("private","school","all") and not (use_skill and pool=="local"):
         raise BadRequest("请选择有效的题库来源。")
     warning = ""
@@ -314,6 +348,7 @@ def combined_page(fetch, query):
     pages = (total + size - 1) // size
     return {"items": current if target <= pages else last, "page": min(target, max(1, pages)),
             "pages": pages, "total": total, "page_size": size, "question_type": query["question_type"],
+            **({"target_type": query["target_type"]} if query.get("target_type") else {}),
             "subjects": sorted(subjects), "grades": sorted(grades), **({"warning": warning} if warning else {})}
 
 
@@ -321,14 +356,20 @@ def combined_page(fetch, query):
 def browse(request: Request, pool: str = "private", subject: str = Query("", max_length=32),
            grade: str = Query("", max_length=32), scope: str = Query("", max_length=500),
            keyword: str = Query("", max_length=500), page: int = 1, question_type: Literal["","choice","fill","solution","true_false"] = "",
+           target_type: str = Query("", max_length=60),
            account=Depends(homework_bank.identity),
            db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
     query = {"subject": subject, "grade": grade, "scope": scope, "keyword": keyword, "page": page, "question_type":question_type}
+    if target_type:
+        if not target_type.strip():
+            raise BadRequest("请填写自定义题型名称，最多60字。")
+        query["target_type"] = target_type
     def fetch(source, params):
         if source == "private":
             return browse_page(db, "homework_private_questions", "school=? AND owner=?", account, **params)
         result = homework_bank.school_call(request, db, settings, query=params, suffix="/browse")
-        if question_type and result.get("question_type") != question_type:
+        if (question_type and result.get("question_type") != question_type
+                or target_type and result.get("target_type") != target_type):
             raise AppError(503,"school_bank_unavailable","校内中心尚未支持按题型选题，请切换个人题库或联系学校管理员。")
         return result
     if pool == "all":
@@ -342,3 +383,4 @@ def draw_blueprint(payload: dict, request: Request, account=Depends(homework_ban
                    db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
     from .homework_blueprint_draw import assemble
     return assemble(payload, request, account, db, settings, LEVELS)
+

@@ -7,12 +7,41 @@
 
 from __future__ import annotations
 
+import os
+from functools import lru_cache
+from ipaddress import ip_address
 from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import getproxies
 
 import httpx
 
 from app.api.deps import CenterResult
 from app.core.config import Settings
+
+
+def prefer_school_direct(url: str) -> bool:
+    """仅处理 Windows 自动指向本机代理的 HTTP 学校地址，尊重显式代理。"""
+    if os.name != "nt" or not url.startswith("http://") or os.getenv("HTTP_PROXY") or os.getenv("ALL_PROXY"):
+        return False
+    try:
+        host = ip_address(urlsplit(url).hostname or "")
+        proxy = urlsplit(getproxies().get("http", "")).hostname
+        return not host.is_loopback and proxy in ("localhost","127.0.0.1","::1")
+    except ValueError:
+        return False
+
+
+@lru_cache(maxsize=1)
+def _school_client():
+    return httpx.Client(trust_env=False)
+
+
+def school_direct(method, url, *, timeout, **kwargs):
+    # 复用连接，每次独立构造请求，避免携带前一个教师的身份和 Cookie。
+    request = httpx.Request(method, url, **kwargs)
+    request.extensions["timeout"] = httpx.Timeout(timeout, connect=min(timeout, 3)).as_dict()
+    return _school_client().send(request)
 
 
 class Center:
@@ -70,15 +99,18 @@ class Center:
         request_headers = {"authorization": f"Bearer {token}"} if token else {}
         request_headers.update(headers or {})
         try:
-            with httpx.Client(timeout=timeout or self.settings.center_timeout) as client:
-                response = client.request(
-                    method,
-                    f"{self.settings.center_url}{path}",
-                    headers=request_headers,
-                    params=params,
-                    json=json,
-                    content=content,
-                )
+            url = f"{self.settings.center_url}{path}"
+            wait = timeout or self.settings.center_timeout
+            args = dict(headers=request_headers, params=params, json=json, content=content)
+            response = None
+            if (path.startswith("/api/kb/documents") or path == "/api/vision/ocr") and prefer_school_direct(url):
+                try:
+                    response = school_direct(method, url, timeout=wait, **args)
+                except (httpx.ConnectError, httpx.ConnectTimeout):
+                    pass
+            if response is None:
+                with httpx.Client(timeout=wait) as client:
+                    response = client.request(method, url, **args)
         except httpx.HTTPError as exc:
             return CenterResult(False, None, f"校内中心不可达：{type(exc).__name__}")
         if response.status_code >= 400:

@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
+
+# 学生门户默认监听 8847；本机演示版可能正占着它，测试改用系统分配的空闲端口。
+os.environ.setdefault("EDU_HOMEWORK_LOCAL_PORT", "0")
+
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings

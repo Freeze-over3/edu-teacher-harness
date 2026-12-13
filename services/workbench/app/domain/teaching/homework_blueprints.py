@@ -220,3 +220,4 @@ def metadata(db, account, detail, render, scan=False):
     if detail["processed_pages"] == detail["page_count"] and detail["questions"]:
         meta["total"] = round(sum(q.get("score", 0) for q in detail["questions"]), 3)
     return {**meta, "layout": layout}
+

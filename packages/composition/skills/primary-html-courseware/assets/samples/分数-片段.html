@@ -1,0 +1,396 @@
+<!--
+  样例片段：分数的初步认识（三年级 · 数学 · 40 分钟 · 16 页）
+  这是给模型看的范式，不是模板填空：版式每页都在换，过程演示占了 3 处，
+  互动只做"先猜后揭晓"这一种结构（讲台上最稳）。自己写新课时照这个密度写。
+-->
+<style>
+  /* 只写这一课特有的东西；公共组件都在 kit.css 里 */
+  #p6 .frac.big { color: var(--ink2); }
+  #p6.step-1 .frac .l { background: var(--pri); height: 12px; outline: 8px solid var(--bg2); }
+  #p6.step-2 .frac .d { color: var(--pri); }
+  #p6.step-3 .frac .n { color: var(--pri); }
+  #p9 .bar.b { opacity: calc(.3 + .7 * var(--s1, 0)); transform: translateY(calc((1 - var(--s1, 0)) * 18px)); }
+  .cake { position: relative; display: inline-flex; }
+  .cake::after { content: ""; position: absolute; left: 50%; top: 8%; bottom: 8%; border-left: 4px dashed var(--ink2); opacity: .55; }
+  #p9 .drop { opacity: var(--s2, 0); }
+  .hello { font-size: var(--fs-h3); color: var(--ink2); }
+</style>
+
+<section class="sl" data-layout="c" data-title="分数的初步认识" data-duration="1"
+  data-notes="同学们好，中秋节快到了，今天我们从分月饼开始认识一种新的数。先看屏幕上的月饼，猜一猜这节课要研究什么。约一分钟。">
+  <header class="hd"><span class="kicker">数学 · 三年级上册</span><span class="grow"></span></header>
+  <div class="bd c">
+    <div class="center-all">
+      <div class="inline rise" style="gap:30px">
+        <span class="cake"><span class="obj" style="--sz:168px"></span></span>
+        <span class="mark" style="font-size:var(--fs-h2)">&rarr;</span>
+        <span class="inline" style="gap:26px">
+          <span class="obj half" style="--sz:168px"></span>
+          <span class="obj half r" style="--sz:168px"></span>
+        </span>
+      </div>
+      <h1 class="pop" style="--d:.08s">分数的初步认识</h1>
+      <p class="lead rise" style="--d:.16s">把一个月饼，分给你和我</p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">今天只学一件事：把一个东西<b class="mark">平均分</b>，再用数说出其中的一份</span></footer>
+</section>
+
+<section class="sl" data-layout="cards3" data-title="学习目标" data-duration="1"
+  data-notes="这节课有三个小目标，我们一起读一遍：说出几分之一的含义、正确读写、比较大小。记住这三样本领，课末要一条一条检查。约一分钟。">
+  <header class="hd"><h2>这节课要学会三件事</h2><span class="grow"></span></header>
+  <div class="bd cards3">
+    <div class="card tint center-all">
+      <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">2</span></span>
+      <h3>会说</h3>
+      <p>说清几分之一是什么意思</p>
+    </div>
+    <div class="card tint center-all">
+      <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">3</span></span>
+      <h3>会写</h3>
+      <p>正确读、写一个几分之一</p>
+    </div>
+    <div class="card tint center-all">
+      <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">4</span></span>
+      <h3>会比</h3>
+      <p>比较两个几分之一的大小</p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">课末回到这三条，一条一条打勾</span></footer>
+</section>
+
+<section class="sl" data-layout="rows2" data-title="中秋分月饼" data-duration="3"
+  data-notes="请两位同学上来分月饼。四个分两人，每人两个；两个分两人，每人一个；那一个分两人呢？不够每人一个了，该怎么表示？先让孩子们说一说。约三分钟。">
+  <header class="hd"><h2>中秋分月饼</h2><span class="grow"></span><span class="chip">每人分得几个？</span></header>
+  <div class="bd rows2">
+    <div class="card">
+      <div class="inline">
+        <span class="inline" style="gap:8px">
+          <span class="obj xs"></span><span class="obj xs"></span><span class="obj xs"></span><span class="obj xs"></span>
+        </span>
+        <span class="mark" style="font-size:var(--fs-h3)">&rarr;</span>
+        <p>4 个分给 2 人<br><b>每人 2 个</b></p>
+      </div>
+    </div>
+    <div class="card tint">
+      <div class="inline">
+        <span class="inline" style="gap:0">
+          <span class="obj sm cut"></span>
+          <span class="obj sm cut" style="transform:scaleX(-1)"></span>
+        </span>
+        <span class="mark" style="font-size:var(--fs-h3)">&rarr;</span>
+        <p>1 个分给 2 人<br><b>每人 ? 个</b></p>
+      </div>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">半个，写成一个数就是今天要学的——<b>分数</b></span></footer>
+</section>
+
+<section class="sl" data-layout="host" data-title="认识 1/2" data-duration="4" data-role="重点"
+  data-notes="发一张长方形纸，请大家对折再涂色。按右键分四步走：对折、涂色、展开、标出二分之一。中间随时可以按左键退回去重看，这一步最能看出平均分到底平均在哪。约四分钟。">
+  <header class="hd"><h2>对折一次，就得到一半</h2><span class="grow"></span><span class="chip">跟着老师折一折</span></header>
+  <div class="bd host" data-timeline="4">
+    <div class="fold-demo">
+      <div class="pane l">
+        <div class="paint"></div>
+        <div class="stamp">1/2</div>
+      </div>
+      <div class="pane r"></div>
+      <div class="mid"></div>
+    </div>
+    <div class="stack">
+      <p class="tl-note n1">① 对折：两边正好对上</p>
+      <p class="tl-note n2">② 涂满其中一半</p>
+      <p class="tl-note n3">③ 展开，中间留下一道折痕</p>
+      <p class="tl-note n4">④ 涂色部分是这张纸的 1/2</p>
+      <p class="tl-step">0 / 4</p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">折一次，就多一道折痕；折痕把这张纸分成了<b class="mark">同样大的两份</b></span></footer>
+</section>
+
+<section class="sl" data-layout="lr" data-title="必须是平均分" data-duration="3" data-role="难点突破"
+  data-notes="这是本课最要紧的一关。左边平均分成两份，每份一样多，能用二分之一；右边分成两份但一大一小，就不能。追问：每份一样多吗？让孩子自己发现平均两个字不能少。约三分钟。">
+  <header class="hd"><h2>分得不一样多，就不能叫 1/2</h2><span class="grow"></span></header>
+  <div class="bd lr">
+    <div class="card">
+      <div class="bar" style="--den:2"><div class="fill"></div><div class="ticks"></div></div>
+      <p style="margin-top:14px">两份一样多 <span class="badge warm">可以</span></p>
+    </div>
+    <div class="card">
+      <div class="bar uneven" style="--den:2"><div class="fill"></div><div class="ticks"></div></div>
+      <p style="margin-top:14px">一大一小 <span class="badge">不行</span></p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">分数里藏着一个词：<b class="mark">平均分</b></span></footer>
+</section>
+
+<section class="sl" data-layout="rhost" data-title="分数的各部分" data-duration="5" data-role="重点"
+  data-notes="指着大分数讲三个名字：分子是取的份数，分数线表示平均分，分母是平均分成的总份数，读作二分之一。然后按下一步演示书写顺序：先分数线、再分母、最后分子，请大家伸手书空一遍。约五分钟。">
+  <header class="hd"><h2>一个分数，三个名字</h2><span class="grow"></span><span class="chip">伸手书空一遍</span></header>
+  <div class="bd rhost" id="p6" data-steps="3">
+    <div class="stack">
+      <p><b class="mark">分子</b>：取了几份</p>
+      <p><b class="mark">分数线</b>：平均分</p>
+      <p><b class="mark">分母</b>：一共分成几份</p>
+      <p class="note">写的时候：先分数线，再分母，最后分子。</p>
+    </div>
+    <div class="card plain center-all">
+      <div class="frac big"><span class="n">1</span><span class="l"></span><span class="d">2</span></div>
+      <p class="note">读作：二分之一</p>
+      <p class="tl-step">0 / 3</p>
+    </div>
+  </div>
+  <footer class="ft">
+    <button class="btn sm" data-step-next="p6">下一步</button>
+    <button class="btn sm ghost" data-step-reset="p6">重来</button>
+    <span class="note">先分数线，再分母，最后分子</span>
+  </footer>
+</section>
+
+<section class="sl" data-layout="cards3" data-title="折出 1/4" data-duration="2"
+  data-notes="任务升级：折出这张纸的四分之一。可以对折两次，也可以十字对折。点开看不同折法，强调只要平均分成四份，每份就是四分之一。约两分钟。">
+  <header class="hd"><h2>同样一张纸，四分之一有很多折法</h2><span class="grow"></span></header>
+  <div class="bd cards3">
+    <div class="card center-all">
+      <div class="sq strips"><div class="fill"></div><div class="ticks"></div></div>
+      <button class="btn sm" data-toggle="f1">看折法</button>
+      <p class="note" id="f1" hidden>对折两次，四条并排</p>
+    </div>
+    <div class="card center-all">
+      <div class="sq grid2"><div class="fill"></div><div class="ticks"></div></div>
+      <button class="btn sm" data-toggle="f2">看折法</button>
+      <p class="note" id="f2" hidden>十字对折，四小格</p>
+    </div>
+    <div class="card center-all">
+      <div class="sq diag"></div>
+      <button class="btn sm" data-toggle="f3">看折法</button>
+      <p class="note" id="f3" hidden>沿对角线对折两次</p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">只要<b class="mark">平均分成四份</b>，每份都是它的 1/4</span></footer>
+</section>
+
+<section class="sl" data-layout="tb" data-title="更多几分之一" data-duration="2"
+  data-notes="三条一样长的纸条，分别平均分成三份、四份、八份，各涂一份。让孩子观察涂色部分越来越短，得出：平均分成几份，每份就是它的几分之一。约两分钟。">
+  <header class="hd"><h2>平均分成几份，每份就是几分之一</h2><span class="grow"></span></header>
+  <div class="bd tb">
+    <div class="stack">
+      <div class="inline">
+        <div class="bar tall" style="--den:3;flex:1"><div class="fill"></div><div class="ticks"></div></div>
+        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">3</span></span>
+      </div>
+      <div class="inline">
+        <div class="bar tall" style="--den:4;flex:1"><div class="fill cool"></div><div class="ticks"></div></div>
+        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">4</span></span>
+      </div>
+      <div class="inline">
+        <div class="bar tall" style="--den:8;flex:1"><div class="fill"></div><div class="ticks"></div></div>
+        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">8</span></span>
+      </div>
+    </div>
+    <div class="panel">同样是涂一份，分的份数越多，每份越短。</div>
+  </div>
+  <footer class="ft"><span class="note">三条纸条一样长，比一比涂色部分</span></footer>
+</section>
+
+<section class="sl" data-layout="host" data-title="1/2 和 1/4 谁大" data-duration="4" data-role="难点突破"
+  data-notes="先别急着给答案，让孩子猜完再提交。然后按右键两步走：第二条纸条落下来、画出比较线，最后一起说结论。追问：同一张纸，哪一次涂的面积大？约四分钟。">
+  <header class="hd"><h2>同一张纸，1/2 和 1/4 谁大？</h2><span class="grow"></span><span class="badge hard">先猜再点</span></header>
+  <div class="bd host" id="p9" data-timeline="2">
+    <div class="bars">
+      <div class="bar a" style="--den:2"><div class="fill"></div><div class="ticks"></div></div>
+      <div class="bar b" style="--den:4"><div class="fill"></div><div class="ticks"></div></div>
+      <div class="drop" style="left:25%"></div>
+    </div>
+    <div class="stack">
+      <p class="lead">你猜哪个大？</p>
+      <div class="btns">
+        <button class="btn sm pick" data-pick="a" data-fb="对，1/2 是半张纸，1/4 只有四分之一张。">1/2 大</button>
+        <button class="btn sm pick" data-pick="b" data-fb="再数一数：分母大，每份反而小。">1/4 大</button>
+        <button class="btn sm pick" data-pick="c" data-fb="一样大的话，涂色部分应该一样长，可它们不一样。">一样大</button>
+      </div>
+      <button class="btn alt sm" data-submit disabled>提交</button>
+      <p class="fb" data-feedback></p>
+      <p class="note tl-note n1">1/4 的涂色部分，只有 1/2 的一半</p>
+      <p class="tl-step">0 / 2</p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">两张纸一样大，涂色的那一块就是拿来比的“份”</span></footer>
+</section>
+
+<section class="sl" data-layout="cards4" data-title="再比一比" data-duration="3" data-timer="90"
+  data-notes="再来四组：四分之一和八分之一、三分之一和六分之一、五分之一和十分之一、二分之一和三分之一。限时一分半，请一位同学回答并说理由。最后一起说规律：分的份数越多，每份越小。约三分钟。">
+  <header class="hd"><h2>再比一比，说清理由</h2><span class="grow"></span></header>
+  <div class="bd cards4">
+    <div class="card center-all">
+      <span class="inline" style="gap:6px">
+        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">4</span></span>        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">8</span></span>
+      </span>
+      <button class="btn sm" data-toggle="c1">答案</button>
+      <p class="mark" id="c1" hidden>1/4 大</p>
+    </div>
+    <div class="card center-all">
+      <span class="inline" style="gap:6px">
+        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">3</span></span>        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">6</span></span>
+      </span>
+      <button class="btn sm" data-toggle="c2">答案</button>
+      <p class="mark" id="c2" hidden>1/3 大</p>
+    </div>
+    <div class="card center-all">
+      <span class="inline" style="gap:6px">
+        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">5</span></span>        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">10</span></span>
+      </span>
+      <button class="btn sm" data-toggle="c3">答案</button>
+      <p class="mark" id="c3" hidden>1/5 大</p>
+    </div>
+    <div class="card center-all">
+      <span class="inline" style="gap:6px">
+        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">2</span></span>        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">3</span></span>
+      </span>
+      <button class="btn sm" data-toggle="c4">答案</button>
+      <p class="mark" id="c4" hidden>1/2 大</p>
+    </div>
+  </div>
+  <footer class="ft">
+    <span class="timer">1:30</span>
+    <button class="btn sm ghost" data-timer-btn>开始计时</button>
+    <span class="note">规律：分的份数越多，每份越小</span>
+  </footer>
+</section>
+
+<section class="sl" data-layout="bt" data-title="基础练习" data-duration="3"
+  data-notes="基础练习先做第一题，三个图形各涂了一份，写出分数。第二题是判断题，重点抓住平均两个字，答错的同学请他说说哪里不对。约三分钟。">
+  <header class="hd"><h2>基础练习</h2><span class="grow"></span></header>
+  <div class="bd bt">
+    <div class="panel">涂色部分用哪个分数表示？先写分母，再写分子。</div>
+    <div class="inline" style="justify-content:space-around">
+      <div class="card center-all">
+        <div class="pie" style="--den:3"></div>
+        <button class="btn sm" data-toggle="k1">对答案</button>
+        <p class="mark" id="k1" hidden>1/3</p>
+      </div>
+      <div class="card center-all">
+        <div class="pie" style="--den:6"></div>
+        <button class="btn sm" data-toggle="k2">对答案</button>
+        <p class="mark" id="k2" hidden>1/6</p>
+      </div>
+      <div class="card center-all">
+        <div class="sq grid2"><div class="fill"></div><div class="ticks"></div></div>
+        <button class="btn sm" data-toggle="k3">对答案</button>
+        <p class="mark" id="k3" hidden>1/4</p>
+      </div>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">注意：先看是不是平均分，再数一共分成几份</span></footer>
+</section>
+
+<section class="sl" data-layout="cards3" data-title="提升练习" data-duration="3" data-timer="120"
+  data-notes="提升练习两道题，限时两分钟。彩带那题要强调平均分成五段，每段是这根彩带的五分之一。判断题要说出理由。巡视时留意有没有把分母写反的孩子。约三分钟。">
+  <header class="hd"><h2>提升练习</h2><span class="grow"></span></header>
+  <div class="bd cards3">
+    <div class="card">
+      <h3>填一填</h3>
+      <p>1 米平均分成 5 份，每份是它的（　）。</p>
+      <button class="btn sm" data-toggle="t1">看答案</button>
+      <p class="mark" id="t1" hidden>1/5</p>
+    </div>
+    <div class="card">
+      <h3>彩带</h3>
+      <div class="ribbon"><div class="seg hot"></div><div class="seg"></div><div class="seg"></div><div class="seg"></div><div class="seg"></div></div>
+      <p class="note">平均分成 5 段，涂色部分是几分之一？</p>
+      <button class="btn sm" data-toggle="t2">看答案</button>
+      <p class="mark" id="t2" hidden>1/5</p>
+    </div>
+    <div class="card">
+      <h3>判断</h3>
+      <p>把圆分成 2 份，每份是 1/2</p>
+      <button class="btn sm" data-toggle="t3">看理由</button>
+      <p class="mark" id="t3" hidden>错：必须平均分。</p>
+    </div>
+  </div>
+  <footer class="ft">
+    <span class="timer">2:00</span>
+    <button class="btn sm ghost" data-timer-btn>开始计时</button>
+    <span class="note">做完同桌互查：分母写对了吗</span>
+  </footer>
+</section>
+
+<section class="sl" data-layout="lr" data-title="课堂回顾" data-duration="3"
+  data-notes="回到课前的三个目标，一条一条问：你能说出几分之一的含义吗？能正确读写吗？会比较大小吗？再回到课前的月饼情境，现在能说清楚了吗。约三分钟。">
+  <header class="hd"><h2>回到课前的三个目标</h2><span class="grow"></span><span class="chip">能打勾吗</span></header>
+  <div class="bd lr">
+    <div class="checks">
+      <p>说清几分之一是什么意思</p>
+      <p>正确读写一个分数</p>
+      <p>比较两个几分之一的大小</p>
+    </div>
+    <div class="card tint center-all">
+      <div class="inline" style="gap:0">
+        <div class="obj sm cut"></div>
+        <div class="obj sm cut" style="transform:scaleX(-1)"></div>
+      </div>
+      <p class="lead">这半个，写作 <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">2</span></span></p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">能说出“为什么分母越大、每份越小”，这节课就过关了</span></footer>
+</section>
+
+<section class="sl" data-layout="rows2" data-title="作业（一）" data-duration="1"
+  data-notes="作业分三层。基础题全体必做，写三个几分之一并标出各部分名称。提升题多数同学选做。写在作业本上，明天课上交流。约一分钟。">
+  <header class="hd"><h2>今天的作业</h2><span class="grow"></span></header>
+  <div class="bd rows2">
+    <div class="card">
+      <div class="inline">
+        <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">2</span></span>
+        <h3>基础 · 必做</h3>
+      </div>
+      <p>写三个几分之一，标出分子、分母、分数线。</p>
+    </div>
+    <div class="card tint">
+      <div class="inline">
+        <span class="sq grid2" style="width:72px;height:72px"><div class="fill"></div><div class="ticks"></div></span>
+        <h3>提升 · 选做</h3>
+      </div>
+      <p>用一张正方形纸折出 1/4，把折法画下来。</p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">明天课上交流折法</span></footer>
+</section>
+
+<section class="sl" data-layout="cards3" data-title="作业（二）" data-duration="1"
+  data-notes="拓展题选做，不限时。正方形纸折四分之一有几种折法，可以画一画。判断题要说出理由。提醒大家书写规范，分数线写平。约一分钟。">
+  <header class="hd"><h2>想挑战的看看这里</h2><span class="grow"></span></header>
+  <div class="bd cards3">
+    <div class="card center-all">
+      <span class="sq diag" style="width:84px;height:84px"></span>
+      <h3>折一折</h3><p>正方形折 1/4，有几种折法？</p>
+    </div>
+    <div class="card center-all">
+      <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">2</span></span>
+      <h3>找一找</h3><p>家里找一个能用 1/2 说的事。</p>
+    </div>
+    <div class="card center-all">
+      <span class="frac mid"><span class="n">1</span><span class="l"></span><span class="d">8</span></span>
+      <h3>说一说</h3><p>为什么分母越大，每份越小？</p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">书写规范：分数线用尺子画平</span></footer>
+</section>
+
+<section class="sl" data-layout="c" data-title="下节课见" data-duration="1"
+  data-notes="最后留个悬念：如果有两个这样的月饼，拿走其中一个，该用什么分数表示？下节课我们继续研究。约一分钟。">
+  <header class="hd"><span class="kicker">下课之前</span><span class="grow"></span></header>
+  <div class="bd c">
+    <div class="center-all">
+      <div class="inline" style="gap:18px">
+        <div class="obj" style="--sz:120px"></div>
+        <div class="obj" style="--sz:120px"></div>
+        <div class="mark" style="font-size:var(--fs-h1)">?</div>
+      </div>
+      <h2>两个月饼，拿走一个</h2>
+      <p class="lead">该用哪个分数表示呢？下节课见。</p>
+    </div>
+  </div>
+  <footer class="ft"><span class="note">板书留一半，下节课接着用</span></footer>
+</section>

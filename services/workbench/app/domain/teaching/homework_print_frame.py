@@ -63,3 +63,4 @@ def extract(db, account, detail):
             buf=io.BytesIO();out.save(buf,'PNG',optimize=False)
             frames.append(dict(png=base64.b64encode(buf.getvalue()).decode('ascii'),regions=regions))
     if last==len(items)-1 and sum(len(f["png"]) for f in frames)<6500000:return frames
+

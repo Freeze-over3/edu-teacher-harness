@@ -135,10 +135,22 @@ def get_doc(db: Database, doc_id: str) -> dict:
     return dict(row)
 
 
-def delete_doc(db: Database, doc_id: str) -> dict:
-    get_doc(db, doc_id)
+def _remove_personal_copy(store_dir: Path, *, doc_id: str, title: str) -> None:
+    """删资料时一并删掉个人库里的 .md 副本，不留孤儿文件。"""
+    try:
+        target = store_dir / f"{_safe_filename(title)}-{doc_id[:8]}.md"
+        if target.is_file():
+            target.unlink()
+    except OSError:
+        pass
+
+
+def delete_doc(db: Database, doc_id: str, *, store_dir: Path | None = None) -> dict:
+    doc = get_doc(db, doc_id)
     db.execute("UPDATE knowledge_docs SET deleted_at = ?, updated_at = ? WHERE id = ?", (now_iso(), now_iso(), doc_id))
     db.execute("DELETE FROM knowledge_fts WHERE doc_id = ?", (doc_id,))
+    if store_dir is not None:
+        _remove_personal_copy(store_dir, doc_id=doc_id, title=str(doc["title"]))
     audit.record(db, action="knowledge.deleted", subject=doc_id)
     return {"id": doc_id, "deleted": True}
 
@@ -214,7 +226,7 @@ def search(db: Database, center: Center, token: str, query: str, *, limit: int =
     else:
         items = search_local(db, query, limit=limit) if corpus in ("",) else []
     if corpus != "own":
-        result = center.post("/api/kb/retrieve", token, json={"query": query, "limit": limit, "purpose": purpose, "module": module, "corpora": corpora})
+        result = center.post("/api/kb/retrieve", token, json={"query": query, "limit": limit, "purpose": purpose, "module": module, "corpora": corpora or []})
         if result.ok and result.data is not None:
             center_state["ok"] = True
             center_state["embedding"] = str(result.data.get("embedder", ""))
@@ -254,6 +266,7 @@ def search(db: Database, center: Center, token: str, query: str, *, limit: int =
 def _local_hit(row: dict) -> dict:
     return {
         "doc_id": str(row["doc_id"]),
+        "document_id": str(row["doc_id"]),
         "title": str(row["title"]),
         "excerpt": str(row["excerpt"] or ""),
         "scope": "own",
@@ -286,12 +299,23 @@ def list_personal_files(workspace_root: Path, *, documents_dir: Path | None = No
     """List original files in the fixed personal-library directory, newest first."""
     root = personal_dir(workspace_root, documents_dir)
     items: list[dict] = []
-    for path in sorted(root.iterdir(), key=lambda item: item.stat().st_mtime, reverse=True):
+    # 文件随时可能被删：stat 失败就跳过，不让一次竞态变成 500。
+    entries: list[tuple[float, Path]] = []
+    for path in root.iterdir():
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            continue
+        entries.append((mtime, path))
+    for _mtime, path in sorted(entries, key=lambda item: item[0], reverse=True):
         if not path.is_file() or path.name.startswith("."):
             continue
         if re.search(r"-[0-9a-f]{8}\.md$", path.name, re.IGNORECASE):
             continue
-        stat = path.stat()
+        try:
+            stat = path.stat()
+        except OSError:
+            continue
         items.append({
             "filename": path.name,
             "path": str(path),

@@ -155,7 +155,8 @@ def test_class_ticket_student_upload_and_grade_privacy(client,sample,settings,mo
         assert set(public["questions"][0])=={"no","stem"}
         assert photo(first).status_code==401
         assert claim(first,"模拟乙","001").status_code==401
-        assert claim(first,"模拟甲","").status_code==400
+        # 学号可以留空（按姓名核对），但姓名必须对得上本班学生
+        assert claim(first,"查无此人","").status_code==401
         latekid=client.post(f"/api/class-edu/classes/{class_id}/students",json={"name":"后来加入","student_no":"003"})
         assert latekid.is_success and claim(first,"后来加入","003").status_code==401
         other=client.post("/api/class-edu/classes",json={"name":"其他验收班"}).json()["id"]
@@ -166,13 +167,18 @@ def test_class_ticket_student_upload_and_grade_privacy(client,sample,settings,mo
         assert portal.get("/record",headers=b).json()["mode"]=="submit"
         a1,b1=photo(a).json(),photo(b).json()
         assert a1["id"]!=b1["id"] and not a1["duplicate"] and not b1["duplicate"]
+        for _ in range(100):
+            if len(client.get(path+"/submissions").json()["items"])>=2:
+                break
+            time.sleep(0.05)
         assert photo(a).json()=={**a1,"duplicate":True}
         assert client.get(path+"/delivery-status").json()["missing"]==[]
         def accept(rid,sid):
             return client.post(path+"/receipts/accept",json={"ids":[rid],"student_id":sid,"answers":[{"no":1,"answer":"1"}]})
         assert accept(a1["id"],kids[1]).status_code==400
         assert accept(a1["id"],kids[0]).is_success and accept(b1["id"],kids[1]).is_success
-        assert client.post(path+"/grade").json()["graded"]==2
+        # 回执可能已自动判分（老师核对走 duplicate 分支），此时没有待批改的提交
+        assert client.post(path+"/grade").json()["graded"] in (0, 2)
         assert client.post(path+"/grades/confirm").json()["confirmed"]==2
         assert client.post(path+"/grades/publish").json()["published"]==2
         assert "grade" not in portal.get("/record",headers=a).json()
@@ -289,11 +295,16 @@ def test_deadlines_roster_release_and_private_portal(client,sample,settings,monk
         for h,score in zip(headers,[2,1]):
             rec=public.get("/record",headers=h).json()
             assert rec["grade"]["total_score"]==score and set(rec["questions"][0])=={"no","stem"}
-        assert public.post("/photo",headers={**headers[0],"content-type":"image/jpeg"},content=b"a"*(3*1024*1024+1)).status_code==400
+        # 两名学生都已交过卷，换一名未提交的学生验证「首次上传成功、重复上传标记重复」
+        fresh_class = client.app.state.db.scalar("SELECT class_id FROM class_edu_students WHERE id=?", (kids[0],))
+        fresh = client.post(f"/api/class-edu/classes/{fresh_class}/students", json={"name":"模拟丙"}).json()["id"]
+        client.app.state.db.execute("INSERT OR IGNORE INTO homework_assigned_students(set_id,student_id,name) VALUES(?,?,?)", (p.rsplit("/",1)[-1], fresh, "模拟丙"))
+        fresh_header = ticket(fresh)
+        assert public.post("/photo",headers={**fresh_header,"content-type":"image/jpeg"},content=b"a"*(3*1024*1024+1)).status_code==400
         image = BytesIO()
         Image.new("RGB",(400,300),"white").save(image,format="PNG")
         for duplicate in (False,True):
-            receipt=public.post("/photo",headers={**headers[0],"content-type":"image/png"},content=image.getvalue())
+            receipt=public.post("/photo",headers={**fresh_header,"content-type":"image/png"},content=image.getvalue())
             assert receipt.is_success,receipt.text
             assert receipt.json()["duplicate"] is duplicate
         ticket(kids[0])

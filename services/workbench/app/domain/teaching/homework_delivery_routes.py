@@ -160,3 +160,4 @@ def revoke_class_ticket(set_id:str,db:Database=Depends(get_db),settings:Settings
 def revoke(set_id:str,student_id:str,db:Database=Depends(get_db),settings:Settings=Depends(get_settings)):
     _guard(set_id,db,settings)
     return {"revoked":db.execute("DELETE FROM homework_student_tickets WHERE set_id=? AND student_id=?",(set_id,student_id))}
+

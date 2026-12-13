@@ -74,3 +74,4 @@ def render(spec):
     image=BytesIO()
     canvas.save(image,"PNG")
     return image.getvalue()
+

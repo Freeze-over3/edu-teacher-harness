@@ -103,19 +103,44 @@ cd services/workbench
 响应字段沿用云端旧实现（`sample_label`、`scope_limited`、`step.title/detail`、
 `card.state`、`todo.bucket` 等），前端无需改动。
 
+### 备课共创
+
+- `GET  /lesson-cocreate`：每个条目带 `file_types: string[]`，可选值为 `"教案"`
+  与 `"课件"`（生成 .docx 后为 `["教案"]`，有课件成品时为 `"课件"`，都没有则为 `[]`），
+  供「最近备课」按文件类型筛选。
+- `GET  /lesson-cocreate/options?subject=语文`：返回 `{"lesson_types":[...],"course_types":[...]}`，
+  供前端下拉使用；`lesson_types` 按学科自适应。
+- `POST /lesson-cocreate`：`lesson_type` 是教师课型，必须属于该学科集合（否则 400
+  `bad_lesson_type`，缺省取该学科第一项）；`course_type` 是文章类型/文体，可不传，
+  由模型按 学科 + 年级 + 课题 自动判定，`meta.course_type_auto` 标记是否为自动判定；
+  `file_type` 是本次要产出的文件类型，可选 `"教案"` / `"幻灯片"`（缺省 `"教案"`，其他值 400
+  `bad_file_type`），写入 `meta.file_type`。
+- 教师可见流程只有 3–9 共 7 节：`meta.flow_ids=[3,4,5,6,7,8,9]`、`meta.flow_total=7`，
+  `meta.current_section` 永远从 3 开始且推进不落在 1/2；1/2 是内部自动环节
+  （`status=auto`），对 1/2 调用 answer/draft/skip 返回 400 `section_auto`。
+- 学科 → 课型映射（前端照抄，必须一致）：语文/英语 = 新授、复习、习题、写作、阅读；
+  数学/物理/化学/生物/科学/信息科技/信息技术 = 新授、复习、习题、实验；
+  道德与法治/政治 = 新授、复习、习题；历史/地理 = 新授、复习、习题、阅读；
+  音乐/美术/体育/体育与健康 = 新授、复习、习题；其他学科 = 全部六项。
+- 每节问题由模型按「本课课题 + 当前环节 + 教师已答 + 教材版本 + 知识库检索到的原文」
+  动态生成，硬约束只允许围绕本课；模型不可用或调用失败时**不回退固定题**，返回 400
+  `model_unavailable`（「连接不到模型，请检查网络或校内中心后重试」），由页面提示教师。
+  自定义环节的问题生成同样不回退。
+
 ## 移植取舍（从 services/cloud 旧代码）
 
 1. **去掉多租户**：不再有 `school_id` / `teacher_id` / `Principal`。一台机器一位教师，
    查询不做租户过滤；班级与课表的"学校可见、任课关系属于教师"两层作用域也随之收敛为
    "本机班级都归我"，因此**没有移植 `org_assignments`**（`my_assignment_count` 恒为 1）。
-2. **不调模型、不发网络请求**：作业讲评的 `create_review` / `generate_review` 在旧实现里
+2. **作业与教学业务不调模型**：备课共创是例外，课型识别、逐节问题与可选初稿会调用
+   中心模型网关；逐节问题不再静默兜底，模型不可用时直接报错提示教师。作业讲评的 `create_review` / `generate_review` 在旧实现里
    本来就是规则生成（按错因份数排序、按知识点归并补练建议）；本机版原样保留，
    `origin` 固定 `rule`、`model` 留空，只创建一条讲评草稿记录并返回。前端"让助手润色话术"
    仍然走 DSH 会话，不经过本服务。
 3. **确认状态机收敛**：旧云端有 `workflow_targets / transitions / confirmations` 一套通用
    状态机；本机页面只消费待办，因此没有搬这三张表。讲评确认直接改
    `homework_reviews.status` 与 `homework_assignments.status`，再关闭对应待办；确认/流转
-   仍写本地审计。课程包的确认留在原有 `lesson_prep` 模块，未并入本包。
+   仍写本地审计。旧「备课中心」的课程包接口已下线，教案改由备课共创生成。
 4. **保留的待办规则**：开着的待办按"类型 + 对象"去重（部分唯一索引 +
    `ON CONFLICT DO UPDATE`）、按 `snooze_days` 分今天/顺延/逾期/积压、周末与 18:00–7:00
    顺延到下一个工作日 7:30。`GET /workflow/todos` 默认遵守免打扰时段；
@@ -139,5 +164,8 @@ cd services/workbench
 - `tests/test_local.py`：已有能力（课程包、文件、检索、确认分档、审计队列）；
 - `tests/test_teaching.py`：本模块 CRUD、课表冲突、学生/观察/跟进卡、作业讲评、
   待办完成，以及"写操作在 `GET /api/audit` 里能查到"。
+- `tests/test_lesson_cocreate.py`：备课共创看板状态、先问后稿、定稿、体检与文件生成。
+- `tests/test_lesson_cocreate_text_isolation.py`：逐节问题只围绕本课（不串课）、
+  模型不可用时的通用兜底、7 节流程、学科课型校验与生成文案去噪。
 
 测试使用临时数据目录，不会写产品数据目录。

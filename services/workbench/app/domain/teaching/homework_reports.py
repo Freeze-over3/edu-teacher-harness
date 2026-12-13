@@ -11,7 +11,7 @@ from app.domain.teaching import homework_set
 def class_patterns(db, set_id):
     paper = homework_set.get_set(db,set_id)
     rows = db.query("""SELECT s.questions,g.grade FROM homework_sets s JOIN homework_submissions g ON g.set_id=s.id
-                       WHERE s.class_id=? AND s.subject=? AND s.document_kind=? AND ((?=0 AND s.test_owner='') OR (?=1 AND s.id=?)) AND g.grade_status='confirmed' AND g.grade_published_at!=''""",
+                       WHERE s.status!='cancelled' AND s.class_id=? AND s.subject=? AND s.document_kind=? AND ((?=0 AND s.test_owner='') OR (?=1 AND s.id=?)) AND g.grade_status='confirmed' AND g.grade_published_at!=''""",
                     (paper["class_id"],paper["subject"],paper["document_kind"],paper["test_mode"],paper["test_mode"],paper["id"]))
     points,questions = {},{}
     for row in rows:
@@ -42,7 +42,7 @@ def student_report(db, set_id, student_id):
         raise NotFound("本班学生")
     rows = db.query("""SELECT g.grade,g.total_score,g.max_score,g.confirmed_at,s.scope,s.questions,s.id
                        FROM homework_submissions g JOIN homework_sets s ON s.id=g.set_id
-                       WHERE g.student_id=? AND s.class_id=? AND s.subject=? AND s.document_kind=? AND ((?=0 AND s.test_owner='') OR (?=1 AND s.id=?)) AND g.grade_status='confirmed' AND g.grade_published_at!=''
+                       WHERE s.status!='cancelled' AND g.student_id=? AND s.class_id=? AND s.subject=? AND s.document_kind=? AND ((?=0 AND s.test_owner='') OR (?=1 AND s.id=?)) AND g.grade_status='confirmed' AND g.grade_published_at!=''
                        ORDER BY g.confirmed_at, s.id""", (student_id, paper["class_id"], paper["subject"], paper["document_kind"],paper["test_mode"],paper["test_mode"],paper["id"]))
     misses = []
     trend = []

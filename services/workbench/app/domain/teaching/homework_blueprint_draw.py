@@ -7,10 +7,29 @@ from app.core.errors import AppError, BadRequest
 from app.domain.homework_bank_queries import TYPES, candidate_batch, question_type
 from . import homework_bank, homework_set
 
-_GENERAL = {"choice": {"选择题", "选择"}, "solution": {"解答", "解答题"},
-            "fill": {"填空", "填空题"}, "true_false": {"判断", "判断题", "正误题"}}
+_GENERAL = {"choice": {"选择题", "选择", "字词与语用", "单项选择", "基础知识"}, "solution": {"解答", "解答题"},
+            "fill": {"填空", "填空题", "积累与默写", "词汇运用", "基础知识", "科学概念", "地理常识",
+                     "概念与结构", "核心概念", "信息基础", "史实与时间", "化学用语", "物理量与单位"},
+            "true_false": {"判断", "判断题", "正误题"}}
 _SPECIAL = {
-    "写作": r"作文|习作|写作|写一篇|写一[封段]|write (?:a|an) ",
+    "认字与拼音": r"认字与拼音|声调辨析",
+    "口头问答": r"口头问答|^口语表达 ",
+    "实践操作": r"实践操作|^劳动实践 ",
+    "主题创作": r"主题创作|^创作任务 ",
+    "情境辨析": r"情境辨析|^口头辨析 ",
+    "节奏创编": r"节奏创编|^节奏展示 ",
+    "写作": r"作文|习作|写作|仿写|写一篇|写一[封段]|write (?:a|an) ",
+    "情景表达": r"情[景境]表达|书面表达|写作|作文|写一[封段篇]|write (?:a|an) ",
+    "课内外阅读": r"阅读|读下文|赏析|文意理解|句意理解|概括|人物形象|翻译|结合课文|根据课文|情感|文言|简答题|解答题",
+    "观察与记录": r"观察|记录|数据分析|分析数据",
+    "实验探究": r"实验|探究|对照组",
+    "实验设计": r"实验|对照组|控制变量",
+    "读图分析": r"读图|地图|图示|根据图|如图|示意图",
+    "区域综合": r"区域|地形|气候|自然环境|地理位置",
+    "史料分析": r"史料|材料|根据资料",
+    "历史论述": r"论述|评价|历史意义|谈谈|历史影响",
+    "操作任务": r"操作|步骤|演示",
+    "算法设计": r"算法|编程|程序设计|流程图",
     "计算": r"计算|化简|求值|解方程|解不等式|列式",
     "证明": r"证明|求证|证得",
     "阅读理解": r"阅读理解|阅读下[文列面]|读下文|read the (?:passage|text)",
@@ -67,8 +86,8 @@ def _bank_rows(source, subject, account, db, settings, request):
         after = page["next_after"]
 
 
-def _sample(sections, sources, subject, grade, scope, difficulty, levels):
-    terms = [t.casefold() for t in re.split(r"[\s,，、;；]+", scope) if t and t != subject]
+def _sample(sections, sources, subject, grade, scope, difficulty, levels, title=""):
+    from .homework_design_skill import matches_content
     # 每类最多保留一整卷的量，避免加载整个校级题库到内存。
     limit = sum(len(s[2]) for s in sections)
     buckets = [[] for _ in sections]
@@ -82,14 +101,23 @@ def _sample(sections, sources, subject, grade, scope, difficulty, levels):
         identity = _key(row["stem"])
         if not identity or identity in seen or not (row.get("answer") or "").strip():
             continue
-        body = " ".join([row["stem"], row.get("knowledge_point") or "", *(row.get("tags") or [])])
-        searchable = " ".join([body, row.get("source") or "", row.get("source_scope") or ""]).casefold()
-        if terms and not any(t in searchable for t in terms):
+        text = " ".join(str(row.get(k) or "") for k in ("type", "stem", "knowledge_point", "topic", "tags"))
+        search = row
+        if subject in ("语文", "语文与阅读") and re.search(r"文言[实虚]词|文言翻译|古今异义|古汉语|古文阅读", text):
+            search = {**row, "topic": f"{row.get('topic') or ''} 文言文"}
+        if subject in ("英语", "外语") and re.search(r"一般过去式|动词的?过去式|\b(?:simple past|past simple)\b", text, re.I):
+            search = {**row, "topic": f"{row.get('topic') or ''} 一般过去时"}
+        if not matches_content(search, scope, grade, subject, title):
             continue
-        kind = question_type(row)
-        text = (row.get("type") or "") + " " + body
-        for i, (expected, _, _, pattern) in enumerate(sections):
+        # 节奏展示里的 A、B、A 是曲式结构，不能按选择题选项判断。
+        kind = "solution" if subject == "音乐" and row.get("type") == "节奏展示" else question_type(row)
+        for i, (expected, label, _, pattern) in enumerate(sections):
             if expected != kind or (pattern and not pattern.search(text)):
+                continue
+            if label in ("课内外阅读", "阅读理解") and (re.search(r"朗读|朗诵|口语|听力", row.get("type") or "")
+                                                  or re.search(_SPECIAL["写作"], text, re.I)):
+                continue
+            if label == "单项选择" and "多选" in (row.get("type") or ""):
                 continue
             seen.add(identity)
             available[i] += 1
@@ -115,13 +143,15 @@ def _sample(sections, sources, subject, grade, scope, difficulty, levels):
 
 
 def assemble(payload, request, account, db, settings, levels):
-    from .homework_processing_routes import homework_profile, preview_generated_questions
+    from .homework_processing_routes import homework_profile
     from .routes import _history_roles
+    from .homework_generation import teacher_content
+    teacher_content(payload, "试卷")
 
     sections = _sections(payload)
     mode, pool, difficulty = (payload.get(k, default) for k, default in
                               (("method", "bank"), ("pool", "private"), ("difficulty", "mixed")))
-    if mode not in ("bank", "mixed", "ai") or pool not in ("private", "school", "all") or difficulty not in ("mixed", *levels):
+    if mode != "bank" or pool not in ("private", "school", "all") or difficulty not in ("mixed", *levels):
         raise BadRequest("请检查生成方式、题库来源和难度。")
     subject, cid, scope = payload.get("subject"), payload.get("class_id"), payload.get("scope", "")
     if (not isinstance(subject, str) or not 1 <= len(subject.strip()) <= 32 or not isinstance(cid, str)
@@ -149,44 +179,16 @@ def assemble(payload, request, account, db, settings, levels):
                     raise
                 warnings.append("校级题库未能完整读取，仅使用已读取的题目。")
 
-    picked = ([[] for _ in sections] if mode == "ai" else
-              _sample(sections, sources(), subject, grade, scope, difficulty, levels))
-    shortages = [f"第 {i+1} 大题「{label}」缺 {len(scores)-len(picked[i])} 题"
-                 for i, (_, label, scores, _) in enumerate(sections) if len(picked[i]) < len(scores)]
-    if mode == "bank" and shortages:
-        raise BadRequest("".join(warnings) + "；".join(shortages) + "。可调小题量、放宽范围或使用混合生成。")
-    used = {_key(q["stem"]) for group in picked for q in group}
-    generated, output = [], []
-    for i, (kind, label, scores, _) in enumerate(sections):
-        rows = picked[i]
-        missing = len(scores) - len(rows)
-        if missing:
-            # 题库内容只在本机去重，不把个人题库原题作为 AI 提示词。
-            ai_scores = scores[len(rows):]
-            score_text = "、".join(str(v).removesuffix(".0") for v in ai_scores)
-            instructions = (f"本大题为「{label}」，每题材料完整、独立可答，给出完整参考答案。"
-                            "本大题本次生成从1开始编号，按本批逐题满分依次出题。"
-                            "若写评分点，各点分值之和必须等于该题满分。不得自造分值或在题干、答案中另编题号。")
-            # 长模板仍用结构化逐批分值，避免超出教师补充要求的 300 字上限。
-            detail = f"本次生成全部题目满分依次为 {score_text} 分。"
-            if len(instructions + detail) <= 300:
-                instructions += detail
-            spec = {"class_id": cid, "subject": subject, "scope": scope or subject, "difficulty": difficulty,
-                    "question_type": "short" if kind == "solution" else kind, "count": missing,
-                    "instructions": instructions, "template_scores": ai_scores, "exclude_stems": list(generated)}
-            extra = preview_generated_questions(spec, db, settings)["questions"]
-            if len(extra) != missing:
-                raise AppError(502, "incomplete_exam", f"第 {i+1} 大题返回数量不足，请重新生成。")
-            for q in extra:
-                key = _key(q["stem"])
-                if key in used:
-                    raise AppError(502, "duplicate_question", "AI 题目与卷内题目重复，请重新生成。")
-                used.add(key)
-                generated.append(q["stem"])
-                rows.append({**q, "origin": "ai"})
-        for q, score in zip(rows, scores):
+    picked = _sample(sections, sources(), subject, grade, scope, difficulty, levels, payload["title"])
+    output = []
+    for i, (kind, _, scores, _) in enumerate(sections):
+        for q, score in zip(picked[i], scores):
             output.append({**q, "no": len(output)+1, "type": TYPES[kind], "score": score, "section_index": i,
-                           "score_status": "teacher", "origin": "bank" if "pool" in q else "ai"})
-    if mode == "mixed" and generated:
-        warnings.append(f"题库抽取 {len(output)-len(generated)} 题，AI 补充 {len(generated)} 题。")
+                           "score_status": "teacher", "origin": "bank"})
+    missing = sum(len(s[2]) for s in sections) - len(output)
+    if missing:
+        warnings.append(f"缺 {missing} 题。")
+    if not output:
+        raise BadRequest("".join(warnings))
     return {"questions": output, "warning": "".join(warnings)}
+

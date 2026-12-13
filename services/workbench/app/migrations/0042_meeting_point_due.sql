@@ -1,0 +1,1 @@
+ALTER TABLE meetings ADD COLUMN point_due TEXT NOT NULL DEFAULT '{}';

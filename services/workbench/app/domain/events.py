@@ -7,6 +7,8 @@ v1 不常驻推送（ADR-0013 D10）：打开工作台时拉一次，读过的�
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
+from urllib.parse import quote
 
 from app.core.clock import now_iso
 from app.core.db import Database
@@ -43,9 +45,23 @@ def list_items(db: Database, *, limit: int = 100, unread_only: bool = False) -> 
     sql = "SELECT id, kind, title, body, payload, created_at, source, read_at FROM events"
     if unread_only:
         sql += " WHERE read_at IS NULL"
-    sql += " ORDER BY created_at DESC LIMIT ?"
-    rows = db.query(sql, (max(1, min(limit, 500)),))
+    rows = db.query(sql)
+    # created_at 是 ISO 字符串，混时区时按字符串排会错序：按真实时间戳排。
+    rows.sort(key=lambda row: _sort_key(row["created_at"]), reverse=True)
+    rows = rows[: max(1, min(limit, 500))]
     return [_view(row) for row in rows]
+
+
+def _sort_key(value: str) -> tuple[float, str]:
+    """把 ISO 时间串折成可比较的时间戳；解析不了就按原字符串排，保持稳定。"""
+    text = str(value or "")
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return (0.0, text)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return (parsed.timestamp(), text)
 
 
 def unread_count(db: Database) -> int:
@@ -57,7 +73,7 @@ def ack(db: Database, center: Center, token: str, event_id: str) -> dict:
     if row is None:
         raise NotFound("事件")
     db.execute("UPDATE events SET read_at = ? WHERE id = ? AND read_at IS NULL", (now_iso(), event_id))
-    result = center.post(f"/api/events/{event_id}/ack", token)
+    result = center.post(f"/api/events/{quote(str(event_id), safe='')}/ack", token)
     synced = 1 if result.ok else 0
     db.execute("UPDATE events SET synced = ? WHERE id = ?", (synced, event_id))
     audit.record(db, action="event.read", subject=event_id, detail={"center_synced": bool(synced)})

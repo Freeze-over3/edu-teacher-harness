@@ -86,8 +86,9 @@ def can(db: Database, profile: dict, class_id: str, *, subject: str = "", head_o
         return any(row["role"] in HEAD_ROLES for row in rows)
     if not subject:
         return bool(rows)
+    # 班主任（head_teacher）在本班也有该学科的权限：任职缓存与兼容路径给同一结论。
     return any(
-        row["role"] == "subject_teacher" and (not row["subject"] or row["subject"] == subject)
+        row["role"] in SUBJECT_ROLES and (not row["subject"] or row["subject"] == subject)
         for row in rows
     )
 

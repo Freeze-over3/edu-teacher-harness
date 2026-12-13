@@ -30,7 +30,25 @@ def test_subject_teacher_scoped_and_head_only(client):
     head = _profile(name, "数学", head=True)
     permissions.sync(db, head)
     assert permissions.can(db, head, class_id, head_only=True)
-    assert permissions.can(db, head, class_id, subject="语文") is False
+    # 班主任在本班任意学科都有权限：任职缓存与兼容路径给同一结论，不再被 403。
+    assert permissions.can(db, head, class_id, subject="语文") is True
+    assert permissions.can(db, head, class_id, subject="数学") is True
+
+
+def test_head_teacher_only_assignment_has_subject_permission(client):
+    """只挂了班主任任职的账号，也能在本班做该学科的事。"""
+    class_id = _class(client)
+    name = client.get("/api/org/classes").json()["items"][0]["name"]
+    db = client.app.state.db
+    profile = {
+        "account": "teacher-y",
+        "assignments": [{"class_name": name, "subject": "", "role": "head_teacher"}],
+        "classes": [name],
+        "roles": [],
+    }
+    permissions.sync(db, profile)
+    assert permissions.can(db, profile, class_id, subject="数学")
+    permissions.require(db, profile, class_id, subject="数学")
 
 
 def test_activity_event_recorded_and_listed(client):

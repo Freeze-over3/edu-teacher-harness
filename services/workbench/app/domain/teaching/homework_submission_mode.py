@@ -27,6 +27,11 @@ def submission_mode(item):
         return explicit
     label = str(item.get("type") or "")
     stem = str(item.get("stem") or "")
+    if item.get("custom_type") is True:
+        if re.search(r"书面|阅读理解|写作|作文|习作|默写|填空|选择|记录表",label):
+            return "upload"
+        if _ORAL.search(label):
+            return "offline"
     plain = _NEGATIVE.sub("",stem)
     # 朗诵材料中的“画面、写着、画了一幅画”等叙述不构成书面交付。
     if _ORAL.search(label):

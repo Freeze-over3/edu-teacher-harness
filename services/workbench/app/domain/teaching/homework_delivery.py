@@ -34,9 +34,11 @@ def set_deadline(db, set_id, due_at, allow_late):
 
 
 def check_submission(db, set_id, student_id, submitted_at=None):
-    policy = db.query_one("SELECT due_at,allow_late,assigned_at FROM homework_sets WHERE id=?", (set_id,))
+    policy = db.query_one("SELECT due_at,allow_late,assigned_at,status FROM homework_sets WHERE id=?", (set_id,))
     if not policy:
         raise NotFound("作业")
+    if policy["status"] == "cancelled":
+        raise Conflict("本次发布已撤销，不能继续提交。",code="publication_cancelled")
     if policy["assigned_at"] and not db.scalar("SELECT 1 FROM homework_assigned_students WHERE set_id=? AND student_id=?", (set_id, student_id)):
         raise BadRequest("学生不在本次发放名单")
     from app.domain.teaching.homework_submission_detail import student_policy
@@ -87,6 +89,8 @@ def _assign(conn, paper, stamp, due, late):
 
 
 def require_real(paper):
+    if paper.get("status") == "cancelled":
+        raise Conflict("本次发布已撤销，请新建作业或试卷。",code="publication_cancelled")
     if paper.get("test_mode"):
         raise Conflict("本机测试发布仅供本教师使用，不能向学生或家长发放。")
 
@@ -108,7 +112,10 @@ def publish_to_students(db, paper, due_at, allow_late, *, screen=False):
     extra = {}
     stamp = now_iso()
     with db.transaction() as conn:
-        policy = conn.execute("SELECT due_at,allow_late FROM homework_sets WHERE id=?", (set_id,)).fetchone()
+        conn.execute("BEGIN IMMEDIATE")
+        policy = conn.execute("SELECT due_at,allow_late,status FROM homework_sets WHERE id=?", (set_id,)).fetchone()
+        if policy["status"] != "confirmed":
+            raise Conflict("套题已撤销或尚未确认，不能发布。",code="publication_cancelled")
         due, late = deadline_values(policy[0] if due_at is None else due_at, bool(policy[1]) if allow_late is None else allow_late)
         if screen:
             row = conn.execute("SELECT external_ref FROM homework_deliveries WHERE class_id=? AND channel='class_screen' LIMIT 1", (paper["class_id"],)).fetchone()
@@ -130,6 +137,9 @@ def dispatch(db, paper, delivery, channel, due_at=None, allow_late=None, retry_k
     due, late = deadline_values(policy["due_at"] if due_at is None else due_at,
                                 bool(policy["allow_late"]) if allow_late is None else allow_late)
     with db.transaction() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT status FROM homework_sets WHERE id=?",(set_id,)).fetchone()[0] != "confirmed":
+            raise Conflict("套题已撤销或尚未确认，不能发布。",code="publication_cancelled")
         # Older deployments recorded successful sends without an operation key.
         conn.execute("""UPDATE homework_deliveries SET dispatch_key=? WHERE id=(
             SELECT id FROM homework_deliveries WHERE set_id=? AND channel=? AND dispatch_key IS NULL
@@ -184,6 +194,8 @@ def reconcile(db,set_id,delivery_id,received):
 
 
 def publish_grades(db,set_id):
+    if db.scalar("SELECT status FROM homework_sets WHERE id=?",(set_id,)) == "cancelled":
+        raise Conflict("本次发布已撤销，不能发布成绩。",code="publication_cancelled")
     count = db.execute("""UPDATE homework_submissions SET grade_published_at=?
                           WHERE set_id=? AND grade_status='confirmed' AND grade_published_at=''""", (now_iso(),set_id))
     return {"published": count}
@@ -222,6 +234,9 @@ def issue_ticket(db, paper, student_id):
     token=secrets.token_urlsafe(32)
     expiry=to_iso(now()+timedelta(days=90))
     with db.transaction() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT status FROM homework_sets WHERE id=?",(paper["id"],)).fetchone()[0] != "confirmed":
+            raise Conflict("本次发布已撤销或尚未确认，不能生成学生链接。",code="publication_cancelled")
         conn.execute("DELETE FROM homework_student_tickets WHERE set_id=? AND student_id=?", (paper["id"],student_id))
         conn.execute("INSERT INTO homework_student_tickets VALUES(?,?,?,?)", (_token_hash(token),paper["id"],student_id,expiry))
     return token,expiry
@@ -232,7 +247,7 @@ def resolve_ticket(db,token):
         raise Unauthorized("个人链接失效，请联系教师")
     row = db.query_one("""SELECT t.set_id,t.student_id,t.expires_at FROM homework_student_tickets t
                           JOIN homework_sets s ON s.id=t.set_id JOIN class_edu_students p ON p.id=t.student_id
-                          WHERE t.token_hash=? AND t.expires_at>? AND p.deleted_at IS NULL AND p.class_id=s.class_id""",
+                          WHERE t.token_hash=? AND t.expires_at>? AND p.deleted_at IS NULL AND p.class_id=s.class_id AND s.status='confirmed'""",
                        (_token_hash(token),now_iso()))
     if not row:
         raise Unauthorized("个人链接失效，请联系教师")
@@ -251,6 +266,9 @@ def issue_class_ticket(db, paper):
     token = "class." + secrets.token_urlsafe(32)
     expiry = to_iso(now() + timedelta(days=90))
     with db.transaction() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT status FROM homework_sets WHERE id=?",(paper["id"],)).fetchone()[0] != "confirmed":
+            raise Conflict("本次发布已撤销或尚未确认，不能生成班级链接。",code="publication_cancelled")
         conn.execute("DELETE FROM homework_class_tickets WHERE set_id=?", (paper["id"],))
         if not conn.execute("SELECT assigned_at FROM homework_sets WHERE id=?", (paper["id"],)).fetchone()[0]:
             conn.execute("""INSERT INTO homework_assigned_students(set_id,student_id,name)
@@ -263,7 +281,7 @@ def issue_class_ticket(db, paper):
 
 
 def resolve_class_ticket(db, token):
-    row = db.query_one("SELECT set_id FROM homework_class_tickets WHERE token_hash=? AND expires_at>?",
+    row = db.query_one("SELECT t.set_id FROM homework_class_tickets t JOIN homework_sets s ON s.id=t.set_id WHERE t.token_hash=? AND t.expires_at>? AND s.status='confirmed'",
                        (_token_hash(token), now_iso()))
     if not row:
         raise Unauthorized("班级链接已失效，请联系教师")
@@ -302,8 +320,9 @@ def resolve_upload_ticket(db, token):
                           JOIN homework_class_tickets c ON c.token_hash=u.class_token_hash
                           JOIN homework_sets p ON p.id=c.set_id JOIN class_edu_students s ON s.id=u.student_id AND s.class_id=p.class_id
                           JOIN homework_assigned_students a ON a.set_id=p.id AND a.student_id=s.id
-                          WHERE u.token_hash=? AND c.expires_at>? AND s.deleted_at IS NULL""",
+                           WHERE u.token_hash=? AND c.expires_at>? AND s.deleted_at IS NULL AND p.status='confirmed'""",
                        (_token_hash(token), now_iso()))
     if not row:
         raise Unauthorized("交卷凭证已失效，请重新扫码核对姓名和学号")
     return row["set_id"], row["student_id"]
+

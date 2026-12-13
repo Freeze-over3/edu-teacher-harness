@@ -320,3 +320,73 @@ def test_retitle_legacy_meetings(client):
     detail = client.get(f"/api/meetings/{created['id']}").json()
     assert detail["title"] != "note 2026-11-19_20-24-27."
     assert "消防" in detail["title"]
+
+
+def test_action_category_creates_grouped_todos(client):
+    created = create_meeting(
+        client,
+        actions=[
+            {"text": "学校层面：统一月考评卷安排", "category": "school"},
+            {"text": "班级层面：跟进错题订正", "category": "class"},
+        ],
+    )
+    assert created["actions"][0]["category"] == "school"
+    assert created["actions"][1]["category"] == "class"
+    todos = client.get("/api/workflow/todos?limit=20").json()["items"]
+    by_title = {item["title"]: item for item in todos}
+    assert by_title["学校层面：统一月考评卷安排"]["type"] == "school.meeting.action"
+    assert by_title["班级层面：跟进错题订正"]["type"] == "class.meeting.action"
+
+    # 更新分类时，已有待办的类型同步改变
+    updated = client.patch(
+        f"/api/meetings/{created['id']}",
+        json={"actions": [
+            {"text": "学校层面：统一月考评卷安排", "category": "class", "todo_id": created["actions"][0]["todo_id"]},
+            {"text": "班级层面：跟进错题订正", "category": "class", "todo_id": created["actions"][1]["todo_id"]},
+        ]},
+    )
+    assert updated.status_code == 200, updated.text
+    by_title = {item["title"]: item for item in client.get("/api/workflow/todos?limit=20").json()["items"]}
+    assert by_title["学校层面：统一月考评卷安排"]["type"] == "class.meeting.action"
+
+
+# ---- 摘要要点截止日期 ----
+
+def test_point_due_inferred_from_minutes(client):
+    """生成要点时按纪要里的时间词推断截止日期；推断不出就留空，表示无截止。"""
+    created = create_meeting(client, summary_points=["周五前交分层作业设计稿", "整理错题本"])
+    assert created["point_due"] == {"周五前交分层作业设计稿": "2026-11-13"}
+
+
+def test_point_due_can_be_set_and_cleared(client):
+    """教师可以改截止日期，也可以清空成无截止。"""
+    created = create_meeting(client, summary_points=["整理错题本"])
+    meeting_id = created["id"]
+    patched = client.patch(f"/api/meetings/{meeting_id}", json={"point_due": {"整理错题本": "2026-11-20"}})
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["point_due"] == {"整理错题本": "2026-11-20"}
+    cleared = client.patch(f"/api/meetings/{meeting_id}", json={"point_due": {"整理错题本": ""}})
+    assert cleared.json()["point_due"] == {}
+
+
+def test_action_inherits_point_due(client):
+    """把要点加入待办时，待办直接继承这条要点的截止日期。"""
+    created = create_meeting(client, summary_points=["下周一对教案"])
+    assert created["point_due"]["下周一对教案"] == "2026-11-16"
+    patched = client.patch(f'/api/meetings/{created["id"]}', json={"actions": [{"text": "下周一对教案", "category": "class"}]})
+    assert patched.json()["actions"][0]["due"] == "2026-11-16"
+
+def test_update_points_reinfers_and_drops_renamed_keys(client):
+    """改要点文案后按新文本重新推断，旧文本的截止日期不残留。"""
+    created = create_meeting(client, summary_points=["下周一对教案"])
+    meeting_id = created["id"]
+    assert created["point_due"]["下周一对教案"] == "2026-11-16"
+    patched = client.patch(f"/api/meetings/{meeting_id}", json={"summary_points": ["下周三交教案"]})
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["point_due"] == {"下周三交教案": "2026-11-18"}
+
+
+def test_point_due_ignores_non_dates_and_past_dates(client):
+    """「3-4 课时」不是日期；写成过去的日期按无截止处理。"""
+    created = create_meeting(client, summary_points=["备课 3-4 课时", "10月20日交材料", "12月20日交材料"])
+    assert created["point_due"] == {"12月20日交材料": "2026-12-20"}

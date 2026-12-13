@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-preset="{{PRESET}}" data-stage="{{STAGE}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+{{KIT_CSS}}
+</style>
+<style id="deck-css">
+{{DECK_CSS}}
+</style>
+</head>
+<body data-names="{{NAMES}}">
+<div id="stage">
+  <div id="progress-bar"></div>
+  <div id="lite-flag" hidden>静态模式</div>
+
+{{SLIDES}}
+
+  <div class="hotzone l" aria-hidden="true">‹</div>
+  <div class="hotzone r" aria-hidden="true">›</div>
+  <div id="pageno" aria-hidden="true">1 / 1</div>
+  <aside id="notes-panel" hidden>
+    <span id="notes-text"></span>
+    <span class="meta" id="notes-meta"></span>
+    <span class="next" id="notes-next"></span>
+  </aside>
+  <section id="overview" hidden>
+    <h3>页面目录 · 点一下直接跳过去</h3>
+  </section>
+  <section id="help" hidden>
+    <h3>课堂操作键</h3>
+    <div class="keys">
+      <kbd>点击右侧</kbd><span>翻到下一页（有过程演示时，点击先走一步，走完才翻页）</span>
+      <kbd>点击左侧</kbd><span>退回上一步 / 上一页</span>
+      <kbd>→ / 空格</kbd><span>下一步（同点击右侧）</span>
+      <kbd>←</kbd><span>退一步，退回页首再翻到上一页</span>
+      <kbd>N</kbd><span>教师讲稿（含本页时长与下一页提示）</span>
+      <kbd>R</kbd><span>随机点名</span>
+      <kbd>T</kbd><span>本页倒计时开始 / 暂停</span>
+      <kbd>O</kbd><span>页面目录，随时跳页</span>
+      <kbd>B</kbd><span>静态模式（低性能一体机降级）</span>
+      <kbd>F</kbd><span>全屏</span>
+      <kbd>Esc</kbd><span>关闭浮层</span>
+    </div>
+  </section>
+</div>
+<script>
+{{KIT_JS}}
+</script>
+<script id="deck-js">
+{{DECK_JS}}
+</script>
+</body>
+</html>

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import uuid
 
 from app.core.clock import now_iso
@@ -23,6 +24,7 @@ MAX_AUDIT_ROWS = 10_000
 MAX_OUTBOX_ROWS = 20_000
 PRUNE_EVERY = 50
 _records_since_prune = 0
+_records_lock = threading.Lock()
 
 
 def _prune(db: Database) -> None:
@@ -49,19 +51,25 @@ def record(db: Database, *, action: str, subject: str = "", detail: dict | None 
         ensure_ascii=False,
         sort_keys=True,
     )
-    db.execute(
-        "INSERT INTO audit_log (id, action, subject, detail, created_at) VALUES (?, ?, ?, ?, ?)",
-        (record_id, action, subject, json.dumps(detail or {}, ensure_ascii=False, sort_keys=True), stamp),
-    )
-    db.execute(
-        "INSERT INTO audit_outbox (id, payload, created_at) VALUES (?, ?, ?)",
-        (record_id, payload, stamp),
-    )
+    # 本地留痕与待上报队列要么都写、要么都不写：两次 INSERT 走同一个事务。
+    with db.transaction() as conn:
+        conn.execute(
+            "INSERT INTO audit_log (id, action, subject, detail, created_at) VALUES (?, ?, ?, ?, ?)",
+            (record_id, action, subject, json.dumps(detail or {}, ensure_ascii=False, sort_keys=True), stamp),
+        )
+        conn.execute(
+            "INSERT INTO audit_outbox (id, payload, created_at) VALUES (?, ?, ?)",
+            (record_id, payload, stamp),
+        )
     logging.getLogger(__name__).info("audit %s %s", action, subject)
+    # 计数器是进程内状态：先在锁内取快照，再决定要不要裁剪。
     global _records_since_prune
-    _records_since_prune += 1
-    if _records_since_prune >= PRUNE_EVERY:
-        _records_since_prune = 0
+    with _records_lock:
+        _records_since_prune += 1
+        should_prune = _records_since_prune >= PRUNE_EVERY
+        if should_prune:
+            _records_since_prune = 0
+    if should_prune:
         _prune(db)
     return record_id
 

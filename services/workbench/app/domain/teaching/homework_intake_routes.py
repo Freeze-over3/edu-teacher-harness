@@ -105,3 +105,4 @@ def original(set_id:str,receipt_id:str,db=Depends(get_db),settings=Depends(get_s
     _scope(db,settings,set_id)
     return Response(content=intake._receipt(db,set_id,receipt_id,"image")["image"],media_type="image/png",
                     headers={"Cache-Control":"no-store"})
+

@@ -41,3 +41,4 @@ if __name__=="__main__":
         path=Path(f)
         for p in sorted(path.glob('*.json')) if path.is_dir() else [path]:
             c=json.loads(p.read_text(encoding='utf-8-sig'));print(p.name,c['subject'],validate(c),'分钟')
+

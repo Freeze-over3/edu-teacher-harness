@@ -65,7 +65,7 @@ def score_fields(item: dict) -> dict:
     return {"score": score, "tags": tags, "source": source}
 
 
-def _clean_questions(raw: list, *, manual_entry=False) -> list[dict]:
+def clean_questions(raw: list, *, manual_entry=False) -> list[dict]:
     if not isinstance(raw, list) or not raw:
         raise BadRequest("题目不能为空", code="missing_questions")
     if len(raw) > MAX_QUESTIONS:
@@ -82,19 +82,23 @@ def _clean_questions(raw: list, *, manual_entry=False) -> list[dict]:
         minutes = item.get("estimated_minutes")
         if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 120):
             raise BadRequest(f"第 {index} 题预计用时应为 1 到 120 分钟的整数")
+        label = item.get("type") or "练习"
+        if not isinstance(label,str) or not 1 <= len(label.strip()) <= 60 or item.get("custom_type") is True and not item.get("type"):
+            raise BadRequest(f"第 {index} 题的题型名称须为1至60字")
         cleaned.append(
             {
                 "no": index, "submission_mode": mode,
                 **homework_figures.fields(item),
                 **({"estimated_minutes": minutes} if minutes is not None else {}),
                 **({"origin": item["origin"]} if item.get("origin") in ("ai", "bank") else {}),
+                **({"custom_type": True} if item.get("custom_type") is True else {}),
                 **score_fields(item),
                 "stem": stem[:2000],
                 "answer": answer[:1000],
                 "explanation": str(item.get("explanation") or "")[:1000],
                 "knowledge_point": str(item.get("knowledge_point") or "")[:120],
                 "difficulty": str(item.get("difficulty") or "")[:16],
-                "type": str(item.get("type") or "练习")[:16],
+                "type": label,
                 "kind": "subjective" if not answer or str(item.get("kind") or "").lower() == "subjective" else "objective",
                 "bloom_level": _int_or_none(item.get("bloom_level")),
                 "solo_level": _solo_or_none(item.get("solo_level")),
@@ -119,7 +123,7 @@ def next_title(db, class_id, subject, kind, test_owner=""):
     prefix = grade + subject.strip() + "第"
     rows = db.query("""SELECT DISTINCT s.id,s.scope FROM homework_sets s
         JOIN org_classes c ON c.id=s.class_id
-        WHERE c.deleted_at IS NULL AND c.grade=? AND s.subject=? AND s.document_kind=?
+        WHERE c.deleted_at IS NULL AND s.status!='cancelled' AND c.grade=? AND s.subject=? AND s.document_kind=?
         AND (s.test_owner='' OR s.test_owner=?) AND EXISTS
         (SELECT 1 FROM homework_deliveries d WHERE d.set_id=s.id AND d.status IN ('sent','recorded'))""",
         (klass["grade"],subject.strip(),kind,test_owner))
@@ -149,7 +153,14 @@ def save_set(db: Database, payload: dict, *, test_owner: str = "", settings=None
     kind = payload.get("document_kind", "homework")
     if kind not in ("exam", "homework"):
         raise BadRequest("请选择试卷或作业")
-    questions = _clean_questions(payload.get("questions"), manual_entry=kind == "homework" and payload.get("manual_entry") is True)
+    explicit_title = "title" in payload
+    title = payload.get("title") if explicit_title else payload.get("scope")
+    if not isinstance(title,str) or not 1 <= len(title.strip()) <= 500:
+        raise BadRequest("请填写作业或试卷名称，最多500字")
+    content_scope = payload.get("extra_scope") or (payload.get("scope", "") if explicit_title else "")
+    if not isinstance(content_scope,str) or len(content_scope)>500:
+        raise BadRequest("教学内容最多500字")
+    questions = clean_questions(payload.get("questions"), manual_entry=kind == "homework" and payload.get("manual_entry") is True)
     keys = {q["figure_id"] for q in questions if q.get("figure_id")}
     if keys:
         from app.core.config import load_settings
@@ -175,8 +186,8 @@ def save_set(db: Database, payload: dict, *, test_owner: str = "", settings=None
     stamp = now_iso()
     class_id = str(payload.get("class_id") or "")[:64]
     student_id = str(payload.get("student_id") or "")[:64]
-    content = (class_id, student_id, str(payload.get("subject") or "")[:32], str(payload.get("scope") or "")[:500],
-               str(payload.get("extra_scope") or "")[:500], str(payload.get("layer") or "")[:16], difficulty,
+    content = (class_id, student_id, str(payload.get("subject") or "")[:32], title,
+               content_scope, str(payload.get("layer") or "")[:16], difficulty,
                len(questions), json.dumps(questions,ensure_ascii=False), due, late, kind)
     if test_owner:
         signature = hashlib.sha256(json.dumps(content,ensure_ascii=False).encode()).hexdigest()
@@ -239,7 +250,7 @@ def homework_from_exam(db: Database, exam_id: str) -> dict:
 def list_sets(db: Database, *, class_id: str = "", limit: int = 20, subject: str = "", test_owner: str = "") -> list[dict]:
     sql = "SELECT * FROM homework_sets"
     params: list[object] = [test_owner]
-    where = ["document_kind='homework'", "(test_owner='' OR test_owner=?)"]
+    where = ["document_kind='homework'", "status!='cancelled'", "(test_owner='' OR test_owner=?)"]
     if class_id:
         where.append("class_id = ?")
         params.append(class_id)
@@ -276,7 +287,7 @@ def desk(db: Database, assignments: list[dict], kind: str = "homework", *, test_
                        (SELECT COUNT(*) FROM homework_assigned_students a WHERE a.set_id=s.id)
                        ELSE COALESCE(NULLIF((SELECT COUNT(*) FROM class_edu_students st WHERE st.class_id=c.id AND st.deleted_at IS NULL),0),c.student_count) END AS class_size
                     FROM homework_sets s JOIN org_classes c ON c.id = s.class_id
-                    WHERE c.deleted_at IS NULL AND s.document_kind=? AND (
+                    WHERE c.deleted_at IS NULL AND s.status!='cancelled' AND s.document_kind=? AND (
                         (s.test_owner<>'' AND s.test_owner=?) OR s.test_owner='' AND EXISTS (
                         SELECT 1 FROM allowed a WHERE a.class_name = c.name
                         AND (a.subject = '' OR a.subject = s.subject)))),
@@ -305,15 +316,37 @@ def confirm_set(db: Database, set_id: str) -> dict:
     stamp = now_iso()
     # 乐观锁：仅当还不是 confirmed 时才推进，避免并发双击重复确认。
     updated = db.execute(
-        "UPDATE homework_sets SET status = 'confirmed', confirmed_at = ?, updated_at = ? WHERE id = ? AND status != 'confirmed'",
+        "UPDATE homework_sets SET status = 'confirmed', confirmed_at = ?, updated_at = ? WHERE id = ? AND status = 'draft'",
         (stamp, stamp, set_id),
     )
     if not updated:
-        row = db.query_one("SELECT id FROM homework_sets WHERE id = ?", (set_id,))
+        row = db.query_one("SELECT id,status FROM homework_sets WHERE id = ?", (set_id,))
         if row is None:
             raise NotFound("作业套题")
+        if row["status"] == "cancelled":
+            raise Conflict("本次发布已撤销，不能再次确认或发布，请新建作业或试卷。", code="publication_cancelled")
         raise Conflict("这套题已确认", code="already_confirmed")
     return get_set(db, set_id)
+
+
+def cancel_set(db: Database, set_id: str) -> dict:
+    """只撤销本机发布事实和学生入口，保留原投递、答卷与评分。"""
+    with db.transaction() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT status FROM homework_sets WHERE id=?", (set_id,)).fetchone()
+        if row is None:
+            raise NotFound("作业或试卷")
+        if row["status"] != "cancelled":
+            if conn.execute("SELECT 1 FROM homework_deliveries WHERE set_id=? AND status='sending' LIMIT 1",(set_id,)).fetchone():
+                raise Conflict("正在发送，请等待渠道返回结果后再撤销。",code="publication_sending")
+            conn.execute("UPDATE homework_sets SET status='cancelled',updated_at=? WHERE id=?",(now_iso(),set_id))
+        external = sorted({r[0] for r in conn.execute("""SELECT channel FROM homework_deliveries WHERE set_id=?
+            AND status IN ('sent','partial','unknown') AND channel NOT IN ('local_test','manual','class_screen','student_portal')""",(set_id,))})
+    note = "已撤销本工作台的发布，学生入口已关闭，回收和统计已下架；答卷和评分保留供教师追溯。"
+    if external:
+        note += "已发送或送达情况不明的外部通知不会自动消失，请在原渠道核实并另行撤回。"
+    return {"id":set_id,"status":"cancelled","cancelled":True,"note":note,"external_channels":external,
+            "external_retraction_required":bool(external)}
 
 
 def update_question_metadata(db: Database, set_id: str, question_no: int, payload: dict) -> dict:
@@ -576,7 +609,8 @@ def _view(row: dict, db=None) -> dict:
         "id": str(row["id"]),
         "class_id": str(row["class_id"]),
         "class_name": row.get("class_name") or "",
-        "delivery_state": row.get("delivery_state") or "",
+        "delivery_state": "cancelled" if row["status"] == "cancelled" else row.get("delivery_state") or "",
+        "cancelled": row["status"] == "cancelled",
         "document_kind": row["document_kind"],
         "source_exam_id": row.get("source_exam_id") or "",
         "student_id": str(row["student_id"] or ""),
@@ -595,4 +629,4 @@ def _view(row: dict, db=None) -> dict:
     }
 
 
-__all__ = ["confirm_set", "get_set", "list_sets", "publish_set", "save_set", "update_question_metadata"]
+__all__ = ["clean_questions", "confirm_set", "get_set", "list_sets", "publish_set", "save_set", "update_question_metadata"]
