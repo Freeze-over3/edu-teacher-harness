@@ -1,0 +1,101 @@
+# PR 门禁（GitHub Free 的等效替代）
+#
+# GitHub Free 的私有仓库开不了分支保护：classic 保护与 Ruleset 都要求 Pro，
+# 所以「必须 PR、必须 approve、必须 CI 绿」在平台上无法强制。
+#
+# 这个工作流做等效的事：不阻止合并，但把该做的事变成 PR 上一眼可见的红标与评论：
+#   1. 提交信息是否说清了做了什么；
+#   2. 是否触及高风险路径（校内中心 / 数据库迁移 / 环境变量文件）；
+#   3. 改动是否大到该拆开；
+#   4. PR 描述里有没有写「怎么验证的」。
+#
+# 真正卡住合并的是约定与评审：CODEOWNERS 会自动向责任人请求评审。
+
+name: PR 门禁
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  gate:
+    name: 门禁检查
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查 PR 元信息
+        id: check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const number = context.issue.number;
+
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            const { data: files } = await github.rest.pulls.listFiles({ owner, repo, pull_number: number, per_page: 100 });
+            const { data: commits } = await github.rest.pulls.listCommits({ owner, repo, pull_number: number, per_page: 100 });
+
+            const problems = [];
+            const notes = [];
+
+            // 1) 提交信息
+            const WEAK = /^(update|fix|test|change|wip|ok|修改|更新|测试|修复|提交|调试)$/i;
+            for (const c of commits) {
+              const title = String(c.commit.message || '').split('\n')[0].trim();
+              if (!title) {
+                problems.push('有提交没有写信息');
+              } else if (WEAK.test(title)) {
+                problems.push('提交信息「' + title + '」没有说明做了什么，改成中文祈使句');
+              } else if (title.length < 4) {
+                problems.push('提交信息「' + title + '」太短，说明不了改了什么');
+              }
+            }
+
+            // 2) 高风险路径
+            const HIGH_RISK = [/^services\/center\//, /^services\/workbench\/app\/migrations\//, /(^|\/)\.env/];
+            const risky = files.map(f => f.filename).filter(name => HIGH_RISK.some(re => re.test(name)));
+            if (risky.length) {
+              notes.push('**触及高风险路径**，合并前请确保 @Hailong-Ye 评审：\n\n' + risky.slice(0, 10).map(n => '- \u0060' + n + '\u0060').join('\n'));
+            }
+
+            // 3) 规模
+            const churn = pr.additions + pr.deletions;
+            if (churn > 1500) {
+              problems.push('本次改动 ' + churn + ' 行，超过 1500 行，建议拆成几个 PR 再合');
+            }
+
+            // 4) 验证
+            const body = pr.body || '';
+            if (!/验证|已验|verified|how.*test/i.test(body)) {
+              problems.push('PR 描述里没写「怎么验证的」，请补上实际跑过的命令与结果');
+            }
+
+            if (!problems.length && !notes.length) {
+              core.info('门禁通过');
+              return;
+            }
+
+            const marker = '<!-- pr-gate -->';
+            const parts = [];
+            if (problems.length) parts.push('**门禁未通过：**\n\n' + problems.map(p => '- ' + p).join('\n'));
+            if (notes.length) parts.push(notes.join('\n\n'));
+
+            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number: number });
+            for (const c of comments.filter(c => c.body && c.body.includes(marker))) {
+              await github.rest.issues.deleteComment({ owner, repo, comment_id: c.id });
+            }
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: number,
+              body: marker + '\n### 协作门禁\n\n' + parts.join('\n\n') + '\n\n> GitHub Free 的私有仓库开不了分支保护，本检查不阻止合并，靠约定与评审保证。',
+            });
+
+            if (problems.length) {
+              core.setFailed('门禁未通过：' + problems.length + ' 项');
+            }

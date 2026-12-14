@@ -1,0 +1,23 @@
+# 代码评审责任人
+#
+# GitHub Free 的私有仓库开不了分支保护（classic 保护与 Ruleset 都需要 Pro），
+# 但 CODEOWNERS 照常生效：改动命中下面任一路径时，GitHub 会自动向对应人请求评审。
+# 这是「至少一个人看过」的便利等效手段。
+
+# 默认：所有改动都需要有人评审
+*                                  @Freeze-over3 @Hailong-Ye
+
+# 校内中心：账号、令牌、检索、模型网关、审计 —— 由叶海龙主审
+/services/center/                @Hailong-Ye
+
+# 组合层与教师端界面：产品行为与交互
+/packages/composition/           @Freeze-over3 @Hailong-Ye
+/packages/client-education/      @Freeze-over3 @Hailong-Ye
+
+# 本机服务与数据库迁移：数据安全优先
+/services/workbench/             @Freeze-over3
+/services/workbench/app/migrations/  @Freeze-over3 @Hailong-Ye
+
+# 打包与发布
+/teacher/                         @Freeze-over3
+/center/                          @Hailong-Ye

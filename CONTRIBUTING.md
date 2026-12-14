@@ -70,7 +70,7 @@ npm install
 
 若改用 Ruleset，等价配置是：目标 `refs/heads/main`，强制级别 `active`，规则含 `pull_request`（approving_review_count=1、required_review_thread_resolution、dismiss_stale_reviews_on_push、require_last_push_approval）、`required_status_checks`（上面三个 context、strict=true）、`non_fast_forward`、`deletion`。
 
-不要往 `main` 直接推。改动一律走 PR——为什么这条目前靠约定而不是平台强制，见下一节。
+不要往 `main` 直接推。改动按「一组能自己验完的改动」走 PR，**不必每次提交都开一个**——什么时候该开见 [docs/协作例程.md](docs/协作例程.md)。为什么这条目前靠约定而不是平台强制，见下一节。
 
 ## 日常开发回路
 
