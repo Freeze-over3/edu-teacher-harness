@@ -79,7 +79,7 @@ if (-not (Test-Port 3080)) {
   $env:EDU_LOCAL_PORT = '8811'
   $env:EDU_UI_PORT = '8812'
   if (Test-Path -LiteralPath $urlFile) { Remove-Item -LiteralPath $urlFile -Force }
-  $host = Start-Process -FilePath 'node' -ArgumentList 'packages\composition\launch.mjs' -WorkingDirectory $pkg -WindowStyle Hidden -PassThru
+  $hostProc = Start-Process -FilePath 'node' -ArgumentList 'packages\composition\launch.mjs' -WorkingDirectory $pkg -WindowStyle Hidden -PassThru
   for ($i = 0; $i -lt 60; $i++) {
     if (Test-Path -LiteralPath $urlFile) { break }
     Start-Sleep -Milliseconds 500
