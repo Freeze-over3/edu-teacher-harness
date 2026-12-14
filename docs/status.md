@@ -196,3 +196,13 @@ python scripts\verify_e2e.py
 
 - node --check packages/client-education/lib/client.js、node scripts/check-client-bundle.mjs 通过。
 
+## 2026-12-14 固化 GitHub Flow 协作流程
+
+- 新增 docs/github-flow.md 作为唯一流程基准：短命主题分支、本地提交与自检、三枚口令（推分支 / 发起 PR / 合并）由维护者发令、推送后不改写历史、统一 merge commit 合并、紧急热修例外与红线。
+- 新增 scripts/preflight.ps1：推送前本地跑与 CI 等价的四项静态检查，-WithTests 可连跑 workbench / center 的 pytest。
+- CONTRIBUTING.md、docs/协作例程.md、AGENTS.md 同步对齐：合并方式统一 merge commit（不再提 squash），PR 节奏改为「一组改动一次推送与合并」，本地验证一节指向 preflight 脚本。
+
+### 验证
+
+- scripts\preflight.ps1 通过（node --check client.js、check-skills、check-client-bundle、check-contract）。
+
