@@ -69,10 +69,11 @@ jobs:
               problems.push('本次改动 ' + churn + ' 行，超过 1500 行，建议拆成几个 PR 再合');
             }
 
-            // 4) 验证
+            // 4) 验证段：必须有一个含「验证」的标题（正文里顺带提到不算）
             const body = pr.body || '';
-            if (!/验证|已验|verified|how.*test/i.test(body)) {
-              problems.push('PR 描述里没写「怎么验证的」，请补上实际跑过的命令与结果');
+            const hasVerifySection = /^\s*#{1,6}[^\n]*验证/m.test(body) || /已验|verified/i.test(body);
+            if (!hasVerifySection) {
+              problems.push('PR 描述里没有「怎么验证的」小节，请用模板补上实际跑过的命令与结果');
             }
 
             if (!problems.length && !notes.length) {
