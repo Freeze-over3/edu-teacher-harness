@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import os
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -271,6 +273,44 @@ def preview_lesson_file(lesson_id: str, db: Database = Depends(get_db), settings
     except Exception as exc:
         raise BadRequest("预览生成失败：" + str(exc), code="preview_failed") from exc
     return Response(content=payload, media_type="application/pdf", headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _open_target(payload: dict) -> Path:
+    path = str((payload or {}).get("path") or "").strip()
+    if not path:
+        raise BadRequest("缺少文件路径", code="path_required")
+    target = Path(path)
+    if not target.is_file():
+        raise NotFound("文件不存在：" + target.name, code="file_missing")
+    return target.resolve()
+
+
+@router.post("/files/open-default")
+def open_file_with_default_app(payload: dict = Body(...)) -> dict:
+    """用系统默认应用（WPS/Word）打开本机文件，换机后不再依赖插件通道。"""
+    target = _open_target(payload)
+    try:
+        if hasattr(os, "startfile"):
+            os.startfile(str(target))  # type: ignore[attr-defined]
+        else:
+            subprocess.Popen(["xdg-open", str(target)])
+    except OSError as exc:
+        raise BadRequest("无法打开文件：" + str(exc), code="open_failed") from exc
+    return {"ok": True, "path": str(target)}
+
+
+@router.post("/files/reveal")
+def reveal_file_in_folder(payload: dict = Body(...)) -> dict:
+    """在资源管理器里定位该文件。"""
+    target = _open_target(payload)
+    try:
+        if os.name == "nt":
+            subprocess.Popen(["explorer.exe", "/select," + str(target)])
+        else:
+            subprocess.Popen(["xdg-open", str(target.parent)])
+    except OSError as exc:
+        raise BadRequest("无法定位文件：" + str(exc), code="reveal_failed") from exc
+    return {"ok": True, "path": str(target)}
 
 
 @router.post("/lesson-cocreate/{lesson_id}/archive")
