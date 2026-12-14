@@ -2,6 +2,8 @@
 
 本仓库是「教师工作台」产品源码。代码库当前由多人协作开发，所有改动通过 GitHub Pull Request 合入 `main`。
 
+流程基准见 [docs/github-flow.md](docs/github-flow.md)（GitHub Flow 本仓库版）：`main` 永远可发布；改动走短命主题分支 → 本地预检 → 由维护者发令后推送 / 开 PR → CI 全绿 + 评审 → 由维护者发令后 merge commit 合并。
+
 ## 快速开始
 
 ```powershell
@@ -22,7 +24,7 @@ npm install
 
 ## 分支
 
-从 `main` 切出，命名用斜杠前缀：
+从最新 `main` 切出，一个分支只做一件事，合并后立即删除（本地与远端）。命名用斜杠前缀：
 
 | 前缀 | 用途 |
 |---|---|
@@ -102,13 +104,13 @@ npm install
 2. 描述里写清：**改了什么、为什么、怎么验证的**。有截图就附上。
 3. 至少需要 **1 个 approve**，作者自己不能 approve 自己的 PR。
 4. CI 必须全绿。
-5. 合并用 squash 或 merge commit 都可以，由评审人决定。
+5. 合并统一用 **merge commit**（保留 PR 号，`main 推送守卫` 依赖 `Merge pull request #N` 或标题里的 `(#N)` 判定；不用 squash / rebase 合并）。
 
 > 第 3、4 条目前是**约定而非平台强制**——Free 方案下私有仓库开不了分支保护（见上一节）。升级 Pro 开启保护后，它们才成为硬性门槛。
 
 ## 提交前必须自己跑一遍
 
-CI 跑的是同样的命令，本地先跑能省掉一轮往返：
+CI 跑的是同样的命令，本地先跑能省掉一轮往返。也可以一条命令跑完静态四项：`.\scripts\preflight.ps1`（加 `-WithTests` 连两个 pytest 一起跑）。装上 pre-push 钩子后每次 push 自动跑这四项：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-hooks.ps1`（等价于 `git config core.hooksPath .githooks`）；应急可 `git push --no-verify`：
 
 ```powershell
 node scripts\check-skills.mjs          # 技能集结构与工具引用
@@ -137,6 +139,12 @@ GitHub Actions 跑在 `windows-latest` 上（产品本身是 Windows 优先的�
 | 静态检查 | 三个 Node 校验脚本，无外部依赖 |
 | 校内中心测试 | `services/center` 的 pytest |
 | 本机服务测试 | `services/workbench` 的 pytest |
+
+`静态检查` 永远运行；`校内中心测试` 仅在 PR 改动触及 `services/center/`、`services/workbench/app/migrations/` 或 `ci.yml` 时运行；`本机服务测试` 仅在改动触及 `services/`、`packages/`、`scripts/`、`teacher/` 或 `ci.yml` 时运行（由 `changes` job 判定；被跳过的测试 job 在 GitHub 上记为 success）。仅改文档的 PR 因此只跑 `静态检查`。
+
+## 发布
+
+出包用 `teacher\packaging\build-teacher.ps1` 从 `main` 产出；打包验证通过后在同一个 `main` 提交上打 annotated tag `teacher-vX.Y.Z` 再推送（`git tag -a teacher-vX.Y.Z -m "教师工作台 X.Y.Z"`；`git push origin teacher-vX.Y.Z`）。tag 只从 `main` 最新提交创建，不移动、不删除；详见 [docs/github-flow.md](docs/github-flow.md) §12。
 
 ## 改动的额外要求
 

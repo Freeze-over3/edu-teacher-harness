@@ -196,3 +196,24 @@ python scripts\verify_e2e.py
 
 - node --check packages/client-education/lib/client.js、node scripts/check-client-bundle.mjs 通过。
 
+## 2026-12-14 固化 GitHub Flow 协作流程
+
+- 新增 docs/github-flow.md 作为唯一流程基准：短命主题分支、本地提交与自检、三枚口令（推分支 / 发起 PR / 合并）由维护者发令、推送后不改写历史、统一 merge commit 合并、紧急热修例外与红线。
+- 新增 scripts/preflight.ps1：推送前本地跑与 CI 等价的四项静态检查，-WithTests 可连跑 workbench / center 的 pytest。
+- CONTRIBUTING.md、docs/协作例程.md、AGENTS.md 同步对齐：合并方式统一 merge commit（不再提 squash），PR 节奏改为「一组改动一次推送与合并」，本地验证一节指向 preflight 脚本。
+
+### 验证
+
+- scripts\preflight.ps1 通过（node --check client.js、check-skills、check-client-bundle、check-contract）。
+
+## 2026-12-15 GitHub Flow 流程加固：本地钩子、CI 按路径分诊、发布标签与预算
+
+- 新增 `.githooks/pre-push` 与 `scripts/install-hooks.ps1`：`git config core.hooksPath .githooks` 后每次 push 自动跑四项静态检查（`--no-verify` 仅热修应急）。
+- `.github/workflows/ci.yml` 增加 `changes` job：静态检查永远跑；`校内中心测试`、`本机服务测试` 仅在 PR 改动触及对应路径时运行，仅改文档的 PR 不再耗两份 windows 测试时间。
+- docs/github-flow.md 增补 §12 发布与标签、§13 时间与 token 预算、自审例外、PR 规模建议，§10 补本地钩子与 CI 分诊两行；CONTRIBUTING.md、docs/协作例程.md、AGENTS.md 同步。
+
+### 验证
+
+- scripts\preflight.ps1 通过（PREFLIGHT OK）。
+- .github/workflows/ci.yml 经 PyYAML 解析通过（jobs、needs、if 输出正确）；.githooks/pre-push 经 bash -n 与直接执行均通过（exit 0）。
+

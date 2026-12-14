@@ -1,0 +1,32 @@
+#!/bin/sh
+# pre-push: run the same fast static checks as CI (scripts/preflight.ps1) before pushing.
+# Installed via: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-hooks.ps1
+# Emergency bypass: git push --no-verify
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$root" || exit 0
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: node not found on PATH, skip preflight"
+  exit 0
+fi
+
+fail=0
+run() {
+  label="$1"; shift
+  echo "== $label"
+  if ! "$@"; then
+    echo "FAILED: $label"
+    fail=1
+  fi
+}
+
+run "node --check client.js" node --check packages/client-education/lib/client.js
+run "check-skills" node scripts/check-skills.mjs
+run "check-client-bundle" node scripts/check-client-bundle.mjs
+run "check-contract" node scripts/check-contract.mjs
+
+if [ "$fail" -ne 0 ]; then
+  echo "pre-push: preflight failed. Fix it first, or bypass once with: git push --no-verify"
+  exit 1
+fi
+exit 0
