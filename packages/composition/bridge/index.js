@@ -57,6 +57,8 @@ export const LOCAL_RULES = [
 
   { method: 'GET', pattern: /^\/api\/audit$/ },
   { method: 'POST', pattern: /^\/api\/audit\/flush$/ },
+  // 报告/文件卡的「用默认应用打开」「在文件夹中显示」：本机服务负责拉起系统程序
+  { method: 'POST', pattern: /^\/api\/files\/(open-default|reveal)$/ },
 
   { method: 'GET', pattern: /^\/api\/lesson-cocreate$/ },
   { method: 'GET', pattern: /^\/api\/lesson-cocreate\/(stats|style|monthly)$/ },

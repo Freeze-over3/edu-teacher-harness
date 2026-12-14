@@ -14848,7 +14848,10 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 			const preview = () => { if (menu.onPreview) menu.onPreview(); };
 			const callBackend = (action) => {
 				if (!hasPath) return;
-				try { const running = api("POST", "/edu/api/files/" + action, { path }); if (running && typeof running.catch === "function") running.catch(() => {}); } catch (ignored) { /* 本机服务不可用 */ }
+				try {
+					const running = action === "reveal" ? api("POST", "/edu/api/files/reveal", { path }) : api("POST", "/edu/api/files/open-default", { path });
+					if (running && typeof running.catch === "function") running.catch(() => {});
+				} catch (ignored) { /* 本机服务不可用 */ }
 			};
 			const reveal = () => callBackend("reveal");
 			const openApp = () => callBackend("open-default");
