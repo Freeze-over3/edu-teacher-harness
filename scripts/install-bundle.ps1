@@ -1,5 +1,10 @@
 param(
-  [switch]$Force
+  [switch]$Force,
+
+  # Dev link mode: point the five profile plugins back at the repo source
+  # (junction), so an edit shows up on refresh without reinstalling.
+  # Use the default copy mode for acceptance and release.
+  [switch]$Link
 )
 
 # Install the product packages into the profile and verify the composition.
@@ -46,7 +51,8 @@ $packages = @(
 
 $failed = $null
 foreach ($package in $packages) {
-  $spec = 'file:' + ($package -replace '\\', '/')
+  $protocol = if ($Link) { 'link:' } else { 'file:' }
+  $spec = $protocol + ($package -replace '\\', '/')
   Write-Host "Installing: $spec"
   $output = & node $bin plugin --profile edu add $spec 2>&1 | Out-String
   if ($LASTEXITCODE -ne 0) { $failed = "$spec`n$output"; break }
@@ -70,4 +76,8 @@ try {
   Pop-Location
 }
 
-Write-Host 'OK: product packages active, composition clean.'
+if ($Link) {
+  Write-Host 'OK: product packages active, composition clean. (dev link mode: profile points at repo source)'
+} else {
+  Write-Host 'OK: product packages active, composition clean.'
+}

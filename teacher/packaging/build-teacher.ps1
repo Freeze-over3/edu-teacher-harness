@@ -1,7 +1,7 @@
 ﻿# 教师工作台安装包构建脚本（Windows / PowerShell 7+）
 #
-# 需要 PowerShell 7（pwsh）：本文件是 UTF-8 无 BOM，Windows PowerShell 5.1 会按
-# 系统 ANSI 代码页解析中文，可能乱码甚至语法错误。
+# 本文件是 UTF-8 带 BOM：Windows PowerShell 5.1 与 pwsh 7 都能正确解析中文，
+# 实测 5.1 可直接运行，不需要 PowerShell 7。
 #
 # 产物：<仓库根>\dist\teacher\  —— 绿色目录，可直接压缩成 zip 交给教师或 IT。
 # 产物布局与 packages\composition\launch.mjs 的假设一致：
