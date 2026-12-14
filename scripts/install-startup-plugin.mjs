@@ -1,10 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const profileDir = process.argv[2];
 if (!profileDir) throw new Error("usage: install-startup-plugin.mjs <profile-dir>");
 
-const source = path.resolve("packages/composition/vendor/dsh-startup-screen");
+// 源目录按脚本自身位置定位，不依赖调用方的当前工作目录
+// （打包脚本可能从任意目录调用它）。
+const here = path.dirname(fileURLToPath(import.meta.url));
+const source = path.resolve(here, "..", "packages", "composition", "vendor", "dsh-startup-screen");
 const vendor = path.join(profileDir, "vendor", "dsh-startup-screen");
 const installed = path.join(profileDir, "node_modules", "dsh-startup-screen");
 
