@@ -110,7 +110,7 @@ npm install
 
 ## 提交前必须自己跑一遍
 
-CI 跑的是同样的命令，本地先跑能省掉一轮往返。也可以一条命令跑完静态四项：`.\scripts\preflight.ps1`（加 `-WithTests` 连两个 pytest 一起跑）：
+CI 跑的是同样的命令，本地先跑能省掉一轮往返。也可以一条命令跑完静态四项：`.\scripts\preflight.ps1`（加 `-WithTests` 连两个 pytest 一起跑）。装上 pre-push 钩子后每次 push 自动跑这四项：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-hooks.ps1`（等价于 `git config core.hooksPath .githooks`）；应急可 `git push --no-verify`：
 
 ```powershell
 node scripts\check-skills.mjs          # 技能集结构与工具引用
@@ -139,6 +139,12 @@ GitHub Actions 跑在 `windows-latest` 上（产品本身是 Windows 优先的�
 | 静态检查 | 三个 Node 校验脚本，无外部依赖 |
 | 校内中心测试 | `services/center` 的 pytest |
 | 本机服务测试 | `services/workbench` 的 pytest |
+
+`静态检查` 永远运行；`校内中心测试` 仅在 PR 改动触及 `services/center/`、`services/workbench/app/migrations/` 或 `ci.yml` 时运行；`本机服务测试` 仅在改动触及 `services/`、`packages/`、`scripts/`、`teacher/` 或 `ci.yml` 时运行（由 `changes` job 判定；被跳过的测试 job 在 GitHub 上记为 success）。仅改文档的 PR 因此只跑 `静态检查`。
+
+## 发布
+
+出包用 `teacher\packaging\build-teacher.ps1` 从 `main` 产出；打包验证通过后在同一个 `main` 提交上打 annotated tag `teacher-vX.Y.Z` 再推送（`git tag -a teacher-vX.Y.Z -m "教师工作台 X.Y.Z"`；`git push origin teacher-vX.Y.Z`）。tag 只从 `main` 最新提交创建，不移动、不删除；详见 [docs/github-flow.md](docs/github-flow.md) §12。
 
 ## 改动的额外要求
 

@@ -1,4 +1,8 @@
 # 教师工作台 CI
+#
+# 静态检查永远运行；两个 pytest 只在改动触及对应范围时才跑（见 changes job）。
+# 仅改文档的 PR 因此只花一个 ubuntu 短 job + 一个 windows 静态 job，不再消耗两份 python 测试时间。
+# 注意：测试 job 若被 if 跳过，GitHub 会把该 check 记为 success，不会卡后续分支保护的必过项。
 
 name: CI
 
@@ -17,6 +21,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: 改动范围
+    runs-on: ubuntu-latest
+    outputs:
+      center: ${{ steps.diff.outputs.center }}
+      workbench: ${{ steps.diff.outputs.workbench }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 判断改动路径
+        id: diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}")
+            echo "$files"
+            if grep -qE '^(services/center/|services/workbench/app/migrations/|\.github/workflows/ci\.yml)' <<< "$files"; then
+              echo "center=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "center=false" >> "$GITHUB_OUTPUT"
+            fi
+            if grep -qE '^(services/|packages/|scripts/|teacher/|\.github/workflows/ci\.yml)' <<< "$files"; then
+              echo "workbench=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "workbench=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            # push main / workflow_dispatch：保守起见两个都跑
+            echo "center=true" >> "$GITHUB_OUTPUT"
+            echo "workbench=true" >> "$GITHUB_OUTPUT"
+          fi
+
   static:
     name: 静态检查
     runs-on: windows-latest
@@ -34,6 +72,8 @@ jobs:
 
   center-tests:
     name: 校内中心测试
+    needs: changes
+    if: needs.changes.outputs.center == 'true'
     runs-on: windows-latest
     defaults:
       run:
@@ -54,6 +94,8 @@ jobs:
 
   workbench-tests:
     name: 本机服务测试
+    needs: changes
+    if: needs.changes.outputs.workbench == 'true'
     runs-on: windows-latest
     defaults:
       run:
@@ -69,5 +111,5 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
-      - name: pytest
+      - name: 测试与静态检查
         run: python -m pytest -q

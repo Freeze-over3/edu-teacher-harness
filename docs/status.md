@@ -206,3 +206,14 @@ python scripts\verify_e2e.py
 
 - scripts\preflight.ps1 通过（node --check client.js、check-skills、check-client-bundle、check-contract）。
 
+## 2026-12-15 GitHub Flow 流程加固：本地钩子、CI 按路径分诊、发布标签与预算
+
+- 新增 `.githooks/pre-push` 与 `scripts/install-hooks.ps1`：`git config core.hooksPath .githooks` 后每次 push 自动跑四项静态检查（`--no-verify` 仅热修应急）。
+- `.github/workflows/ci.yml` 增加 `changes` job：静态检查永远跑；`校内中心测试`、`本机服务测试` 仅在 PR 改动触及对应路径时运行，仅改文档的 PR 不再耗两份 windows 测试时间。
+- docs/github-flow.md 增补 §12 发布与标签、§13 时间与 token 预算、自审例外、PR 规模建议，§10 补本地钩子与 CI 分诊两行；CONTRIBUTING.md、docs/协作例程.md、AGENTS.md 同步。
+
+### 验证
+
+- scripts\preflight.ps1 通过（PREFLIGHT OK）。
+- .github/workflows/ci.yml 经 PyYAML 解析通过（jobs、needs、if 输出正确）；.githooks/pre-push 经 bash -n 与直接执行均通过（exit 0）。
+

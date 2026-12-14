@@ -47,7 +47,7 @@
 |---|---|---|---|
 | 1 | 从最新 `main` 切主题分支 | 维护者 / 助手 | `git status` 干净、分支名合规 |
 | 2 | 写代码，本地小步提交 | 任何人 | — |
-| 3 | 本地门禁：`.\scripts\preflight.ps1`（碰后端加 `-WithTests`） | 任何人 | 全部通过 |
+| 3 | 本地门禁：`.\scripts\preflight.ps1`（碰后端加 `-WithTests`）；装了 pre-push 钩子后每次 push 自动跑四项静态检查（§10） | 任何人 | 全部通过 |
 | 4 | 口令「推分支」（可选）→ 只 push 到远端同名分支作为远程备份；**不开 PR，不触发 CI** | 维护者 | push 成功 |
 | 5 | 口令「发起 PR」→ 整理提交（squash / reword 成语义提交，必要时 rebase 到最新 `main`）→ push → 开 PR | 维护者 | PR 标题与正文符合模板；CI 与「PR 门禁」启动 |
 | 6 | CI 红或评审意见 → 在分支上**追加**修复 commit → 本地复跑 → push → 等 CI 再跑 | 作者 / 助手 | CI 全绿、门禁无红标、评审意见已回复 |
@@ -76,6 +76,10 @@
 5. **同一主题**：一个 PR 只做一件事，不夹带无关改动。
 
 > 说明：当前账号是 GitHub Free，私有仓库开不了分支保护，1～5 条靠上述门禁与约定保证；升级 Pro 后按 `CONTRIBUTING.md` 的清单开启真正的平台强制。
+>
+> **自审例外**：作者是维护者、且协作者超过 1 个工作日未回应时，可在 PR 里写明自审结果（本地 preflight + CI 全绿）后合并；但 `services/center/`、`services/workbench/app/migrations/`、`.github/workflows/` 等高风险路径不适用自审，必须 @Hailong-Ye 看过。
+>
+> **规模建议**：一个 PR 目标 ≤ 400 行改动、单一主题；门禁对 > 1500 行的 PR 标红提醒拆分。大改造拆成多个串行 PR（前一个合并后再开下一个），不要堆叠长分支。
 
 ## 7. 合并方式：统一 merge commit
 
@@ -116,6 +120,8 @@
 | PR 门禁 | `.github/workflows/pr-gate.yml` | 提交信息、高风险路径、规模、验证段缺失 → 评论并标红 |
 | 推送守卫 | `.github/workflows/guard-main.yml` | 非 PR 合入的 main 推送 → 记 Issue 并标红 |
 | 本地预检 | `scripts/preflight.ps1` | 推送前跑与 CI 等价的快速检查 |
+| 本地钩子 | `.githooks/pre-push`（`scripts/install-hooks.ps1` 一次安装） | 每次 `git push` 自动跑四项静态检查，忘了跑也会被拦下；`git push --no-verify` 仅热修应急 |
+| CI 分诊 | `.github/workflows/ci.yml` 的 `changes` job | `静态检查` 永远跑；`校内中心测试`、`本机服务测试` 只在改动触及对应范围（`services/center/`、迁移、`ci.yml`；`services/`、`packages/`、`scripts/`、`teacher/`）时才跑 |
 
 这些**不阻止合并**，但把该做的事变成 PR 上一眼可见的红标。升级 Pro 后按 `CONTRIBUTING.md` 开启真正的分支保护即可。
 
@@ -124,7 +130,24 @@
 - 相同：`main` 永远可部署；一切改动经短命分支 + Pull Request；PR 上跑 CI 与评审；合并后立即回到 `main` 开下一个分支。
 - 本仓库的增补：因为仓库私有 + Free 方案（开不了平台级保护），额外约定——**三枚口令由人拍板、统一 merge commit、本地预检前置、PR 门禁与推送守卫留痕**。
 
-## 12. 速查
+## 12. 发布与标签（Release）
+
+- 发布物从 `main` 出：`main` 上每个合并提交都应是可打包状态；出包用 `teacher\packaging\build-teacher.ps1`。
+- 出包验证通过后，在同一个 `main` 提交上打 annotated tag：`git tag -a teacher-vX.Y.Z -m "教师工作台 X.Y.Z"`，再 `git push origin teacher-vX.Y.Z`；版本号与 `dist\teacher\VERSION` 的 `version` 一致。
+- tag 只从 `main` 最新提交创建，不移动、不删除；要重新发布就升版本号。
+- GitHub Release（可选、按需）：正文附本次包含的 PR 列表与打包验证记录（`git log --oneline <上个 tag>..<新 tag>`）。
+- 不发布就不打 tag；日常 PR 合并不打 tag。
+
+## 13. 时间与 token 预算（写给助手 / 省事的做法）
+
+- 本地门禁只回读结论行（`PREFLIGHT OK` 或失败项），不把整段日志贴进对话；
+- 与 GitHub 交互走连接 / 服务端（PR、CI 状态），不为看 PR 把仓库历史拉到本地；
+- PR 正文一次写全（改了什么 / 为什么 / 怎么验证的）；CI 红时追加修复后一次回报；
+- 回报固定四样：分支 + 提交、改了什么（要点，≤5 条）、验证命令与结果、PR 号与 CI 状态；不贴大段 `git diff`、`git log`；
+- 同一个检查在「改过相关文件」之前不重复跑；图像验证优先 1～2 张关键截图或文本断言；
+- 能用脚本一次跑完的不拆成多次手工命令；每个主题一个分支一个 PR，避免重复 CI。
+
+## 14. 速查
 
 ```powershell
 git fetch --prune; git checkout main; git pull --ff-only
