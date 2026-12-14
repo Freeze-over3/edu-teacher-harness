@@ -176,3 +176,9 @@ python scripts\verify_e2e.py
 - node --check packages/client-education/lib/client.js、node scripts/check-client-bundle.mjs 通过。
 
 
+## 2026-12-14 教室页底部栏与学情弹窗
+
+- **班级选择移到底部栏**：从左上角移到「首页 / 成绩 / 排座」左侧，拼成一条并整体居中；班级与场次两个选择器统一用自绘浮层（向上展开）。
+- **场次下拉不再被裁**：插件会把原生 select 统一换成 Combo，浮层向下展开会被窗口底部裁掉；改为自绘浮层向上展开。
+- **班级学情分析弹窗居中**：内联样式把遮罩改成 position: static，破坏了 place-items: center，弹窗贴在左上角；改为沿用居中遮罩。
+
