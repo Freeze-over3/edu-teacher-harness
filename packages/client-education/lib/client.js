@@ -3283,8 +3283,8 @@ button[data-sidebar-right-expand]{display:none!important}
 /* 会议要点：区块自身是独立层叠上下文（isolation:isolate），整块抬高才不会被下面的纪要卡盖住下拉 */
 .edu-meeting-block{z-index:2}
 /* 摘要要点：右侧截止日期框，留空表示无截止 */
-/* 摘要要点：截止日期用文字显示；无截止时写「无截止日期」，点日历图标调起日期选择器 */
-/* 摘要要点：日期框本体文字透明，改用自绘文案；无截止时显示「无截止日期」，右侧原生日历图标可点开日期选择器 */
+/* 摘要要点：截止日期用文字显示；没设日期时写「添加截止日期」，点日历图标调起日期选择器 */
+/* 摘要要点：日期框本体文字透明，改用自绘文案；没设日期时显示「添加截止日期」，右侧原生日历图标可点开日期选择器 */
 .edu-meeting-point > .edu-point-due{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;margin-inline-start:auto}
 .edu-point-due-input{width:132px;padding:3px 6px 3px 8px;font:inherit;font-size:12px;line-height:1.4;border:1px solid var(--edu-line-strong,#e2e2df);border-radius:8px;background:var(--edu-paper,#fff);color:transparent;cursor:pointer;box-sizing:border-box}
 .edu-point-due-input::-webkit-datetime-edit{color:transparent}
@@ -12907,15 +12907,15 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				} catch (failure) { setDetailError(failure.message); return false; }
 			};
 
-			/** 截止日期展示：无截止就写「无截止日期」，有日期按中文写法显示。 */
+			/** 截止日期展示：没设日期就写「添加截止日期」，有日期按中文写法显示。 */
 			const formatPointDue = (value) => {
 				const text = String(value || "").slice(0, 10);
 				const parts = text.split("-");
-				if (parts.length !== 3) return "无截止日期";
+				if (parts.length !== 3) return "添加截止日期";
 				const year = Number(parts[0]);
 				const month = Number(parts[1]);
 				const day = Number(parts[2]);
-				if (!year || !month || !day) return "无截止日期";
+				if (!year || !month || !day) return "添加截止日期";
 				const thisYear = new Date().getFullYear();
 				return year === thisYear ? month + "月" + day + "日" : year + "年" + month + "月" + day + "日";
 			};
@@ -13047,7 +13047,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 														pointMenuOpen ? h("div", { className: "edu-pick-menu", role: "menu" },
 															[["school", "学校事务"], ["class", "班级事务"], ["memo", "个人备忘录"]].map(([key, label]) =>
 																h("button", { key, type: "button", role: "menuitem", className: "edu-pick-item", onClick: () => addPickedPoints(key) }, label))) : null),
-												h("button", { className: "edu-btn edu-btn-sm", onClick: () => setPointOpen(!pointOpen) }, "手动输入")),
+												h("button", { className: "edu-btn edu-btn-sm", onClick: () => setPointOpen(!pointOpen) }, "添加摘要")),
 											pointOpen ? h("div", { className: "edu-meeting-add" },
 												h("input", { className: "edu-input", placeholder: "补充一个要点", value: pointText, onChange: (event) => setPointText(event.target.value) }),
 												h("button", { className: "edu-btn edu-btn-primary", onClick: addPoint }, "添加"),
