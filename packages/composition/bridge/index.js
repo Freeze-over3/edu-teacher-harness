@@ -57,6 +57,8 @@ export const LOCAL_RULES = [
 
   { method: 'GET', pattern: /^\/api\/audit$/ },
   { method: 'POST', pattern: /^\/api\/audit\/flush$/ },
+  // 报告/文件卡的「用默认应用打开」「在文件夹中显示」：本机服务负责拉起系统程序
+  { method: 'POST', pattern: /^\/api\/files\/(open-default|reveal)$/ },
 
   { method: 'GET', pattern: /^\/api\/lesson-cocreate$/ },
   { method: 'GET', pattern: /^\/api\/lesson-cocreate\/(stats|style|monthly)$/ },
@@ -360,8 +362,11 @@ export function apply(ctx) {
         const limit = chunk ? 360 * 1024 : photo || path === '/api/homework/import-table' ? 4 * 1024 * 1024 + 4096 : Infinity
         const preparesAnswers = method === 'POST' && (path === '/api/homework/reference-answers/prepare' ||
           path === '/api/homework/sets/test-publish' || /^\/api\/homework\/sets\/[A-Za-z0-9_-]+\/(?:publish(?:-selection)?|reference-answers\/complete|grade)$/.test(path))
-        const lessonLong = method === 'POST' && (/^\/api\/lesson-cocreate\/[A-Za-z0-9_-]+\/(generate|archive|reflection\/polish)$/.test(path) || /^\/api\/lesson-cocreate\/[A-Za-z0-9_-]+\/sections\/\d+\/(draft|feedback)$/.test(path))
-        const timeout = (lessonLong || preparesAnswers || path === '/api/homework/exam-bank/blueprint-draw' || path.startsWith('/api/homework/exam-imports/') || path === '/api/homework/generate-questions' || path === '/api/homework/estimate-minutes' || (method === 'POST' && path.startsWith('/api/homework/exam-imports'))) ? 270_000 : photo ? 135_000 : TIMEOUT_MS
+        // 备课共创的所有写操作都可能跑模型或导出文件：统一按长任务处理，避免被默认 30s 掐断
+        const lessonLong = method === 'POST' && path.startsWith('/api/lesson-cocreate/')
+        // 课件生成 = 多轮模型 + Edge 截整页图导出 PPTX，脚本内部可跑到 420s，
+        // 270s 会把正常生成掐断成「本机服务未响应」。生成类统一放到 15 分钟。
+        const timeout = (lessonLong || preparesAnswers || path === '/api/homework/exam-bank/blueprint-draw' || path.startsWith('/api/homework/exam-imports/') || path === '/api/homework/generate-questions' || path === '/api/homework/estimate-minutes' || (method === 'POST' && path.startsWith('/api/homework/exam-imports'))) ? 900_000 : photo ? 135_000 : TIMEOUT_MS
         const timer = setTimeout(() => controller.abort(), timeout)
         try {
           const upstream = await fetch(`${local}${path}${url.search}`, {
@@ -402,7 +407,7 @@ export function apply(ctx) {
           send(res, 502, {
             error: {
               code: 'local_unreachable',
-              message: `本机服务未响应：${error instanceof Error ? error.message : String(error)}`,
+              message: `本机服务未响应（${method} ${path}，${Math.round(timeout / 1000)}s）：${error instanceof Error ? error.message : String(error)}`,
             },
           })
         } finally {

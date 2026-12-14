@@ -700,6 +700,7 @@ function run(args, options = {}) {
   let urlLogged = false
   const capture = (chunk) => {
     const text = chunk.toString('utf8')
+    try { appendFileSync(join(dataRoot, 'logs', 'dsh.log'), text) } catch { /* 落盘失败不影响启动 */ }
     buffered = (buffered + text).slice(-8000)
     const match = /dsh web:\s*(http:\/\/\S+)/.exec(buffered)
     if (match) {

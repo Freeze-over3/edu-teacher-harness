@@ -3227,16 +3227,18 @@ button[data-sidebar-right-expand]{display:none!important}
 .VOzbGW_mask{background:transparent!important;backdrop-filter:none!important}
 .VOzbGW_overlay{align-items:center!important;justify-content:center!important}
 [data-shortcut-modal="settings"]{
-  /* 尺寸由内容区决定：宽度取内容自然宽度，高度由内容撑开；左边沿贴齐主内容卡片（8px），不居中 */
-  width:min(880px,calc(100vw - 96px))!important;
-  height:auto!important;
-  max-height:calc(100vh - 96px)!important;
-  margin:auto auto auto 8px!important;
+  /* 固定尺寸：高度不再随内容伸缩，避免打开时「先缩后展」的闪动；
+     左边沿对齐主内容里的第二张卡片（侧栏 232px + 内容区留白 76px） */
+  width:min(880px,calc(100vw - 402px))!important;
+  height:calc(100vh - 120px)!important;
+  max-height:calc(100vh - 120px)!important;
+  min-height:0!important;
+  margin:60px auto auto 198px!important;
   border-radius:24px!important;
   background:#ffffff!important;
   box-shadow:0 24px 64px -26px rgba(17,18,20,.34)!important;
   overflow:hidden!important;
-  min-height:min(520px,calc(100vh - 96px))!important;
+  transition:none!important;
 }
 [data-shortcut-modal="settings"] .VOzbGW_navCell{border-radius:10px!important;color:#5c5c5a!important}
 [data-shortcut-modal="settings"] .VOzbGW_navCell:hover{background:#f4f4f2!important;color:#171717!important}
@@ -3857,14 +3859,14 @@ h("section", { className: "edu-block edu-block-todo", "data-open": todoOpen ? "t
 								: h("button", { key: day, type: "button", className: "edu-calendar-day", "data-selected": memoDate === view.year + "-" + pad(view.month + 1) + "-" + pad(day) ? "true" : "false", "data-current": view.year + "-" + pad(view.month + 1) + "-" + pad(day) === todayIso ? "true" : "false", "data-marked": markedDays.has(day) ? "true" : "false", onClick: () => selectMemoDate(view.year + "-" + pad(view.month + 1) + "-" + pad(day)) },
 									h("span", null, day), markedDays.has(day) ? h("i", { className: "edu-calendar-mark" }) : null))),
 						h("div", { className: "edu-memo-editor" },
-							h("div", { className: "edu-memo-selected-row" },
+							h("div", { className: "edu-memo-selected-row", style: { order: "-2" } },
 								h("span", { className: "edu-memo-selected" }, memoDate),
-								h("button", { type: "button", className: "edu-icon-btn", title: "添加当天待办", "aria-label": "添加当天待办", onClick: () => setMemoAdding(!memoAdding) }, "+")),
-							memoAdding ? h("div", { className: "edu-memo-add" },
-								h("input", { className: "edu-input", placeholder: "当天要做什么", value: memoDraft, onChange: (event) => setMemoDraft(event.target.value), onKeyDown: (event) => { if (event.key === "Enter") createMemoTodo(); } }),
-								h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", onClick: createMemoTodo }, "添加")) : null,
+								null),
+							h("div", { className: "edu-memo-add", style: { order: "0" } },
+								h("input", { className: "edu-input", placeholder: "添加个人待办", style: { borderStyle: "dashed" }, value: memoDraft, onChange: (event) => setMemoDraft(event.target.value), onKeyDown: (event) => { if (event.key === "Enter") createMemoTodo(); } }),
+								h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", onClick: createMemoTodo }, "添加")),
 							selectedDayItems.length
-								? h("ul", { className: "edu-memo-due" }, sortByOrder(selectedDayItems).map((item) => {
+								? h("ul", { className: "edu-memo-due", style: { order: "-1" } }, sortByOrder(selectedDayItems).map((item) => {
 									const done = item.state === "done";
 									const id = String(item.id);
 									return h("li", {
@@ -3883,7 +3885,7 @@ h("section", { className: "edu-block edu-block-todo", "data-open": todoOpen ? "t
 										h("button", { type: "button", className: "edu-reminder-check", "data-done": done ? "true" : "false", title: done ? "撤回完成" : "标为完成", "aria-label": (done ? "撤回完成：" : "完成：") + item.title, onClick: () => done ? reopen(item.id) : complete(item.id) }),
 										h("span", { className: "edu-memo-text" }, item.title));
 								}))
-								: h("p", { className: "edu-meta" }, "当天没有到期待办"),
+								: h("p", { className: "edu-meta", style: { order: "-1" } }, "当天没有到期待办"),
 							h("textarea", { className: "edu-input", placeholder: "加入个人备忘录，以日历的形式", value: memo, onChange: (event) => updateMemo(event.target.value) })))));
 		}
 		/** 学科清单：作业、班级育人、资料中心共用。 */
@@ -8001,7 +8003,7 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 			const [aiFailed,setAiFailed]=useState(false),[previewVersion,setPreviewVersion]=useState(0);
 			const resultList=React.useRef(null),scopeField=React.useRef(null),countField=React.useRef(null),ratioField=React.useRef(null);
 			const titleField=React.useRef(null),classField=React.useRef(null),subjectField=React.useRef(null),poolField=React.useRef(null);
-            const headerError=!effectiveTitle?"请填写作业名称。":!scope||scope===subject?"请填写出题范围。":"";
+            const headerError=!effectiveTitle?"请填写作业名称。":"";
 			const showGenerated=()=>{setForm(v=>({...v,aiView:"preview"}));setPreviewVersion(v=>v+1);};
 			useEffect(()=>{const node=resultList.current;if(showingPaper&&node?.getClientRects().length){node.focus({preventScroll:true});node.scrollIntoView({block:"start"});}},[showingPaper,previewVersion]);
 			const [feedbackRow,setFeedbackRow]=useState(null);
@@ -8074,11 +8076,11 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 				const invalid=(message,field)=>{setAiFailed(true);setAiMessage(message);const node=field.current;if(node)(node.disabled?node.closest("label"):node)?.focus();};
 				const [classId,genSubject,genScope,genDifficulty,,genType,genInstructions]=partial&&savedSpec.length?savedSpec:JSON.parse(generationKey);
 				if(!effectiveTitle)return invalid("请填写作业名称。",titleField);
-                if(!scope||scope===subject)return invalid("请填写出题范围。",scopeField);
+                /* 出题范围栏已移除：为空时用作业名称兜底，不再拦截 */
                 if(partial&&stale)return invalid("设置已更改，请先重新生成整份作业。",scopeField);
                 if(!classId)return invalid("请选择发布班级。",classField);
 				if(!genSubject)return invalid("请选择学科。",subjectField);
-				if(!genScope)return invalid("请填写出题范围。",scopeField);
+				/* 同上：出题范围不再必填 */
 				if(!partial&&(!Number.isInteger(count)||count<1||count>60))return invalid("题目数量须为 1 至 60 的整数。",countField);
 				if(!partial&&(amounts.some(n=>!Number.isInteger(n)||n<0)||amounts.reduce((a,b)=>a+b,0)!==count))return invalid("各题型题量须为非负整数，合计 1 至 60 题。",countField);
 				if(!partial&&method==="mixed"&&(String(form.bankRatio??50).trim()===""||!Number.isInteger(ratio)||ratio<0||ratio>100))return invalid("题库占比须为 0 至 100 的整数。",ratioField);
@@ -8359,7 +8361,7 @@ h("span",{className:"hw-exam-no"},i+1),
 
                 h("section",{className:"edu-card hw-sheet"+(showingPaper?" hw-paper-flat":"")},
                     showingPaper?h("div",{className:"hw-sheet-head hw-cap",ref:resultList,tabIndex:-1},h("div",null,h("h3",null,h(ICONS.homework,{size:20}),"作业预览"),h("div",{className:"hw-small"},[effectiveTitle,klass?.name,subject].filter(Boolean).join(" · "))),h("span",{className:"hw-count"},filled.length+" 题"),h("div",{className:"hw-preview-actions",style:{marginLeft:"auto"}},manualPdf,h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:!!busy||!!editingKey,onClick:()=>change({manualView:"settings"})},"返回出题设置"))):composeHead,
-                    !showingPaper&&h("div",{className:"hw-auto-params"},h("div",{className:"hw-fields",style:{gridTemplateColumns:"1fr"}},h("label",null,"出题范围",h("input",{ref:scopeField,className:"edu-input",placeholder:homeworkScopeHint(subject),maxLength:500,required:true,disabled:!!busy,value:form.aiScope||"",onChange:e=>changeHeader({aiScope:e.target.value})})))),
+                    !showingPaper&&h("div",{className:"hw-auto-params",style:{display:"none"}},null),
                     showingPaper?h("div",{className:"hw-exam-group"},filled.map((q,i)=>h("article",{className:"hw-exam-q hw-assignment-q",key:q.key},h("span",{className:"hw-exam-no"},i+1),
                         editingKey===q.key?h(GeneratedQuestionEditor,{question:{...q,type:q.type||"作业内容"},allowBlankAnswer:true,onCancel:()=>setEditingKey(null),onSave:edited=>{setRow(q.key,edited);setEditingKey(null);}}):h(React.Fragment,null,
                             h("div",{className:"hw-exam-stem",...hwEditEvents(!!busy||!!editingKey,()=>setEditingKey(q.key))},questionWithFigure(q,h("p",{className:"hw-preview-text"},h(HomeworkMath,{text:q.stem})))),
@@ -11700,7 +11702,21 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 				"@media print{body{background:#fff;color:#171717}td{background:#fff;border-color:#d6d6d2}.pod{background:#fff;border-color:#171717}p{color:#777}}" +
 				"</style></head><body><h1>" + escape(state.settings.className) + " 座位表</h1><p>" + escape(state.settings.school || "") + " · " + new Date().toLocaleDateString("zh-CN") + " · 讲台在上方</p><div class='pod'>讲 台</div><table>" + cells.join("") + "</table></body></html>";
 			const popup = window.open("", "_blank");
-			if (!popup) { setGradeMessage("浏览器阻止了打印窗口"); return; }
+			if (!popup) {
+				// 弹窗被系统/浏览器拦截时改用隐藏 iframe 直接打印，不再提示失败
+				const frame = document.createElement("iframe");
+				frame.setAttribute("aria-hidden", "true");
+				frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+				document.body.appendChild(frame);
+				const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+				if (!doc) { setGradeMessage("打印窗口未能打开"); return; }
+				doc.open(); doc.write(html); doc.close();
+				setTimeout(() => {
+					try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (ignored) { /* 交给系统打印对话框 */ }
+					setTimeout(() => { try { frame.remove(); } catch (ignored) {} }, 60000);
+				}, 300);
+				return;
+			}
 			popup.document.write(html);
 			popup.document.close();
 			popup.focus();
@@ -14099,6 +14115,12 @@ const answer = async (questionId, text) => {
 				});
 			};
 			const openDocPreview = async (mode = "sidebar") => {
+				// 网页课件不分页，PDF 预览对它无效：直接交给默认浏览器打开
+				const __out = stateRef.current && stateRef.current.output;
+				if (__out && /\.html?$/i.test(String(__out.filename || ""))) {
+					try { await api("POST", "/edu/api/files/open-default", { path: String(__out.path || "") }); } catch (ignored) { /* 打不开时静默 */ }
+					return;
+				}
 				const current = stateRef.current;
 				const output = current && current.output;
 				if (!current || !output) return;
@@ -14556,7 +14578,7 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 						h("div", { className: "edu-row", style: { marginTop: "10px", alignItems: "center" } },
 							(stage === "answer" || stage === "draft" || stage === "review") && ![4, 6].includes(Number(selected)) ? h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: skip }, "跳过本节") : null,
 							stage === "draft" ? h("button", { className: "edu-btn edu-btn-sm edu-btn-primary edu-cocreate-main-action", style: { marginLeft: "auto" }, disabled: busy, onClick: draft }, "生成初稿") : null,
-							isFinalSection && (stage === "review" || stage === "done" || isSettled) ? h("button", { className: "edu-btn edu-btn-sm edu-btn-primary edu-cocreate-main-action", style: { marginLeft: "auto" }, onClick: goFinalGenerate }, isCourseware ? "去生成课件" : "去生成教案") : null),
+							null),
 						section.draft && section.draft.blocks ? h("div", { style: { marginTop: "12px" } },
 							h("div", { className: "edu-cocreate-draft-title" }, (section.name || "本节") + "（AI生成）"),
 							section.draft.blocks.map((block) => h("div", { key: block.id, className: "edu-cocreate-block" },
@@ -14578,8 +14600,8 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 								h("p", null, "我认为好的：" + (analysis.good || []).join("；")),
 								h("p", null, "风险：" + (analysis.risk || []).join("；")),
 								h("p", null, "可选改法：" + (analysis.options || []).map((item) => item.text + "（收益：" + item.benefit + "；代价：" + item.cost + "）").join("；"))) : null) : null,
-						!isFinalSection && (stage === "review" || stage === "done") ? h("div", { className: "edu-cocreate-advance-row", style: { display: "flex", width: "100%", alignItems: "center", justifyContent: "flex-end", paddingRight: "10px", boxSizing: "border-box" } },
-							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", style: { marginLeft: "auto" }, disabled: busy, onClick: advance }, "进入下一节")) : null,
+						(isFinalSection ? (stage === "review" || stage === "done" || isSettled) : (stage === "review" || stage === "done")) ? h("div", { className: "edu-cocreate-advance-row", style: { display: "flex", width: "100%", alignItems: "center", justifyContent: "flex-end", paddingRight: "10px", boxSizing: "border-box" } },
+							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", style: { marginLeft: "auto" }, disabled: busy, onClick: isFinalSection ? goFinalGenerate : advance }, isFinalSection ? (isCourseware ? "去生成课件" : "去生成教案") : "进入下一节")) : null,
 						checks.length && isSettled ? h("details", { className: "edu-cocreate-checks" },
 							h("summary", null, "体检 · 关键结构 " + (mandatoryChecks.length - blockingChecks.length) + "/" + mandatoryChecks.length + " · 建议 " + (optionalChecks.length - (failedChecks.length - blockingChecks.length)) + "/" + optionalChecks.length),
 							h("div", { className: "edu-row", style: { justifyContent: "flex-end", marginTop: "6px" } }, h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: runCheck }, "再查一次")),
@@ -14589,7 +14611,7 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 				) : null,
 				boardTab === "style" ? h("div", { className: "edu-card" },
 					h("h3", null, isCourseware ? "保存模板元素" : "课后反思与保存模板"),
-					h("p", { className: "edu-meta" }, state.status === "archived" ? "这节课已保存为模板，可重新勾选保存内容；反思和教学风格记录已保存。" : "可先写关键词或初稿，AI 润色后再保存；反思不写不能保存模板。"),
+					h("p", { className: "edu-meta" }, state.status === "archived" ? "这节课已保存为模板，可重新勾选保存内容；反思和教学风格记录已保存。" : ""),
 						h("div", { className: "edu-reflection-box", style: isCourseware ? { display: "none" } : undefined },
 						h("textarea", { className: "edu-input edu-reflection-input", style: { width: "100%", minHeight: "112px" }, value: reflection || ((state.reflection || {}).text || ""), placeholder: "哪段真动脑？哪段讲多了？明天先改哪？先写关键词也可以", onChange: (event) => setReflection(event.target.value) }),
 						h("div", { className: "edu-reflection-actions" },
@@ -14602,7 +14624,7 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 									h("input", { type: "checkbox", checked: !!archiveScopes[key], onChange: (event) => setArchiveScopes({ ...archiveScopes, [key]: event.target.checked }) }), label))),
 						h("div", { className: "edu-row", style: { marginTop: "10px", justifyContent: "flex-end" } },
 							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy, onClick: archive }, state.status === "archived" ? "重新保存模板" : "保存模板")),
-						state.output ? h("div", { className: "edu-cocreate-doc-card", role: "button", tabIndex: 0, "aria-label": "预览教案文件 " + (state.output.filename || ""), onClick: () => openDocPreview("sidebar"), onKeyDown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openDocPreview("sidebar"); } }, onContextMenu: (event) => { event.preventDefault(); event.stopPropagation(); openFileMenuAt(event.clientX, event.clientY); } },
+						state.output ? h("div", { className: "edu-cocreate-doc-card", role: "button", tabIndex: 0, "aria-label": "预览教案文件 " + (state.output.filename || ""), onClick: () => openNativeLessonFile("open"), onKeyDown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openNativeLessonFile("open"); } }, onContextMenu: (event) => { event.preventDefault(); event.stopPropagation(); openFileMenuAt(event.clientX, event.clientY); } },
 							h("span", { className: "edu-cocreate-doc-icon", "aria-hidden": "true" },
 								h("svg", { viewBox: "0 0 24 24", width: "22", height: "22", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinejoin: "round" },
 									h("path", { d: "M6 3.5h7l5 5v12H6z" }), h("path", { d: "M13 3.5v5h5M9 13h6M9 16.5h6" }))),
@@ -14618,8 +14640,8 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 									h("div", null, "缺少或未完成：" + blockingChecks.map((item) => item.title).join("、")),
 									h("label", { style: { display: "flex", gap: "6px", alignItems: "center", marginTop: "8px" } },
 										h("input", { type: "checkbox", checked: override, onChange: (event) => setOverride(event.target.checked) }), "我已知晓，强制导出")) : null,
-								(failedChecks.length - blockingChecks.length) > 0 ? h("p", { className: "edu-meta", style: { marginTop: "8px" } }, "另有 " + (failedChecks.length - blockingChecks.length) + " 条建议未通过，不影响生成。") : null,
-								h("button", { className: "edu-btn edu-btn-sm", style: { marginTop: "8px" }, disabled: busy || isPending("generate") || (blockingChecks.length > 0 && !override), onClick: generate }, blockingChecks.length ? "强制导出草稿" : (isCourseware ? "生成课件 .pptx" : "生成教案 .docx")))) : null),
+								(failedChecks.length - blockingChecks.length) > 0 ? h("p", { className: "edu-meta", style: { marginTop: "8px" } }, "") : null,
+								h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", style: { marginTop: "8px", display: "block", marginLeft: "auto" }, disabled: busy || isPending("generate") || (blockingChecks.length > 0 && !override), onClick: generate }, blockingChecks.length ? "强制导出草稿" : (isCourseware ? "生成课件" : "生成教案 .docx")))) : null),
 				);
 
 			const deleteModal = pendingDelete ? h("div", { className: "edu-cocreate-modal-backdrop", onClick: () => setPendingDelete(null) },
@@ -14809,6 +14831,9 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 			try {
 				if (session && typeof session.openWorkspacePath === "function") { const opening = session.openWorkspacePath({ path }); if (opening && typeof opening.catch === "function") opening.catch(() => {}); return true; }
 			} catch (ignored) { /* 回退到插件文件动作 */ }
+			try {
+				if (typeof api === "function" && path) { const opening = api("POST", "/edu/api/files/open-default", { path }); if (opening && typeof opening.catch === "function") opening.catch(() => {}); return true; }
+			} catch (ignored) { /* 无本机服务时退回插件文件动作 */ }
 			if (typeof window !== "undefined" && window.__eduFileAction) { window.__eduFileAction("open", { path, confirmed: true }); return true; }
 			return false;
 		}
@@ -14821,13 +14846,20 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 			const icon = (d) => h("svg", { viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinejoin: "round", "aria-hidden": "true" }, h("path", { d }));
 			const run = (fn) => { try { fn(); } catch (ignored) { /* 菜单动作失败不阻塞 */ } onClose(); };
 			const preview = () => { if (menu.onPreview) menu.onPreview(); };
-			const reveal = () => { if (hasPath && window.__eduFileAction) window.__eduFileAction("reveal", { path, confirmed: true }); };
-			const openApp = () => { if (hasPath && window.__eduFileAction) window.__eduFileAction("open", { path, confirmed: true }); };
+			const callBackend = (action) => {
+				if (!hasPath) return;
+				try {
+					const running = action === "reveal" ? api("POST", "/edu/api/files/reveal", { path }) : api("POST", "/edu/api/files/open-default", { path });
+					if (running && typeof running.catch === "function") running.catch(() => {});
+				} catch (ignored) { /* 本机服务不可用 */ }
+			};
+			const reveal = () => callBackend("reveal");
+			const openApp = () => callBackend("open-default");
 			const copyPath = () => { if (hasPath && navigator.clipboard) navigator.clipboard.writeText(path).catch(() => {}); };
 			const saveAs = () => { if (file.downloadUrl) window.location.href = "/edu" + file.downloadUrl; else if (menu.onDownload) menu.onDownload(); };
 			return ReactDOM.createPortal(
-				h("div", { className: "edu-ctx-layer", onClick: onClose, onContextMenu: (event) => event.preventDefault() },
-					h("div", { className: "edu-cocreate-file-menu", role: "menu", style: { left: menu.x, top: menu.y }, onClick: (event) => event.stopPropagation(), onContextMenu: (event) => event.preventDefault() },
+				h("div", { className: "edu-ctx-layer", style: { position: "fixed", inset: "0", zIndex: 3000 }, onClick: onClose, onContextMenu: (event) => event.preventDefault() },
+					h("div", { className: "edu-cocreate-file-menu", role: "menu", style: { position: "fixed", left: menu.x, top: menu.y, zIndex: 3001 }, onClick: (event) => event.stopPropagation(), onContextMenu: (event) => event.preventDefault() },
 						h("button", { type: "button", role: "menuitem", onClick: () => run(preview) }, icon("M4 5h16v14H4zM9 5v14"), "在侧边栏打开"),
 						h("button", { type: "button", role: "menuitem", onClick: () => run(preview) }, icon("M8 5h11v11H8zM5 8v11h11"), "在浮窗中打开"),
 						h("button", { type: "button", role: "menuitem", disabled: !hasPath, onClick: () => run(reveal) }, icon("M3 7h7l2 2h9v10H3z"), "在文件夹显示"),
@@ -14839,21 +14871,31 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 		/** 报告文档条：外观与交互对齐备课中心的最终文档条（edu-cocreate-doc-card）。 */
 		function ReportDocCard({ file, onPreview, onDownload }) {
 			const name = (file && (file.name || file.filename)) || "报告文件";
+			const isHtml = /\.html?$/i.test(String(name));
 			const [menu, setMenu] = React.useState(null);
+			const cardRef = React.useRef(null);
 			const openWithWps = () => { if (file && file.path) openWorkspaceFile(file); };
 			const openMenu = (event) => {
 				event.preventDefault();
 				event.stopPropagation();
 				setMenu({ x: Math.min(event.clientX, window.innerWidth - 200), y: Math.min(event.clientY, window.innerHeight - 220), file, onPreview, onDownload });
 			};
+			/* 右键菜单加一层原生监听：个别环境里 React 合成事件收不到 contextmenu。 */
+			React.useEffect(() => {
+				const node = cardRef.current;
+				if (!node || typeof node.addEventListener !== "function") return undefined;
+				node.addEventListener("contextmenu", openMenu, true);
+				return () => node.removeEventListener("contextmenu", openMenu, true);
+			}, [file, onPreview, onDownload]);
 			return h(React.Fragment, null, h("div", {
 				className: "edu-cocreate-doc-card",
 				role: "button", tabIndex: 0,
+				ref: cardRef,
 				"data-edu-context": "report",
-				"aria-label": "预览报告 " + name,
-				onClick: () => { if (onPreview) onPreview(); },
+				"aria-label": "打开报告文件 " + name,
+				onClick: () => { if (file && file.path) openWorkspaceFile(file); },
 				onContextMenu: openMenu,
-				onKeyDown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (onPreview) onPreview(); } },
+				onKeyDown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); const box = event.currentTarget.getBoundingClientRect(); setMenu({ x: Math.min(box.left + 24, window.innerWidth - 200), y: Math.min(box.top + 24, window.innerHeight - 220), file, onPreview, onDownload }); } },
 				style: { marginTop: "10px" },
 			},
 				h("span", { className: "edu-cocreate-doc-icon", "aria-hidden": "true" },
@@ -14861,10 +14903,10 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 						h("path", { d: "M6 3.5h7l5 5v12H6z" }), h("path", { d: "M13 3.5v5h5M9 13h6M9 16.5h6" }))),
 				h("div", { className: "edu-cocreate-doc-main" },
 					h("b", null, name),
-					h("span", null, (file && file.meta) || "Word 文档 · 点击预览")),
+					h("span", null, (file && file.meta) || (isHtml ? "网页课件 · 右键打开菜单" : "Word 文档 · 右键打开菜单"))),
 				h("div", { className: "edu-cocreate-doc-actions", onClick: (event) => event.stopPropagation() },
-					h("button", { type: "button", className: "edu-cocreate-doc-open", title: "用 WPS Office 打开", "aria-label": "用 WPS Office 打开", onClick: openWithWps },
-						h("span", { className: "edu-cocreate-doc-w" }, "W")),
+					h("button", { type: "button", className: "edu-cocreate-doc-open", title: isHtml ? "用默认浏览器打开" : "用 WPS Office 打开", "aria-label": isHtml ? "用默认浏览器打开" : "用 WPS Office 打开", onClick: openWithWps },
+						h("span", { className: "edu-cocreate-doc-w" }, isHtml ? "网" : "W")),
 					h("span", { className: "edu-cocreate-doc-divider", "aria-hidden": "true" }),
 					h("button", { type: "button", className: "edu-cocreate-doc-more", title: "下载 Word 报告", "aria-label": "下载 Word 报告", onClick: (event) => { event.stopPropagation(); if (onDownload) onDownload(); } }, "↓"))),
 			h(ReportContextMenu, { menu, onClose: () => setMenu(null) }));
@@ -15652,7 +15694,7 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 				const settingsObserver = new MutationObserver(() => {
 					if (scheduled) return;
 					scheduled = true;
-					setTimeout(() => { scheduled = false; hideAppearance(); }, 260);
+					scheduled = false; hideAppearance();
 				});
 				if (document.body) settingsObserver.observe(document.body, { childList: true, subtree: true });
 			} catch (ignored) { /* 观察失败不阻塞 */ }

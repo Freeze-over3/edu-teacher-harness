@@ -1131,8 +1131,8 @@ def _courseware_system() -> str:
 def _slides_valid(slides: str) -> tuple[bool, str]:
     """课件片段的最低校验：页数、页型、讲稿备注、禁止内联样式。"""
     pages = slides.count("<section")
-    if pages < 8:
-        return False, "页数不足（%d 页，至少 8 页）" % pages
+    if pages < 6:
+        return False, "页数不足（%d 页，至少 6 页）" % pages
     if "<style" in slides or "<script" in slides:
         return False, "页面里不允许出现 <style>/<script>"
     if "data-notes" not in slides:
@@ -2606,8 +2606,8 @@ COURSEWARE_SYSTEM = (
     "4) 正文只准用这些类：card 卡片、lead 副标题、note 结论、chip 标签、badge 徽标、goals/goal 目标、checks 清单、"
     "   mini 小卡、footnote 小字、frac 分数、big 强调数字、mark 标记、rule 分隔、acc 重点、pri 主色、grow 撑开、"
     "   inline 横排、center-all 居中、dim 次要、tight 紧凑、stack 竖排；不要自造类名，不要写 CSS；"
-    "5) 8-16 页，第一页 data-layout=\"c\"，最后一页小结；每页正文不超过 3 行文字量，要点不超过 4 条；中文、短句、面向三年级；"
-    "6) 至少有 3 页带课堂动作，只能用外壳支持的形式：<button class=\"chip\" data-toggle>看提示</button>（折叠）、"
+    "5) 6-16 页，第一页 data-layout=\"c\"，最后一页小结；每页正文不超过 3 行文字量，要点不超过 4 条；中文、短句、面向三年级；"
+    "6) 尽量安排 2-3 页课堂动作（可选，不要为了凑数量减少页数或简化结构），只能用外壳支持的形式：<button class=\"chip\" data-toggle>看提示</button>（折叠）、"
     "   <button class=\"chip\" data-pick data-ok>选项</button>（选择）、<div data-steps>…<button data-step-next>下一步</button></div>（分步）、"
     "   <button class=\"chip\" data-timer-btn>计时</button>、<button class=\"chip\" data-roll-call>抽人</button>；不要写其他脚本或 onclick。"
     "参考这一页的写法（只学结构，不照抄内容）："
@@ -2718,7 +2718,7 @@ def _courseware_slides(settings: Settings, state: dict) -> str:
     system = _courseware_system()
     prompt = _courseware_prompt(state)
     last = ""
-    for _attempt in range(2):
+    for _attempt in range(3):
         raw = _llm_text(settings, system, prompt, 6000)
         text = str(raw or '')
         start = text.find("<section")
@@ -2755,12 +2755,17 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
     _persist(db, state)
     try:
         slides = _courseware_slides(settings, state)
+    except BadRequest:
+        state["generating"] = False
+        state.pop("generating_at", None)
+        _persist(db, state)
+        raise
     except Exception as failure:
         state["generating"] = False
         state.pop("generating_at", None)
         _persist(db, state)
-        # 把真实原因带出去，别让前端只看到「没有产出文件」
-        raise BadRequest("课件生成失败：" + str(failure)[:120], code="model_unavailable") from None
+        # 把真实原因（异常类型+消息）带出去，别让前端只看到笼统的「生成失败」
+        raise BadRequest("课件生成失败：" + type(failure).__name__ + "：" + str(failure)[:160], code="courseware_failed") from None
     shell = (assets / "shell.html").read_text(encoding="utf-8")
     html = (shell
             .replace("{{PRESET}}", "studio")
@@ -2782,13 +2787,18 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
     state["status"] = "done"
     state["generating"] = False
     state.pop("generating_at", None)
-    pptx, pptx_note = _export_courseware_pptx(assets, path)
-    primary = pptx or path
-    state["output"] = {"filename": primary.name, "path": str(primary),
-                       "kind": "pptx" if pptx else "html",
+    # 课件只交付 HTML：省掉 Edge 逐页截图拼 PPTX 的那一到两分钟，直接双击用浏览器放映。
+    stale = path.with_suffix(".pptx")
+    if stale.exists():
+        try:
+            stale.unlink()
+        except OSError:
+            pass
+    state["output"] = {"filename": path.name, "path": str(path),
+                       "kind": "html",
                        "html_filename": path.name, "html_path": str(path),
-                       "pptx_filename": pptx.name if pptx else "",
-                       "pptx_note": pptx_note,
+                       "pptx_filename": "",
+                       "pptx_note": "课件以网页交付，用浏览器打开即可放映",
                        "checks_failed": [], "override": False}
     _append_event(state, "html_generated", {"file": path.name})
     _persist(db, state)
