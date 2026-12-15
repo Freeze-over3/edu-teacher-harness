@@ -71,6 +71,7 @@ export const LOCAL_RULES = [
   { method: 'PATCH', pattern: new RegExp(`^/api/lesson-cocreate/templates/${ID}$`) },
   { method: 'PATCH', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/sections/order$`) },
   { method: 'DELETE', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/sections/[^/]+$`) },
+  { method: 'DELETE', pattern: new RegExp(`^/api/lesson-cocreate/${ID}$`) },
   { method: 'POST', pattern: /^\/api\/lesson-cocreate$/ },
   { method: 'GET', pattern: new RegExp(`^/api/lesson-cocreate/${ID}$`) },
   { method: 'PATCH', pattern: new RegExp(`^/api/lesson-cocreate/${ID}/presets$`) },

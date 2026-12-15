@@ -566,3 +566,29 @@ def test_file_type_is_stored_and_validated(client):
     bad = client.post("/api/lesson-cocreate", json={"topic": "观沧海", "file_type": "音频"})
     assert bad.status_code == 400, bad.text
     assert bad.json()["error"]["code"] == "bad_file_type"
+
+
+def test_delete_lesson_removes_record_and_output_files(client, settings):
+    import sqlite3
+
+    state = _create(client)
+    out_dir = settings.documents_dir / "lesson-cocreate"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    docx = out_dir / ("《背影》教案.docx")
+    docx.write_bytes(b"fake-docx")
+    stray = settings.documents_dir / "keep-me.docx"
+    stray.write_bytes(b"keep")
+    with sqlite3.connect(str(settings.db_path)) as conn:
+        row = conn.execute("SELECT payload FROM lesson_cocreate WHERE id = ?", (state["id"],)).fetchone()
+        payload = json.loads(row[0])
+        payload["output"] = {"filename": docx.name, "path": str(docx)}
+        conn.execute("UPDATE lesson_cocreate SET payload = ? WHERE id = ?", (json.dumps(payload, ensure_ascii=False), state["id"]))
+        conn.commit()
+    removed = client.delete("/api/lesson-cocreate/" + state["id"])
+    assert removed.status_code == 200, removed.text
+    assert removed.json() == {"deleted": True, "id": state["id"], "removed_files": 1}
+    assert not docx.exists()
+    assert stray.exists()
+    assert client.get("/api/lesson-cocreate/" + state["id"]).status_code == 404
+    assert all(item["id"] != state["id"] for item in client.get("/api/lesson-cocreate").json()["items"])
+    assert client.delete("/api/lesson-cocreate/" + state["id"]).status_code == 404

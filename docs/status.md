@@ -217,3 +217,17 @@ python scripts\verify_e2e.py
 - scripts\preflight.ps1 通过（PREFLIGHT OK）。
 - .github/workflows/ci.yml 经 PyYAML 解析通过（jobs、needs、if 输出正确）；.githooks/pre-push 经 bash -n 与直接执行均通过（exit 0）。
 
+## 2026-12-15 最近备课：弧形卡牌轮播
+
+- 备课中心「最近备课」从列表改为 Cover Flow 弧形卡牌：中间一张正面放大、两侧卡片旋转变小渐淡，同时可见约 5 张，其余在横向轨道里滚动翻找；草稿排在最前（按更新时间倒序），已完成排在草稿之后（按更新时间倒序）；保留「全部 / 教案 / 课件」筛选。
+- 卡片交互：悬停卡片轻微上浮，约 200ms 后跟随鼠标浮出大预览卡（含课题、状态/类型标签、三个模板元素保存状态与「继续备课」按钮）；拖拽 / 滚轮横滑、松手吸附居中；左右边缘渐隐、不放箭头。
+- 卡面：上半封面区按类型配色（教案暖黄 / 课件浅蓝 / 草稿浅灰）与大字底纹；下半为课题、年级·学科·时间与「工作流 / 教案格式 / 教学风格」三个保存状态标签；右下角为默认打开方式按钮（教案 W / 课件 网）与编辑按钮；单击卡片一律进入备课流程，默认打开按钮用系统默认应用打开产物。
+- 编辑：已完成卡片点「编辑」在卡片上就地展开面板——三个模板元素勾选（切换即调用 /archive-scope 保存，状态实时更新）、删除、取消；未完成草稿的按钮显示为「删除」，点击弹确认后删除记录与产物文件。
+- 后端：新增 DELETE /api/lesson-cocreate/{lesson_id}（delete_lesson）删除记录并仅清理 documents/lesson-cocreate 下的产物文件；桥接白名单补 DELETE /api/lesson-cocreate/{id}；修正 NotFound 构造签名不接受 code 参数的历史问题。
+
+### 验证
+
+- scripts\preflight.ps1 通过（node --check、check-skills、check-client-bundle、check-contract：98 条页面调用）。
+- pytest services/workbench tests/test_lesson_cocreate.py 全过（含新增「删除记录并清理产物文件」用例）。
+- 本地工作台实机（Edge/CDP）核对：11 张卡渲染；悬停浮出大预览并跟随鼠标；滚轮 0→544 吸附、拖拽 544→272 吸附；编辑面板勾选（已归档 / 已生成实时切换并还原）；取消关闭；课件筛选 8 张、全部 11 张；点击卡片进入备课看板。
+

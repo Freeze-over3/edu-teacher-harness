@@ -13669,6 +13669,356 @@ function orderChatMessages(list) {
 
 		/* 生成提示放模块级：切页、切环节都不丢，生成完成后回来仍能看到结果 */
 
+const RECENT_ELEMENT_COLS = [["workflow", "工作流"], ["format", "教案格式"], ["style", "教学风格"]];
+const RECENT_CARDS_CSS = [
+".edu-rcf{position:relative;padding-top:2px}",
+".edu-rcf-scroll{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;padding:14px calc(50% - 136px) 26px;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
+".edu-rcf-scroll::-webkit-scrollbar{display:none}",
+".edu-rcf-scroll.is-dragging{cursor:grabbing}",
+".edu-rcf-slot{flex:0 0 272px;width:272px;display:flex;justify-content:center;align-items:flex-start}",
+".edu-rcf-card{position:relative;width:256px;transform-origin:50% 50%;will-change:transform}",
+".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:272px;border-radius:18px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.06),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}",
+".edu-rcf-card:hover .edu-rcf-face{transform:translateY(-10px);box-shadow:0 16px 30px rgba(23,23,23,.16),0 0 0 1px #deddd7}",
+".edu-rcf-cover{position:relative;height:114px;flex:0 0 114px;padding:10px 12px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
+".edu-rcf-card[data-kind=\"lesson\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"lesson\"] .edu-rcf-cover{background:linear-gradient(135deg,#fdf6e9 0%,#f4e4c9 60%,#ecd5ae 100%)}",
+".edu-rcf-card[data-kind=\"courseware\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"courseware\"] .edu-rcf-cover{background:linear-gradient(135deg,#eef5ff 0%,#d9e7ff 60%,#c1d8ff 100%)}",
+".edu-rcf-card[data-kind=\"draft\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"draft\"] .edu-rcf-cover{background:linear-gradient(135deg,#f7f7f5 0%,#ecece8 60%,#e1e0db 100%)}",
+".edu-rcf-cover-mark{position:absolute;right:4px;bottom:-16px;font-size:76px;line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
+".edu-rcf-cover-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:5px}",
+".edu-rcf-tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.78);color:#4b4a46;font-size:10.5px;font-weight:500;line-height:1;border:1px solid rgba(23,23,23,.06);white-space:nowrap}",
+".edu-rcf-tag.is-strong{background:#171717;color:#fff;border-color:#171717}",
+".edu-rcf-tag.is-draft{background:#fff;color:#171717;border-color:#171717}",
+".edu-rcf-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:11px 12px 10px;gap:4px}",
+".edu-rcf-title{font-size:14px;font-weight:600;color:#171717;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".edu-rcf-meta{font-size:11px;color:#8b8a85;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".edu-rcf-elrow{display:flex;align-items:center;gap:4px;margin-top:auto;padding-right:72px;min-width:0}",
+".edu-rcf-el{display:inline-flex;align-items:center;height:19px;padding:0 5px;border-radius:6px;font-size:10px;line-height:1;white-space:nowrap;border:1px solid #e3e2dc;color:#a9a8a1;background:#fff}",
+".edu-rcf-el.is-on{border-color:#171717;color:#171717;background:#f3f2ef;font-weight:600}",
+".edu-rcf-actions{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:5px;z-index:2}",
+".edu-rcf-open{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:#171717;color:#fff;font-size:11px;font-weight:700;cursor:pointer;line-height:1}",
+".edu-rcf-open:hover{background:#000}",
+".edu-rcf-edit{display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:9px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:11px;cursor:pointer;line-height:1;white-space:nowrap}",
+".edu-rcf-edit:hover{color:#171717;border-color:#c9c8c1}",
+".edu-rcf-edit.is-danger{color:#b42318;border-color:#f0d5d1}",
+".edu-rcf-edit.is-danger:hover{border-color:#e3a9a2;background:#fff7f6}",
+".edu-rcf-edit-panel{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:#fff;box-shadow:0 10px 24px rgba(23,23,23,.14),0 0 0 1px #dcdbd5;cursor:default}",
+".edu-rcf-edit-title{font-size:12px;font-weight:600;color:#171717}",
+".edu-rcf-edit-opt{display:flex;align-items:center;gap:7px;font-size:12px;color:#2c2c2a;cursor:pointer}",
+".edu-rcf-edit-opt input{accent-color:#171717;width:14px;height:14px;margin:0}",
+".edu-rcf-edit-actions{display:flex;align-items:center;justify-content:space-between;margin-top:auto;gap:6px}",
+".edu-rcf-mini-btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border-radius:9px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:11.5px;cursor:pointer}",
+".edu-rcf-mini-btn:hover{border-color:#c9c8c1;color:#171717}",
+".edu-rcf-mini-btn.is-danger{color:#b42318;border-color:#f0d5d1}",
+".edu-rcf-preview{position:absolute;z-index:30;width:320px;pointer-events:auto;filter:drop-shadow(0 18px 34px rgba(23,23,23,.22));animation:eduRcfPreviewIn .16s ease-out}",
+"@keyframes eduRcfPreviewIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}",
+".edu-rcf-preview-card{width:100%;border-radius:18px;background:#fff;overflow:hidden;box-shadow:0 0 0 1px #deddd7}",
+".edu-rcf-preview-card .edu-rcf-cover{height:136px;flex-basis:136px;padding:12px 14px}",
+".edu-rcf-preview-card .edu-rcf-cover-mark{font-size:96px;bottom:-22px;right:6px}",
+".edu-rcf-preview-card .edu-rcf-body{padding:12px 14px 14px;gap:6px}",
+".edu-rcf-preview-title{font-size:16px;font-weight:600;color:#171717;line-height:1.35}",
+".edu-rcf-preview-meta{font-size:11.5px;color:#8b8a85;line-height:1.4}",
+".edu-rcf-preview-elrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}",
+".edu-rcf-preview-card .edu-rcf-el{height:22px;font-size:11px;padding:0 8px}",
+".edu-rcf-preview-go{display:flex;align-items:center;justify-content:center;height:34px;margin-top:8px;border-radius:10px;border:0;background:#171717;color:#fff;font-size:12.5px;font-weight:500;cursor:pointer;width:100%}",
+".edu-rcf-preview-go:hover{background:#000}",
+".edu-rcf-fade{position:absolute;top:0;bottom:14px;width:56px;pointer-events:none;z-index:5}",
+".edu-rcf-fade.is-left{left:0;background:linear-gradient(90deg,#fff 12%,rgba(255,255,255,0))}",
+".edu-rcf-fade.is-right{right:0;background:linear-gradient(270deg,#fff 12%,rgba(255,255,255,0))}",
+".edu-rcf-empty{padding:18px 4px}",
+].join("");
+
+function recentIsDraft(status) { return ["collecting", "drafting", "checking"].indexOf(String(status || "")) >= 0; }
+function recentLessonTypeList(item) { return typeof lessonFileTypes === "function" ? lessonFileTypes(item) : []; }
+function recentLessonKind(item) {
+  if (recentIsDraft(item && item.status)) return "draft";
+  return recentLessonTypeList(item).indexOf("课件") >= 0 ? "courseware" : "lesson";
+}
+function recentLessonGlyph(kind) { return kind === "courseware" ? "课" : kind === "draft" ? "稿" : "案"; }
+function recentLessonHasCourseware(item) { return recentLessonTypeList(item).indexOf("课件") >= 0; }
+function recentLessonTime(item) { return String((item && item.updated_at) || "").replace("T", " ").slice(0, 16); }
+function recentLessonStatusLabel(item) {
+  if (recentIsDraft(item.status)) return "未完成草稿";
+  if (item.status === "archived") return "已归档";
+  return CO_CREATE_LESSON_STATUS[item.status] || item.status || "";
+}
+
+function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDelete }) {
+  const wrapRef = React.useRef(null);
+  const scrollRef = React.useRef(null);
+  const previewElRef = React.useRef(null);
+  const slotEls = React.useRef(new Map());
+  const rafRef = React.useRef(0);
+  const dragRef = React.useRef(null);
+  const movedRef = React.useRef(false);
+  const hoverTimerRef = React.useRef(0);
+  const hideTimerRef = React.useRef(0);
+  const idleTimerRef = React.useRef(0);
+  const lastPointerRef = React.useRef({ x: 0, y: 0 });
+  const [preview, setPreview] = React.useState(null);
+  const [editingId, setEditingId] = React.useState("");
+  const [scopeDraft, setScopeDraft] = React.useState({});
+  const RCF_STEP = 272;
+  const timeKey = (item) => String(item.updated_at || "");
+  const source = (items || []).slice();
+  const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
+    .concat(source.filter((item) => !recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a))));
+  const idKey = sorted.map((item) => item.id).join("|");
+
+  const applyTransforms = () => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const box = scroller.getBoundingClientRect();
+    const centerX = box.left + box.width / 2;
+    slotEls.current.forEach((slot) => {
+      if (!slot || !slot.firstElementChild) return;
+      const card = slot.firstElementChild;
+      const rect = slot.getBoundingClientRect();
+      const t = (rect.left + rect.width / 2 - centerX) / RCF_STEP;
+      const a = Math.abs(t);
+      const clamped = Math.max(-3, Math.min(3, t));
+      const rot = clamped * 42;
+      const scale = Math.max(0.66, 1 - a * 0.15);
+      const depth = -Math.min(a, 2.4) * 80;
+      const lift = a * 6;
+      const opacity = a > 2.02 ? 0 : 1 - Math.max(0, a - 1.5) * 0.8;
+      card.style.transform = "perspective(1200px) translate3d(0," + lift.toFixed(1) + "px," + depth.toFixed(1) + "px) rotateY(" + (-rot).toFixed(1) + "deg) scale(" + scale.toFixed(3) + ")";
+      card.style.opacity = String(Math.max(0, Math.min(1, opacity)).toFixed(2));
+      card.style.zIndex = String(100 - Math.round(a * 10));
+      card.style.pointerEvents = a > 2.02 ? "none" : "auto";
+    });
+  };
+  const schedule = () => {
+    if (rafRef.current) return;
+    rafRef.current = window.requestAnimationFrame(() => { rafRef.current = 0; applyTransforms(); });
+  };
+  const snapToNearest = (smooth) => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    if (max <= 0) return;
+    const index = Math.max(0, Math.min(sorted.length - 1, Math.round(scroller.scrollLeft / RCF_STEP)));
+    const target = Math.max(0, Math.min(max, index * RCF_STEP));
+    if (Math.abs(scroller.scrollLeft - target) > 1) scroller.scrollTo({ left: target, behavior: smooth === false ? "auto" : "smooth" });
+  };
+
+  React.useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return undefined;
+    const handleWheel = (event) => {
+      const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (!delta) return;
+      const max = scroller.scrollWidth - scroller.clientWidth;
+      if ((delta < 0 && scroller.scrollLeft <= 0) || (delta > 0 && scroller.scrollLeft >= max - 0.5)) return;
+      event.preventDefault();
+      scroller.scrollLeft += delta * 1.4;
+      schedule();
+    };
+    scroller.addEventListener("wheel", handleWheel, { passive: false });
+    return () => { scroller.removeEventListener("wheel", handleWheel); if (rafRef.current) window.cancelAnimationFrame(rafRef.current); };
+  }, []);
+
+  React.useEffect(() => {
+    const scroller = scrollRef.current;
+    if (scroller) scroller.scrollLeft = 0;
+    setEditingId("");
+    setPreview(null);
+    const timer = window.setTimeout(schedule, 0);
+    return () => window.clearTimeout(timer);
+  }, [idKey]);
+
+  React.useEffect(() => {
+    schedule();
+  });
+
+  const onScroll = () => {
+    schedule();
+    if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = window.setTimeout(() => {
+      if (dragRef.current) return;
+      snapToNearest(true);
+    }, 130);
+  };
+
+  const onPointerDown = (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const target = event.target;
+    if (target && target.closest && target.closest(".edu-rcf-actions, .edu-rcf-edit-panel")) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    dragRef.current = { startX: event.clientX, startLeft: scroller.scrollLeft, pointerId: event.pointerId };
+    movedRef.current = false;
+    setPreview(null);
+  };
+  const onPointerMove = (event) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const dx = event.clientX - drag.startX;
+    if (!movedRef.current && Math.abs(dx) > 6) {
+      movedRef.current = true;
+      try { scroller.setPointerCapture(drag.pointerId); } catch (ignored) {}
+      scroller.classList.add("is-dragging");
+    }
+    if (movedRef.current) { scroller.scrollLeft = drag.startLeft - dx; schedule(); }
+  };
+  const endDrag = () => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    const scroller = scrollRef.current;
+    if (scroller) {
+      scroller.classList.remove("is-dragging");
+      try { if (scroller.hasPointerCapture && scroller.hasPointerCapture(drag.pointerId)) scroller.releasePointerCapture(drag.pointerId); } catch (ignored) {}
+      if (movedRef.current) snapToNearest(true);
+    }
+    window.setTimeout(() => { movedRef.current = false; }, 60);
+  };
+
+  const calcPreviewPos = (clientX, clientY) => {
+    const wrap = wrapRef.current;
+    if (!wrap) return { x: 0, y: 0 };
+    const rect = wrap.getBoundingClientRect();
+    const width = 320;
+    let x = clientX - rect.left + 22;
+    if (x + width > rect.width - 4) x = clientX - rect.left - width - 22;
+    if (x < 4) x = 4;
+    const y = Math.max(-40, clientY - rect.top - 96);
+    return { x: Math.round(x), y: Math.round(y) };
+  };
+  const schedulePreview = (item, event) => {
+    if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
+    if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = 0; }
+    lastPointerRef.current = { x: event.clientX, y: event.clientY };
+    hoverTimerRef.current = window.setTimeout(() => {
+      const point = lastPointerRef.current;
+      const pos = calcPreviewPos(point.x, point.y);
+      setPreview({ item, x: pos.x, y: pos.y });
+    }, 200);
+  };
+  const movePreview = (item, event) => {
+    lastPointerRef.current = { x: event.clientX, y: event.clientY };
+    if (!preview || !preview.item || preview.item.id !== item.id) return;
+    if (!previewElRef.current) return;
+    const pos = calcPreviewPos(event.clientX, event.clientY);
+    previewElRef.current.style.left = pos.x + "px";
+    previewElRef.current.style.top = pos.y + "px";
+  };
+  const leaveCard = () => {
+    if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = 0; }
+    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => { setPreview(null); }, 180);
+  };
+  const keepPreview = () => {
+    if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
+  };
+
+  const confirmDelete = (item) => {
+    const topic = item.topic || "未命名课题";
+    const tip = recentIsDraft(item.status)
+      ? ("删除草稿「" + topic + "」？它的全部内容与产物文件会一并删除，不可恢复。")
+      : ("删除「" + topic + "」？这条备课记录与已生成的文件（Word / HTML）会一并删除，不可恢复。");
+    if (!window.confirm(tip)) return;
+    setEditingId("");
+    setPreview(null);
+    if (onDelete) onDelete(item);
+  };
+  const openEdit = (item) => {
+    setPreview(null);
+    setScopeDraft((prev) => ({ ...prev, [item.id]: (item.template_elements || []).slice() }));
+    setEditingId(item.id);
+  };
+  const toggleScope = async (item, key) => {
+    const current = scopeDraft[item.id] || (item.template_elements || []);
+    const next = current.indexOf(key) >= 0 ? current.filter((k) => k !== key) : current.concat([key]);
+    setScopeDraft((prev) => ({ ...prev, [item.id]: next }));
+    if (!onScopeChange) return;
+    const ok = await onScopeChange(item, next);
+    if (!ok) setScopeDraft((prev) => ({ ...prev, [item.id]: current }));
+  };
+
+  const renderTags = (item) => {
+    const tags = [h("span", { key: "status", className: "edu-rcf-tag" + (recentIsDraft(item.status) ? " is-draft" : " is-strong") }, recentLessonStatusLabel(item))];
+    recentLessonTypeList(item).forEach((type) => { tags.push(h("span", { key: "type-" + type, className: "edu-rcf-tag" }, type)); });
+    if (item.reflection_saved) tags.push(h("span", { key: "reflection", className: "edu-rcf-tag" }, "已保存反思"));
+    return tags;
+  };
+  const renderElementChips = (item, elements) => RECENT_ELEMENT_COLS.map(([key, label]) => {
+    const on = elements.indexOf(key) >= 0;
+    return h("span", { key: key, className: "edu-rcf-el" + (on ? " is-on" : "") }, (on ? "✓ " : "") + label);
+  });
+
+  const renderCard = (item) => {
+    const kind = recentLessonKind(item);
+    const isDraft = recentIsDraft(item.status);
+    const editing = editingId === item.id;
+    const elements = editing ? (scopeDraft[item.id] || item.template_elements || []) : (item.template_elements || []);
+    const openable = !isDraft && recentLessonTypeList(item).length > 0;
+    const meta = [item.grade, item.subject, recentLessonTime(item)].filter(Boolean).join(" · ");
+    const openGlyph = recentLessonHasCourseware(item) ? "网" : "W";
+    const openTitle = recentLessonHasCourseware(item) ? "用默认方式打开课件（浏览器）" : "用默认方式打开教案（WPS / Word）";
+    return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) slotEls.current.set(item.id, el); else slotEls.current.delete(item.id); } },
+      h("article", { className: "edu-rcf-card", "data-kind": kind,
+        onMouseEnter: (event) => { if (!editing) schedulePreview(item, event); },
+        onMouseMove: (event) => { if (!editing) movePreview(item, event); },
+        onMouseLeave: leaveCard,
+        onClick: (event) => {
+          if (movedRef.current || editing) return;
+          const target = event.target;
+          if (target && target.closest && target.closest(".edu-rcf-actions, .edu-rcf-edit-panel")) return;
+          setPreview(null);
+          if (onOpen) onOpen(item);
+        },
+      },
+        h("div", { className: "edu-rcf-face" },
+          h("div", { className: "edu-rcf-cover" },
+            h("span", { className: "edu-rcf-cover-mark", "aria-hidden": "true" }, recentLessonGlyph(kind)),
+            h("div", { className: "edu-rcf-cover-tags" }, renderTags(item))),
+          h("div", { className: "edu-rcf-body" },
+            h("div", { className: "edu-rcf-title", title: item.topic || "" }, item.topic || "未命名课题"),
+            h("div", { className: "edu-rcf-meta", title: meta }, meta),
+            h("div", { className: "edu-rcf-elrow" }, renderElementChips(item, elements))),
+          h("div", { className: "edu-rcf-actions" },
+            openable ? h("button", { type: "button", className: "edu-rcf-open", title: openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, openGlyph) : null,
+            h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), title: isDraft ? "删除草稿" : "编辑保存状态", onClick: (event) => { event.stopPropagation(); setPreview(null); if (isDraft) confirmDelete(item); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
+          editing ? h("div", { className: "edu-rcf-edit-panel", onClick: (event) => event.stopPropagation() },
+            h("div", { className: "edu-rcf-edit-title" }, "保存模板元素"),
+            RECENT_ELEMENT_COLS.map(([key, label]) => h("label", { key: key, className: "edu-rcf-edit-opt" },
+              h("input", { type: "checkbox", checked: elements.indexOf(key) >= 0, onChange: () => toggleScope(item, key) }),
+              label + (elements.indexOf(key) >= 0 ? "（已保存）" : "（未保存）"))),
+            h("div", { className: "edu-rcf-edit-actions" },
+              h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", onClick: () => confirmDelete(item) }, "删除"),
+              h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setEditingId("") }, "取消"))) : null)));
+  };
+
+  const renderPreviewCard = (item) => {
+    const kind = recentLessonKind(item);
+    const elements = item.template_elements || [];
+    const meta = [item.grade, item.subject, recentLessonTime(item)].filter(Boolean).join(" · ");
+    return h("div", { className: "edu-rcf-preview-card", "data-kind": kind },
+      h("div", { className: "edu-rcf-cover" },
+        h("span", { className: "edu-rcf-cover-mark", "aria-hidden": "true" }, recentLessonGlyph(kind)),
+        h("div", { className: "edu-rcf-cover-tags" }, renderTags(item))),
+      h("div", { className: "edu-rcf-body" },
+        h("div", { className: "edu-rcf-preview-title" }, item.topic || "未命名课题"),
+        h("div", { className: "edu-rcf-preview-meta" }, meta),
+        h("div", { className: "edu-rcf-preview-elrow" }, RECENT_ELEMENT_COLS.map(([key, label]) => {
+          const on = elements.indexOf(key) >= 0;
+          return h("span", { key: key, className: "edu-rcf-el" + (on ? " is-on" : "") }, label + (on ? " 已保存" : " 未保存"));
+        })),
+        h("button", { type: "button", className: "edu-rcf-preview-go", onClick: (event) => { event.stopPropagation(); setPreview(null); if (onOpen) onOpen(item); } }, "继续备课")));
+  };
+
+  if (!sorted.length) return h("p", { className: "edu-meta edu-rcf-empty" }, "没有符合筛选的文件");
+  return h("div", { className: "edu-rcf", ref: wrapRef },
+    h("style", null, RECENT_CARDS_CSS),
+    h("div", { className: "edu-rcf-scroll", ref: scrollRef, onScroll: onScroll, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag },
+      sorted.map(renderCard)),
+    h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
+    h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }),
+    preview ? h("div", { className: "edu-rcf-preview", ref: previewElRef, style: { left: preview.x + "px", top: preview.y + "px" }, onMouseEnter: keepPreview, onMouseLeave: () => setPreview(null) }, renderPreviewCard(preview.item)) : null);
+}
+
 function LessonCocreateTab() {
 			const [profile] = useApi("/edu/api/profile");
 			const [classes] = useApi("/edu/api/org/classes");
@@ -14235,7 +14585,23 @@ const answer = async (questionId, text) => {
 					if (stateRef.current && stateRef.current.id === item.id && next) { stateRef.current = next; setState(next); }
 				} catch (failure) { notify(failure.message || "删除模板元素失败", "error"); }
 			};
-			const archive = async () => {
+			const saveLessonScopes = async (item, elements) => {
+  try {
+    const next = await api("PATCH", "/edu/api/lesson-cocreate/" + encodeURIComponent(item.id) + "/archive-scope", { elements: elements, expected_revision: item.revision });
+    refreshRecent(); refreshArchivedOptions();
+    if (stateRef.current && stateRef.current.id === item.id && next) { stateRef.current = next; setState(next); }
+    return true;
+  } catch (failure) { notify(failure.message || "保存模板元素状态失败", "error"); return false; }
+};
+const deleteLessonCard = async (item) => {
+  try {
+    await api("DELETE", "/edu/api/lesson-cocreate/" + encodeURIComponent(item.id));
+    notify("已删除「" + (item.topic || "未命名课题") + "」");
+    refreshRecent(); refreshStats(); refreshArchivedOptions();
+    return true;
+  } catch (failure) { notify(failure.message || "删除备课失败", "error"); return false; }
+};
+const archive = async () => {
 				const current = stateRef.current;
 				if (!current) return;
 				const chosen = ["workflow", "format", "style"].filter((key) => archiveScopes[key]);
@@ -14385,26 +14751,18 @@ return h("div", { className: "edu-cocreate" },
 notice ? h("div", { className: "edu-notice-toast", role: "status", "data-tone": notice.tone }, notice.text) : null,
 						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "12px", width: "100%", minHeight: "44px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
 					recent.data && recent.data.items && recent.data.items.length ? h("div", { className: "edu-card", style: { marginTop: "14px" } },
-						h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
-							h("h3", { style: { margin: 0 } }, "最近备课"),
-							h("div", { className: "edu-segment edu-file-filter" }, CO_CREATE_FILE_FILTERS.map(([key, label]) =>
-								h("button", { key, type: "button", className: fileFilter === key ? "on" : "", onClick: () => setFileFilter(key) }, label)))),
-						recent.data.items.filter((item) => fileFilter === "all" || lessonFileTypes(item).includes(fileFilter)).slice(0, 5).length
-							? h("ul", { className: "edu-list edu-scroll edu-cocreate-recent-list" }, recent.data.items.filter((item) => fileFilter === "all" || lessonFileTypes(item).includes(fileFilter)).slice(0, 5).map((item) => {
-								const isDraft = ["collecting", "drafting", "checking"].includes(item.status);
-								const elements = item.template_elements || [];
-								return h("li", { key: item.id, className: "edu-item" + (isDraft ? " is-draft" : ""), style: { cursor: "pointer" }, onClick: () => (isDraft ? load(item.id) : openCompletedLessonFile(item.id)) },
-									h("div", { className: "edu-item-head" },
-										h("div", { className: "edu-item-title" },
-											h("span", { className: "edu-item-title-text" }, item.topic || "未命名课题"),
-											h("span", { className: "edu-tag" }, isDraft ? "未完成草稿" : item.status === "archived" ? "已归档" : (CO_CREATE_LESSON_STATUS[item.status] || item.status)),
-											lessonFileTypes(item).map((type) => h("span", { key: type, className: "edu-tag" }, type)),
-											item.reflection_saved ? h("span", { className: "edu-tag edu-reflection-tag" }, "已保存反思") : null),
-										elements.length ? h("div", { className: "edu-item-elements" }, elements.map((kind) => h("span", { key: kind, className: "edu-template-element" }, TEMPLATE_ELEMENT_LABELS[kind] || kind, h("button", { type: "button", className: "edu-template-remove", "aria-label": "移除" + (TEMPLATE_ELEMENT_LABELS[kind] || kind), onClick: (event) => { event.stopPropagation(); removeTemplateElement(item, kind); } }, "移除")))) : null),
-									h("div", { className: "edu-meta" }, [item.grade, item.subject, String(item.updated_at || "").replace("T", " ").slice(0, 16)].filter(Boolean).join(" · ")));
-							}))
-							: h("p", { className: "edu-meta" }, "没有符合筛选的文件")
-						) : null);
+  h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
+    h("h3", { style: { margin: 0 } }, "最近备课"),
+    h("div", { className: "edu-segment edu-file-filter" }, CO_CREATE_FILE_FILTERS.map(([key, label]) =>
+      h("button", { key, type: "button", className: fileFilter === key ? "on" : "", onClick: () => setFileFilter(key) }, label)))),
+  h(RecentLessonCarousel, {
+    items: recent.data.items.filter((item) => fileFilter === "all" || lessonFileTypes(item).includes(fileFilter)),
+    onOpen: (item) => load(item.id),
+    onOpenFile: (item) => openCompletedLessonFile(item.id),
+    onScopeChange: saveLessonScopes,
+    onDelete: deleteLessonCard,
+  })
+) : null);
 			}
 
 			const sections = state.sections || [];

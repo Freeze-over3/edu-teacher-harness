@@ -1826,6 +1826,59 @@ def update_archive_scope(db: Database, lesson_id: str, elements: list[str], expe
     return _persist(db, state, expected_revision)
 
 
+def delete_lesson(db: Database, lesson_id: str, documents_dir: Path | None = None) -> dict:
+    """删除这条备课记录及它生成的产物文件（不可恢复）。"""
+    row = db.query_one("SELECT id, payload, status FROM lesson_cocreate WHERE id = ?", (lesson_id,))
+    if row is None:
+        raise NotFound("备课记录不存在", code="lesson_not_found")
+    try:
+        state = json.loads(row["payload"] or "{}")
+    except ValueError:
+        state = {}
+    if state.get("generating"):
+        _guard_not_generating(state)
+    output = state.get("output") or {}
+    base = (Path(documents_dir) / "lesson-cocreate").resolve() if documents_dir else None
+    raw_paths = []
+    for key in ("path", "html_path"):
+        raw = str(output.get(key) or "").strip()
+        if raw:
+            raw_paths.append(raw)
+    html_name = str(output.get("html_filename") or "").strip()
+    if html_name and base is not None:
+        raw_paths.append(str(base / Path(html_name).name))
+    html_path = str(output.get("html_path") or "").strip()
+    if html_path:
+        stem = Path(html_path)
+        raw_paths.append(str(stem.with_suffix(".pptx")))
+        raw_paths.append(str(stem.with_suffix(".html.part")))
+    removed = 0
+    seen = set()
+    for raw in raw_paths:
+        candidate = Path(raw)
+        if not candidate.is_absolute() and base is not None:
+            candidate = base / candidate
+        try:
+            target = candidate.resolve()
+        except OSError:
+            continue
+        if target in seen or base is None or not target.is_file():
+            continue
+        try:
+            target.relative_to(base)
+        except ValueError:
+            continue
+        seen.add(target)
+        try:
+            target.unlink()
+            removed += 1
+        except OSError:
+            pass
+    db.execute("DELETE FROM lesson_cocreate WHERE id = ?", (lesson_id,))
+    return {"deleted": True, "id": lesson_id, "removed_files": removed}
+
+
+
 def _template_paragraphs(document):
     """Yield body paragraphs and table-cell paragraphs in template order."""
     for paragraph in document.paragraphs:
