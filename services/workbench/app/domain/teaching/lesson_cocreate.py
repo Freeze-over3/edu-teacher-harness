@@ -1067,19 +1067,48 @@ def _draft_blocks(section: dict, state: dict) -> tuple[list[dict], list[dict]]:
     return ([{"id": "b11_1", "text": "参考来源：教师回答、学情数据、知识库与常规教法。"}], [])
 
 
-def _llm_text(settings: Settings, system: str, prompt: str, max_tokens: int = 1600) -> str:
-    if not settings.center_url or not settings.token:
-        raise RuntimeError("模型网关未配置")
-    body = json.dumps({"max_tokens": max_tokens, "stream": False, "system": system, "messages": [{"role": "user", "content": prompt}]}, ensure_ascii=False).encode("utf-8")
+def _extract_llm_text(payload: dict) -> str:
+    return "".join(str(block.get("text") or "") for block in payload.get("content") or [] if isinstance(block, dict)).strip()
+
+
+def _llm_request(settings: Settings, payload: dict, timeout: int) -> dict:
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
         settings.center_url.rstrip("/") + "/api/llm/v1/messages",
         data=body, method="POST",
         headers={"Content-Type": "application/json", "x-api-key": settings.token or "", "anthropic-version": "2023-06-01", "x-edu-data-class": "private"},
     )
-    timeout = 240 if int(max_tokens or 0) >= 3000 else 120
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        payload = json.loads(response.read() or b"{}")
-    text = "".join(str(block.get("text") or "") for block in payload.get("content") or [] if isinstance(block, dict)).strip()
+        return json.loads(response.read() or b"{}")
+
+
+def _llm_text(settings: Settings, system: str, prompt: str, max_tokens: int = 1600) -> str:
+    if not settings.center_url or not settings.token:
+        raise RuntimeError("模型网关未配置")
+    payload = {"max_tokens": max_tokens, "stream": False, "system": system, "messages": [{"role": "user", "content": prompt}]}
+    timeout = 240 if int(max_tokens or 0) >= 3000 else 120
+    try:
+        response_payload = _llm_request(settings, payload, timeout)
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", "replace")[:200]
+        except Exception:
+            detail = ""
+        raise RuntimeError("模型请求失败（HTTP %s）%s" % (exc.code, ("：" + detail) if detail else "")) from None
+    text = _extract_llm_text(response_payload)
+    if not text:
+        # 推理模型在 Anthropic 兼容端点可能默认开启思考，思考块占满 max_tokens 后没有正文块；
+        # 显式关闭思考重试一次，避免把 200 的思考空回复当成「连接不到模型」。
+        retry_payload = dict(payload)
+        retry_payload["thinking"] = {"type": "disabled"}
+        try:
+            retry_response = _llm_request(settings, retry_payload, timeout)
+        except urllib.error.HTTPError as exc:
+            if exc.code in (400, 422):
+                raise RuntimeError("模型没有返回内容") from None
+            raise
+        text = _extract_llm_text(retry_response)
     if not text:
         raise RuntimeError("模型没有返回内容")
     return text

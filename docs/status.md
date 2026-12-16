@@ -285,3 +285,9 @@ python scripts\verify_e2e.py
 - `scripts\preflight.ps1 -WithTests`：静态四项与 workbench pytest 通过；center pytest 仍因 workbench venv 缺 `cryptography` 未通过（本机依赖环境问题，与本次改动无关）。
 - **教案真实复测**（《背影》，同课题/同回答/同模型 deepseek-flash，关闭思考；`tmp\lesson-p0-ab-20261216-231309`）：7 次模型调用、0 重试、21.4 秒；初稿合计 2375 字、成稿 docx 2612 字；`check_lesson` M1–M4 + C1–C10 全部通过（修复前 C7 失败）；教学过程 7 行「导入 3 / 独处 8 / 对话 6 / 公开 8 / 追问深化 8 / 收束 4 / 机动 8 = 45 分钟」；正文保留「攀、缩、倾」「藤野先生」「46 人 6 组」「至少八成」等教师回答要点，课标依据由 preset 生成不再占位，参考来源按实际预设生成。
 - **课件真实复测**（`tmp\courseware-retest-20261216-232204`）：3 次调用 46.5 秒；`preset=editorial`、`kind=lesson`、`stage=high`；`build_deck`/`qa_deck`/`qa_render`/`export_pptx` 全部通过，产出 HTML 67.8 KB（60.2 K 字符；14 页、10 种版式、讲稿均值 57 字、5 个互动按钮）+ PPTX 2.1 MB（`kind=pptx` 两件交付）；模型偶发超总时长/单页字数时由脚本拦截反馈重试，总时长再由归一化兜底。
+
+## 2026-12-17 模型只返回思考块时的空正文回退
+
+- `_llm_text()` 在 Anthropic 兼容端点收到 200 但只有 `thinking` 块、没有 `text` 正文时（推理模型思考占满 `max_tokens`，课件 8k 输出常见），自动带 `"thinking": {"type": "disabled"}` 重试一次；仍为空才抛「模型没有返回内容」；HTTP 错误带状态码与原因，不再被统称为连接不到模型。
+- 本机中心配置：补齐 gitignored 的 `services/center/.env`（指向本地 DeepSeek Anthropic 兼容端点），`/api/health` 的 `model_configured` 为 true；工作台重启后使用最新代码。
+- 复测：用 50511 字符的 `_courseware_system()` 在 `max_tokens=40` 下实机调用 `_llm_text()` 返回 OK（思考空回复后重试成功）；本机 `POST /api/lesson-cocreate` 返回 200 并生成 2 个问题，测试备课已删除；新增 `_llm_text` 思考回退与双空报错 2 个单元测试；workbench `pytest -q` 全部通过。

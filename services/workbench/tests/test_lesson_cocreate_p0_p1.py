@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 from pathlib import Path
@@ -275,6 +276,62 @@ def test_normalize_courseware_durations_keeps_sum_in_kind_range():
     fixed_short = lesson_cocreate._normalize_courseware_durations(short, "micro", 12)
     durations_short = [int(value) for value in re.findall(r'data-duration="(\d+)"', fixed_short)]
     assert sum(durations_short) == 12
+
+
+def test_llm_text_retries_with_thinking_disabled_when_only_thinking(monkeypatch):
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.buf = io.BytesIO(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+        def read(self, *args):
+            return self.buf.read(*args)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(request, timeout=0):
+        payload = json.loads(request.data.decode("utf-8"))
+        calls.append(payload)
+        if "thinking" not in payload:
+            return FakeResponse({"content": [{"type": "thinking", "thinking": "思考占满"}]})
+        return FakeResponse({"content": [{"type": "text", "text": "正文内容"}]})
+
+    monkeypatch.setattr(lesson_cocreate.urllib.request, "urlopen", fake_urlopen)
+    settings = SimpleNamespace(center_url="http://center.invalid", token="tok")
+    assert lesson_cocreate._llm_text(settings, "sys", "prompt", 8000) == "正文内容"
+    assert len(calls) == 2
+    assert calls[1]["thinking"] == {"type": "disabled"}
+    assert calls[1]["max_tokens"] == 8000
+
+
+def test_llm_text_reports_error_when_thinking_retry_also_empty(monkeypatch):
+    from types import SimpleNamespace
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.buf = io.BytesIO(json.dumps(payload).encode("utf-8"))
+
+        def read(self, *args):
+            return self.buf.read(*args)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(lesson_cocreate.urllib.request, "urlopen", lambda request, timeout=0: FakeResponse({"content": [{"type": "thinking", "thinking": "..."}]}))
+    settings = SimpleNamespace(center_url="http://center.invalid", token="tok")
+    with pytest.raises(RuntimeError) as caught:
+        lesson_cocreate._llm_text(settings, "sys", "prompt", 8000)
+    assert "模型没有返回内容" in str(caught.value)
 
 
 def test_fill_missing_does_not_overwrite_existing_blocks(monkeypatch):
