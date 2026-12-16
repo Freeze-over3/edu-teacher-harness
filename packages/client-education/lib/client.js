@@ -13672,18 +13672,18 @@ function orderChatMessages(list) {
 const RECENT_ELEMENT_COLS = [["workflow", "工作流"], ["format", "教案格式"], ["style", "教学风格"]];
 const RECENT_CARDS_CSS = [
 ".edu-rcf{position:relative;padding-top:2px}",
-".edu-rcf-scroll{display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;padding:14px calc(50% - 136px) 26px;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
+".edu-rcf-scroll{display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;padding:62px calc(50% - 130px) 72px;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
 ".edu-rcf-scroll::-webkit-scrollbar{display:none}",
 ".edu-rcf-scroll.is-dragging{cursor:grabbing}",
-".edu-rcf-slot{flex:0 0 272px;width:272px;display:flex;justify-content:center;align-items:flex-start}",
-".edu-rcf-card{position:relative;width:256px;transform-origin:50% 50%;will-change:transform}",
-".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:272px;border-radius:18px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.06),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}",
-".edu-rcf-card:hover .edu-rcf-face{transform:translateY(-10px);box-shadow:0 16px 30px rgba(23,23,23,.16),0 0 0 1px #deddd7}",
-".edu-rcf-cover{position:relative;height:114px;flex:0 0 114px;padding:10px 12px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
+".edu-rcf-slot{flex:0 0 198px;width:198px;display:flex;justify-content:center;align-items:flex-end}",
+".edu-rcf-card{position:relative;width:240px;transform-origin:50% 100%;will-change:transform}",
+".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:268px;border-radius:18px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease}",
+".edu-rcf-card:hover .edu-rcf-face{box-shadow:0 18px 32px rgba(23,23,23,.18),0 0 0 1px #d9d8d2}",
+".edu-rcf-cover{position:relative;height:110px;flex:0 0 110px;padding:10px 12px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
 ".edu-rcf-card[data-kind=\"lesson\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"lesson\"] .edu-rcf-cover{background:linear-gradient(135deg,#fdf6e9 0%,#f4e4c9 60%,#ecd5ae 100%)}",
 ".edu-rcf-card[data-kind=\"courseware\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"courseware\"] .edu-rcf-cover{background:linear-gradient(135deg,#eef5ff 0%,#d9e7ff 60%,#c1d8ff 100%)}",
 ".edu-rcf-card[data-kind=\"draft\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"draft\"] .edu-rcf-cover{background:linear-gradient(135deg,#f7f7f5 0%,#ecece8 60%,#e1e0db 100%)}",
-".edu-rcf-cover-mark{position:absolute;right:4px;bottom:-16px;font-size:76px;line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
+".edu-rcf-cover-mark{position:absolute;right:2px;bottom:-18px;font-size:74px;line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
 ".edu-rcf-cover-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:5px}",
 ".edu-rcf-tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.78);color:#4b4a46;font-size:10.5px;font-weight:500;line-height:1;border:1px solid rgba(23,23,23,.06);white-space:nowrap}",
 ".edu-rcf-tag.is-strong{background:#171717;color:#fff;border-color:#171717}",
@@ -13709,11 +13709,11 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-mini-btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border-radius:9px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:11.5px;cursor:pointer}",
 ".edu-rcf-mini-btn:hover{border-color:#c9c8c1;color:#171717}",
 ".edu-rcf-mini-btn.is-danger{color:#b42318;border-color:#f0d5d1}",
-".edu-rcf-preview{position:absolute;z-index:30;width:320px;pointer-events:auto;filter:drop-shadow(0 18px 34px rgba(23,23,23,.22));animation:eduRcfPreviewIn .16s ease-out}",
-"@keyframes eduRcfPreviewIn{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}",
+".edu-rcf-preview{position:absolute;z-index:30;width:320px;transform:translateY(-100%);pointer-events:auto;filter:drop-shadow(0 18px 34px rgba(23,23,23,.24));animation:eduRcfPreviewIn .16s ease-out}",
+"@keyframes eduRcfPreviewIn{from{opacity:0;transform:translateY(calc(-100% + 6px)) scale(.97)}to{opacity:1;transform:translateY(-100%)}}",
 ".edu-rcf-preview-card{width:100%;border-radius:18px;background:#fff;overflow:hidden;box-shadow:0 0 0 1px #deddd7}",
-".edu-rcf-preview-card .edu-rcf-cover{height:136px;flex-basis:136px;padding:12px 14px}",
-".edu-rcf-preview-card .edu-rcf-cover-mark{font-size:96px;bottom:-22px;right:6px}",
+".edu-rcf-preview-card .edu-rcf-cover{height:132px;flex-basis:132px;padding:12px 14px}",
+".edu-rcf-preview-card .edu-rcf-cover-mark{font-size:92px;bottom:-24px;right:4px}",
 ".edu-rcf-preview-card .edu-rcf-body{padding:12px 14px 14px;gap:6px}",
 ".edu-rcf-preview-title{font-size:16px;font-weight:600;color:#171717;line-height:1.35}",
 ".edu-rcf-preview-meta{font-size:11.5px;color:#8b8a85;line-height:1.4}",
@@ -13721,7 +13721,7 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-preview-card .edu-rcf-el{height:22px;font-size:11px;padding:0 8px}",
 ".edu-rcf-preview-go{display:flex;align-items:center;justify-content:center;height:34px;margin-top:8px;border-radius:10px;border:0;background:#171717;color:#fff;font-size:12.5px;font-weight:500;cursor:pointer;width:100%}",
 ".edu-rcf-preview-go:hover{background:#000}",
-".edu-rcf-fade{position:absolute;top:0;bottom:14px;width:56px;pointer-events:none;z-index:5}",
+".edu-rcf-fade{position:absolute;top:0;bottom:16px;width:56px;pointer-events:none;z-index:5}",
 ".edu-rcf-fade.is-left{left:0;background:linear-gradient(90deg,#fff 12%,rgba(255,255,255,0))}",
 ".edu-rcf-fade.is-right{right:0;background:linear-gradient(270deg,#fff 12%,rgba(255,255,255,0))}",
 ".edu-rcf-empty{padding:18px 4px}",
@@ -13745,19 +13745,24 @@ function recentLessonStatusLabel(item) {
 function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDelete }) {
   const wrapRef = React.useRef(null);
   const scrollRef = React.useRef(null);
-  const previewElRef = React.useRef(null);
   const slotEls = React.useRef(new Map());
   const rafRef = React.useRef(0);
   const dragRef = React.useRef(null);
   const movedRef = React.useRef(false);
+  const velocityRef = React.useRef(0);
+  const lastMoveRef = React.useRef({ x: 0, t: 0 });
+  const inertiaRef = React.useRef(0);
+  const idleTimerRef = React.useRef(0);
+  const hoverRef = React.useRef(-1);
   const hoverTimerRef = React.useRef(0);
   const hideTimerRef = React.useRef(0);
-  const idleTimerRef = React.useRef(0);
-  const lastPointerRef = React.useRef({ x: 0, y: 0 });
   const [preview, setPreview] = React.useState(null);
   const [editingId, setEditingId] = React.useState("");
   const [scopeDraft, setScopeDraft] = React.useState({});
-  const RCF_STEP = 272;
+  const SLOT_W = 198;
+  const STEP_DEG = 9;
+  const MAX_ANGLE = 33;
+  const PREVIEW_W = 320;
   const timeKey = (item) => String(item.updated_at || "");
   const source = (items || []).slice();
   const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
@@ -13769,36 +13774,75 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (!scroller) return;
     const box = scroller.getBoundingClientRect();
     const centerX = box.left + box.width / 2;
-    slotEls.current.forEach((slot) => {
-      if (!slot || !slot.firstElementChild) return;
+    const hoverIdx = hoverRef.current;
+    slotEls.current.forEach((entry) => {
+      if (!entry || !entry.el || !entry.el.firstElementChild) return;
+      const slot = entry.el;
       const card = slot.firstElementChild;
       const rect = slot.getBoundingClientRect();
-      const t = (rect.left + rect.width / 2 - centerX) / RCF_STEP;
-      const a = Math.abs(t);
-      const clamped = Math.max(-3, Math.min(3, t));
-      const rot = clamped * 42;
-      const scale = Math.max(0.66, 1 - a * 0.15);
-      const depth = -Math.min(a, 2.4) * 80;
-      const lift = a * 6;
-      const opacity = a > 2.02 ? 0 : 1 - Math.max(0, a - 1.5) * 0.8;
-      card.style.transform = "perspective(1200px) translate3d(0," + lift.toFixed(1) + "px," + depth.toFixed(1) + "px) rotateY(" + (-rot).toFixed(1) + "deg) scale(" + scale.toFixed(3) + ")";
-      card.style.opacity = String(Math.max(0, Math.min(1, opacity)).toFixed(2));
-      card.style.zIndex = String(100 - Math.round(a * 10));
-      card.style.pointerEvents = a > 2.02 ? "none" : "auto";
+      const d = (rect.left + rect.width / 2 - centerX) / SLOT_W;
+      const idx = entry.idx;
+      const hovered = idx === hoverIdx;
+      const dist = Math.abs(d);
+      const theta = Math.min(MAX_ANGLE, dist * STEP_DEG);
+      const rot = (d < 0 ? -theta : theta);
+      const scale = 1 - Math.min(dist, 3.4) * 0.055;
+      let dx = 0;
+      let dy = 0;
+      let rotFinal = rot;
+      let scaleFinal = scale;
+      if (hovered) { dy = -30; rotFinal = 0; scaleFinal = 1.07; }
+      else if (hoverIdx >= 0 && Math.abs(idx - hoverIdx) === 1) { dx = (idx < hoverIdx ? -1 : 1) * 16; dy = -6; }
+      else if (hoverIdx >= 0 && Math.abs(idx - hoverIdx) === 2) { dy = -2; }
+      card.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0) rotate(" + rotFinal.toFixed(2) + "deg) scale(" + scaleFinal.toFixed(3) + ")";
+      card.style.zIndex = hovered ? "400" : String(100 - Math.round(dist * 10));
+      card.style.opacity = String(Math.max(0, Math.min(1, dist > 3.4 ? Math.max(0, 1 - (dist - 3.4) * 0.9) : 1)).toFixed(2));
     });
   };
   const schedule = () => {
     if (rafRef.current) return;
     rafRef.current = window.requestAnimationFrame(() => { rafRef.current = 0; applyTransforms(); });
   };
+  const stopInertia = () => {
+    if (inertiaRef.current) { window.cancelAnimationFrame(inertiaRef.current); inertiaRef.current = 0; }
+    velocityRef.current = 0;
+  };
   const snapToNearest = (smooth) => {
     const scroller = scrollRef.current;
     if (!scroller) return;
     const max = scroller.scrollWidth - scroller.clientWidth;
     if (max <= 0) return;
-    const index = Math.max(0, Math.min(sorted.length - 1, Math.round(scroller.scrollLeft / RCF_STEP)));
-    const target = Math.max(0, Math.min(max, index * RCF_STEP));
+    const index = Math.max(0, Math.min(sorted.length - 1, Math.round(scroller.scrollLeft / SLOT_W)));
+    const target = Math.max(0, Math.min(max, index * SLOT_W));
     if (Math.abs(scroller.scrollLeft - target) > 1) scroller.scrollTo({ left: target, behavior: smooth === false ? "auto" : "smooth" });
+  };
+  const runInertia = () => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const step = () => {
+      const node = scrollRef.current;
+      if (!node) { inertiaRef.current = 0; return; }
+      velocityRef.current *= 0.945;
+      if (Math.abs(velocityRef.current) < 40) {
+        inertiaRef.current = 0;
+        velocityRef.current = 0;
+        snapToNearest(true);
+        return;
+      }
+      const max = node.scrollWidth - node.clientWidth;
+      const next = node.scrollLeft - velocityRef.current / 60;
+      if (next <= 0 || next >= max) {
+        node.scrollLeft = Math.max(0, Math.min(max, next));
+        inertiaRef.current = 0;
+        velocityRef.current = 0;
+        snapToNearest(true);
+        return;
+      }
+      node.scrollLeft = next;
+      schedule();
+      inertiaRef.current = window.requestAnimationFrame(step);
+    };
+    inertiaRef.current = window.requestAnimationFrame(step);
   };
 
   React.useEffect(() => {
@@ -13810,33 +13854,38 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       const max = scroller.scrollWidth - scroller.clientWidth;
       if ((delta < 0 && scroller.scrollLeft <= 0) || (delta > 0 && scroller.scrollLeft >= max - 0.5)) return;
       event.preventDefault();
+      stopInertia();
       scroller.scrollLeft += delta * 1.4;
       schedule();
     };
     scroller.addEventListener("wheel", handleWheel, { passive: false });
-    return () => { scroller.removeEventListener("wheel", handleWheel); if (rafRef.current) window.cancelAnimationFrame(rafRef.current); };
+    return () => { scroller.removeEventListener("wheel", handleWheel); if (rafRef.current) window.cancelAnimationFrame(rafRef.current); stopInertia(); };
   }, []);
 
   React.useEffect(() => {
     const scroller = scrollRef.current;
-    if (scroller) scroller.scrollLeft = 0;
+    if (scroller) {
+      // 默认把中间那张卡对到中心：扇形从中间向两侧散开
+      const mid = Math.floor(Math.max(0, sorted.length - 1) / 2);
+      scroller.scrollLeft = Math.max(0, mid * SLOT_W + SLOT_W / 2 - 130);
+    }
     setEditingId("");
     setPreview(null);
+    hoverRef.current = -1;
     const timer = window.setTimeout(schedule, 0);
     return () => window.clearTimeout(timer);
   }, [idKey]);
 
-  React.useEffect(() => {
-    schedule();
-  });
+  React.useEffect(() => { schedule(); });
 
   const onScroll = () => {
     schedule();
+    if (inertiaRef.current) return;
     if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
     idleTimerRef.current = window.setTimeout(() => {
-      if (dragRef.current) return;
+      if (dragRef.current || inertiaRef.current) return;
       snapToNearest(true);
-    }, 130);
+    }, 140);
   };
 
   const onPointerDown = (event) => {
@@ -13845,8 +13894,11 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (target && target.closest && target.closest(".edu-rcf-actions, .edu-rcf-edit-panel")) return;
     const scroller = scrollRef.current;
     if (!scroller) return;
+    stopInertia();
     dragRef.current = { startX: event.clientX, startLeft: scroller.scrollLeft, pointerId: event.pointerId };
     movedRef.current = false;
+    lastMoveRef.current = { x: event.clientX, t: Date.now() };
+    velocityRef.current = 0;
     setPreview(null);
   };
   const onPointerMove = (event) => {
@@ -13860,7 +13912,14 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       try { scroller.setPointerCapture(drag.pointerId); } catch (ignored) {}
       scroller.classList.add("is-dragging");
     }
-    if (movedRef.current) { scroller.scrollLeft = drag.startLeft - dx; schedule(); }
+    if (movedRef.current) {
+      scroller.scrollLeft = drag.startLeft - dx;
+      const now = Date.now();
+      const dt = Math.max(8, now - lastMoveRef.current.t);
+      velocityRef.current = ((event.clientX - lastMoveRef.current.x) / dt) * 1000;
+      lastMoveRef.current = { x: event.clientX, t: now };
+      schedule();
+    }
   };
   const endDrag = () => {
     const drag = dragRef.current;
@@ -13870,47 +13929,42 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (scroller) {
       scroller.classList.remove("is-dragging");
       try { if (scroller.hasPointerCapture && scroller.hasPointerCapture(drag.pointerId)) scroller.releasePointerCapture(drag.pointerId); } catch (ignored) {}
-      if (movedRef.current) snapToNearest(true);
+      if (movedRef.current) {
+        if (Math.abs(velocityRef.current) > 120) runInertia();
+        else snapToNearest(true);
+      }
     }
     window.setTimeout(() => { movedRef.current = false; }, 60);
   };
 
-  const calcPreviewPos = (clientX, clientY) => {
+  const showPreviewAbove = (item, card) => {
     const wrap = wrapRef.current;
-    if (!wrap) return { x: 0, y: 0 };
-    const rect = wrap.getBoundingClientRect();
-    const width = 320;
-    let x = clientX - rect.left + 22;
-    if (x + width > rect.width - 4) x = clientX - rect.left - width - 22;
-    if (x < 4) x = 4;
-    const y = Math.max(-40, clientY - rect.top - 96);
-    return { x: Math.round(x), y: Math.round(y) };
+    if (!wrap || !card) return;
+    const wrect = wrap.getBoundingClientRect();
+    // 量卡片本身（带抽起位移），量外层格子会拿到未抬起的旧位置
+    const crect = card.getBoundingClientRect();
+    const left = crect.left + crect.width / 2 - wrect.left - PREVIEW_W / 2;
+    const top = crect.top - wrect.top - 26;
+    setPreview({ item, left: Math.max(4, Math.min(Math.max(4, wrect.width - PREVIEW_W - 4), left)), top: Math.max(-600, top) });
   };
-  const schedulePreview = (item, event) => {
+  const schedulePreview = (item, card, idx) => {
     if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
     if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = 0; }
-    lastPointerRef.current = { x: event.clientX, y: event.clientY };
     hoverTimerRef.current = window.setTimeout(() => {
-      const point = lastPointerRef.current;
-      const pos = calcPreviewPos(point.x, point.y);
-      setPreview({ item, x: pos.x, y: pos.y });
-    }, 200);
-  };
-  const movePreview = (item, event) => {
-    lastPointerRef.current = { x: event.clientX, y: event.clientY };
-    if (!preview || !preview.item || preview.item.id !== item.id) return;
-    if (!previewElRef.current) return;
-    const pos = calcPreviewPos(event.clientX, event.clientY);
-    previewElRef.current.style.left = pos.x + "px";
-    previewElRef.current.style.top = pos.y + "px";
+      hoverRef.current = idx;
+      schedule();
+      // 等抽起动画落到 DOM 上再定位，预览卡才不会被抬起的卡压住
+      window.requestAnimationFrame(() => showPreviewAbove(item, card));
+    }, 180);
   };
   const leaveCard = () => {
     if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = 0; }
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = window.setTimeout(() => { setPreview(null); }, 180);
-  };
-  const keepPreview = () => {
-    if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
+    hideTimerRef.current = window.setTimeout(() => {
+      hoverRef.current = -1;
+      schedule();
+      setPreview(null);
+    }, 160);
   };
 
   const confirmDelete = (item) => {
@@ -13925,6 +13979,8 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   };
   const openEdit = (item) => {
     setPreview(null);
+    hoverRef.current = -1;
+    schedule();
     setScopeDraft((prev) => ({ ...prev, [item.id]: (item.template_elements || []).slice() }));
     setEditingId(item.id);
   };
@@ -13948,7 +14004,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     return h("span", { key: key, className: "edu-rcf-el" + (on ? " is-on" : "") }, (on ? "✓ " : "") + label);
   });
 
-  const renderCard = (item) => {
+  const renderCard = (item, idx) => {
     const kind = recentLessonKind(item);
     const isDraft = recentIsDraft(item.status);
     const editing = editingId === item.id;
@@ -13957,10 +14013,9 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const meta = [item.grade, item.subject, recentLessonTime(item)].filter(Boolean).join(" · ");
     const openGlyph = recentLessonHasCourseware(item) ? "网" : "W";
     const openTitle = recentLessonHasCourseware(item) ? "用默认方式打开课件（浏览器）" : "用默认方式打开教案（WPS / Word）";
-    return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) slotEls.current.set(item.id, el); else slotEls.current.delete(item.id); } },
+    return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) slotEls.current.set(item.id, { el: el, idx: idx }); else slotEls.current.delete(item.id); } },
       h("article", { className: "edu-rcf-card", "data-kind": kind,
-        onMouseEnter: (event) => { if (!editing) schedulePreview(item, event); },
-        onMouseMove: (event) => { if (!editing) movePreview(item, event); },
+        onMouseEnter: (event) => { if (!editing) schedulePreview(item, event.currentTarget, idx); },
         onMouseLeave: leaveCard,
         onClick: (event) => {
           if (movedRef.current || editing) return;
@@ -13988,7 +14043,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
               label + (elements.indexOf(key) >= 0 ? "（已保存）" : "（未保存）"))),
             h("div", { className: "edu-rcf-edit-actions" },
               h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", onClick: () => confirmDelete(item) }, "删除"),
-              h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setEditingId("") }, "取消"))) : null)));
+              h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setEditingId("") }, "返回"))) : null)));
   };
 
   const renderPreviewCard = (item) => {
@@ -14016,7 +14071,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       sorted.map(renderCard)),
     h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
     h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }),
-    preview ? h("div", { className: "edu-rcf-preview", ref: previewElRef, style: { left: preview.x + "px", top: preview.y + "px" }, onMouseEnter: keepPreview, onMouseLeave: () => setPreview(null) }, renderPreviewCard(preview.item)) : null);
+    preview ? h("div", { className: "edu-rcf-preview", style: { left: preview.left + "px", top: preview.top + "px" }, onMouseEnter: () => { if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; } }, onMouseLeave: () => setPreview(null) }, renderPreviewCard(preview.item)) : null);
 }
 
 function LessonCocreateTab() {
