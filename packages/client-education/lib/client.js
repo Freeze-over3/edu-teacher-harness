@@ -3142,13 +3142,16 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 /* 逐节共创：去掉最右侧滚动条 */
 .edu-page.is-cocreate .edu-body:has(.edu-cocreate-layout){display:flex;flex-direction:column;overflow:hidden;max-width:none;width:100%;padding:16px 24px 22px}
 .edu-page.is-cocreate .edu-body:has(.edu-cocreate-layout)>div{flex:1 1 auto;min-height:0;display:flex}
-.edu-page.is-cocreate .edu-cocreate{flex:1 1 auto;min-width:0;max-width:none;width:100%;margin:0;min-height:0;height:100%;overflow:hidden;padding:0;gap:10px}
+.edu-page.is-cocreate .edu-cocreate:has(.edu-cocreate-layout){flex:1 1 auto;min-width:0;max-width:none;width:100%;margin:0;min-height:0;height:100%;overflow:hidden;padding:0;gap:10px}
 .edu-page.is-cocreate .edu-cocreate-head{flex:0 0 auto}
 .edu-page.is-cocreate .edu-cocreate-layout{flex:1 1 auto;min-height:0;height:auto}
 .edu-page.is-cocreate .edu-cocreate-chat,.edu-page.is-cocreate .edu-cocreate-board{height:100%;min-height:0}
 .edu-page.is-cocreate .edu-cocreate-chat-list{max-height:none;flex:1 1 auto;min-height:0;overflow-y:auto}
 .edu-page.is-cocreate .edu-cocreate-board-body{flex:1 1 auto;min-height:0;overflow-y:auto}
 .edu-page.is-cocreate .edu-body::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* 逐节共创（有看板布局）时列高固定、内部各自滚动；开始备课页（只有表单与卡牌）允许整列滚动 */
+
 /* 通知中心：隐藏最右侧滚动条（仍可滚动） */
 .edu-page.is-notify .edu-body{scrollbar-width:none;-ms-overflow-style:none}
 .edu-page.is-notify .edu-body::-webkit-scrollbar{display:none;width:0;height:0}
@@ -13530,7 +13533,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			".edu-cocreate-step.on .edu-cocreate-step-dot{background:#fff;color:#171717}\n" +
 			".edu-cocreate-step.done{border-color:#d8d8d4;background:#f3f3f0;color:#4b4b47}\n" +
 			".edu-cocreate-step.done .edu-cocreate-step-dot{background:#171717;color:#fff}\n" +
-			".edu-cocreate-setup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.edu-cocreate-setup-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px;margin-top:14px}.edu-cocreate-setup-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:11px;color:#77766f}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{width:100%;box-sizing:border-box}.edu-cocreate-setup-field small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-cocreate-style-tags{display:flex;flex-wrap:wrap;gap:6px;min-height:38px;align-items:center;padding:8px 10px;border:1px solid var(--edu-line-strong);border-radius:9px;background:var(--edu-paper)}\n" +
+			".edu-cocreate-setup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.edu-cocreate-setup-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 14px;margin-top:12px}.edu-cocreate-setup-field:first-child{grid-column:span 2}@media (max-width:860px){.edu-cocreate-setup-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.edu-cocreate-setup-field:first-child{grid-column:span 2}}.edu-cocreate-setup-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;color:#77766f}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{height:34px}.edu-cocreate-setup-field .edu-combo-trigger{height:34px;min-height:34px}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{width:100%;box-sizing:border-box}.edu-cocreate-setup-field small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-cocreate-style-tags{display:flex;flex-wrap:wrap;gap:6px;min-height:38px;align-items:center;padding:8px 10px;border:1px solid var(--edu-line-strong);border-radius:9px;background:var(--edu-paper)}\n" +
 			".edu-cocreate-setup-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px;padding:12px;border:1px solid #ecece8;border-radius:32px;background:#fafaf8;align-items:end;transition:box-shadow .3s ease,transform .3s cubic-bezier(.22,1,.36,1);transform:translateZ(0)}\n" +
 			".edu-cocreate-setup-option{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:11px;color:#77766f}\n" +
 			".edu-cocreate-setup-option .edu-select,.edu-cocreate-setup-option .edu-input{width:100%;box-sizing:border-box}\n" +
@@ -13668,6 +13671,470 @@ function orderChatMessages(list) {
 }
 
 		/* 生成提示放模块级：切页、切环节都不丢，生成完成后回来仍能看到结果 */
+
+const RECENT_ELEMENT_COLS = [["workflow", "工作流"], ["format", "教案格式"], ["style", "教学风格"]];
+// 扇形几何：卡片底边中心落在同一条圆弧上，底边始终指向虚拟圆心；滚动沿这条轨道走
+const RECENT_ARC_STEP = 4.5;
+const RECENT_ARC_MAX = 26;
+const RECENT_ARC_PAD = 130;
+const RECENT_ARC_RATIO = 11;
+const RECENT_DIP_RATIO = 0.448;
+const RECENT_TOP_PAD = 36;
+const RECENT_BOTTOM_PAD = 12;
+const RECENT_MIN_W = 150;
+const RECENT_MAX_W = 200;
+const RECENT_CARDS_CSS = [
+".edu-rcf{position:relative;padding-top:2px}",
+/* 弧形轨道：卡片绝对定位在舞台上，位置由虚拟滚动量算出，不做原生平移 */
+".edu-rcf-stage{position:relative;height:var(--rcf-stage);overflow:hidden;cursor:grab;user-select:none;touch-action:pan-y}",
+".edu-rcf-slot{position:absolute;left:0;top:0;width:0;height:0}",
+".edu-rcf-stage.is-dragging{cursor:grabbing}",
+".edu-rcf-card{position:absolute;left:0;top:0;width:var(--rcf-w);height:var(--rcf-h);transform-origin:50% 100%;will-change:transform}",
+".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:100%;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease,transform .24s cubic-bezier(.22,1,.36,1)}",
+".edu-rcf-card:hover .edu-rcf-face{box-shadow:0 18px 32px rgba(23,23,23,.18),0 0 0 1px #d9d8d2}",
+".edu-rcf-cover{position:relative;height:var(--rcf-cover);flex:0 0 var(--rcf-cover);padding:10px 11px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
+".edu-rcf-card[data-kind=\"lesson\"] .edu-rcf-cover .edu-rcf-cover{background:linear-gradient(135deg,#fdf6e9 0%,#f4e4c9 60%,#ecd5ae 100%)}",
+".edu-rcf-card[data-kind=\"courseware\"] .edu-rcf-cover .edu-rcf-cover{background:linear-gradient(135deg,#eef5ff 0%,#d9e7ff 60%,#c1d8ff 100%)}",
+".edu-rcf-card[data-kind=\"draft\"] .edu-rcf-cover .edu-rcf-cover{background:linear-gradient(135deg,#f7f7f5 0%,#ecece8 60%,#e1e0db 100%)}",
+".edu-rcf-cover-mark{position:absolute;right:0;bottom:-16px;font-size:clamp(44px,calc(var(--rcf-w) * .32),64px);line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
+".edu-rcf-cover-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:4px}",
+".edu-rcf-tag{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.78);color:#4b4a46;font-size:clamp(9px,calc(var(--rcf-w) * .05),10px);font-weight:500;line-height:1;border:1px solid rgba(23,23,23,.06);white-space:nowrap}",
+".edu-rcf-tag.is-strong{background:#171717;color:#fff;border-color:#171717}",
+".edu-rcf-tag.is-draft{background:#fff;color:#171717;border-color:#171717}",
+".edu-rcf-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:9px 11px 8px;gap:2px}",
+".edu-rcf-title{font-size:clamp(11.5px,calc(var(--rcf-w) * .066),13.5px);font-weight:600;color:#171717;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".edu-rcf-meta{font-size:clamp(9px,calc(var(--rcf-w) * .052),10.5px);color:#8b8a85;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+/* 模板元素：紧跟在信息行下方，不再压在右下角按钮上 */
+".edu-rcf-elrow{display:flex;align-items:center;gap:3px;margin-top:5px;min-width:0;flex-wrap:nowrap;overflow:hidden}",
+".edu-rcf-el{display:inline-flex;align-items:center;height:18px;padding:0 calc(var(--rcf-w) * .02);border-radius:5px;font-size:clamp(8.5px,calc(var(--rcf-w) * .046),9.5px);line-height:1;white-space:nowrap;border:1px solid #e3e2dc;color:#a9a8a1;background:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0}",
+".edu-rcf-el.is-on{border-color:#171717;color:#171717;background:#f3f2ef;font-weight:600}",
+".edu-rcf-actions{position:absolute;right:7px;bottom:7px;display:flex;align-items:center;gap:5px;z-index:2}",
+".edu-rcf-open{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:9px;background:#171717;color:#fff;cursor:pointer;line-height:0}",
+".edu-rcf-open:hover{background:#000}",
+".edu-rcf-open svg{width:16px;height:16px;display:block}",
+".edu-rcf-open img{width:16px;height:16px;display:block;border-radius:2px}",
+".edu-rcf-edit{display:inline-flex;align-items:center;height:28px;padding:0 9px;border-radius:9px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:10.5px;cursor:pointer;line-height:1;white-space:nowrap}",
+".edu-rcf-edit:hover{color:#171717;border-color:#c9c8c1}",
+".edu-rcf-edit.is-danger{color:#b42318;border-color:#f0d5d1}",
+".edu-rcf-edit.is-danger:hover{border-color:#e3a9a2;background:#fff7f6}",
+".edu-rcf-edit-panel{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;gap:8px;padding:11px;border-radius:16px;background:#fff;box-shadow:0 10px 24px rgba(23,23,23,.14),0 0 0 1px #dcdbd5;cursor:default}",
+".edu-rcf-edit-title{font-size:12px;font-weight:600;color:#171717}",
+".edu-rcf-edit-opt{display:flex;align-items:center;gap:7px;font-size:11.5px;color:#2c2c2a;cursor:pointer}",
+".edu-rcf-edit-opt input{accent-color:#171717;width:13px;height:13px;margin:0}",
+".edu-rcf-edit-actions{display:flex;align-items:center;justify-content:space-between;margin-top:auto;gap:6px}",
+".edu-rcf-mini-btn{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 10px;border-radius:8px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:11px;cursor:pointer}",
+".edu-rcf-mini-btn:hover{border-color:#c9c8c1;color:#171717}",
+".edu-rcf-mini-btn.is-danger{color:#b42318;border-color:#f0d5d1}",
+".edu-rcf-fade{position:absolute;top:0;bottom:16px;width:52px;pointer-events:none;z-index:5}",
+".edu-rcf-fade.is-left{left:0;background:linear-gradient(90deg,#fff 12%,rgba(255,255,255,0))}",
+".edu-rcf-fade.is-right{right:0;background:linear-gradient(270deg,#fff 12%,rgba(255,255,255,0))}",
+".edu-rcf-empty{padding:18px 4px}",
+].join("");
+
+function recentIsDraft(status) { return ["collecting", "drafting", "checking"].indexOf(String(status || "")) >= 0; }
+function recentLessonTypeList(item) { return typeof lessonFileTypes === "function" ? lessonFileTypes(item) : []; }
+function recentLessonKind(item) {
+  if (recentIsDraft(item && item.status)) return "draft";
+  return recentLessonTypeList(item).indexOf("课件") >= 0 ? "courseware" : "lesson";
+}
+function recentLessonGlyph(kind) { return kind === "courseware" ? "课" : kind === "draft" ? "稿" : "案"; }
+function recentLessonHasCourseware(item) { return recentLessonTypeList(item).indexOf("课件") >= 0; }
+function recentLessonTime(item) { return String((item && item.updated_at) || "").replace("T", " ").slice(0, 16); }
+function recentLessonStatusLabel(item) {
+  if (recentIsDraft(item.status)) return "未完成草稿";
+  if (item.status === "archived") return "已归档";
+  return CO_CREATE_LESSON_STATUS[item.status] || item.status || "";
+}
+
+// 默认打开方式的图标：课件用浏览器窗口图标，教案用文档图标（WPS / Word）
+function recentOpenIcon(kind) {
+  return kind === "courseware"
+    ? h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
+      h("rect", { x: "3", y: "4.5", width: "18", height: "15", rx: "2.6" }),
+      h("path", { d: "M3 9h18" }),
+      h("path", { d: "M6.2 6.8h.01M9 6.8h.01" }))
+    : h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
+      h("path", { d: "M6.5 3.5h7l5 5v12h-12z" }),
+      h("path", { d: "M13.5 3.5v5h5" }),
+      h("path", { d: "M9.5 13h5M9.5 16.5h5" }));
+}
+
+function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDelete }) {
+  const wrapRef = React.useRef(null);
+  const stageRef = React.useRef(null);
+  const cardEls = React.useRef(new Map());
+  const rafRef = React.useRef(0);
+  const dragRef = React.useRef(null);
+  const movedRef = React.useRef(false);
+  const velocityRef = React.useRef(0);
+  const lastMoveRef = React.useRef({ x: 0, t: 0 });
+  const inertiaRef = React.useRef(0);
+  const idleTimerRef = React.useRef(0);
+  const hoverRef = React.useRef(-1);
+  // 虚拟焦点（可为小数）：卡片沿弧形轨道移动的唯一依据（不做原生平移，避免与弧线位置互相拉扯）
+  const focusRef = React.useRef(0);
+  const [editingId, setEditingId] = React.useState("");
+  const [scopeDraft, setScopeDraft] = React.useState({});
+  const [defaultApps, setDefaultApps] = React.useState({});
+  const sizeRef = React.useRef({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
+  // 尺寸放在 ref 里：排队的动画帧要用最新尺寸，不能用旧一轮渲染的闭包
+  const [size, setSize] = React.useState({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
+  sizeRef.current = size;
+  const timeKey = (item) => String(item.updated_at || "");
+  const source = (items || []).slice();
+  const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
+    .concat(source.filter((item) => !recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a))));
+  const idKey = sorted.map((item) => item.id).join("|");
+
+  // 默认打开方式：图标与程序名取自本机文件关联（.docx→WPS 等），由本机服务解析
+  React.useEffect(() => {
+    let alive = true;
+    api("GET", "/edu/api/default-apps?exts=.docx,.html").then((data) => { if (alive) setDefaultApps(data || {}); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const count = sorted.length;
+  const clampFocus = (value) => {
+    const max = Math.max(0, count - 1);
+    return value < 0 ? 0 : value > max ? max : value;
+  };
+
+  // 量出这一段真正能用的宽与高，决定卡面尺寸（宽度有下限，保证卡面内容不被压）
+  const measure = () => {
+    const wrap = wrapRef.current;
+    const stage = stageRef.current;
+    if (!wrap || !stage) return null;
+    const column = wrap.closest ? wrap.closest(".edu-cocreate") : null;
+    if (!column) return null;
+    const page = document.querySelector(".edu-page");
+    const wrapRect = wrap.getBoundingClientRect();
+    const pageRect = page ? page.getBoundingClientRect() : null;
+    const bottom = pageRect ? pageRect.bottom : window.innerHeight;
+    const bodyPad = parseFloat(getComputedStyle(document.querySelector(".edu-body") || column).paddingBottom) || 0;
+    const cardPad = parseFloat(getComputedStyle(wrap.parentElement || column).paddingBottom) || 0;
+    const colPad = parseFloat(getComputedStyle(column).paddingBottom) || 0;
+    // 可用高度按页面可视下沿算：扇形之下还要留列内边距、页面下边距、卡片内边距与一点呼吸空间
+    const availH = bottom - wrapRect.top - bodyPad - cardPad - colPad - 16;
+    const availW = column.clientWidth - 24;
+    if (!(availH > 120) || !(availW > 200)) return null;
+    // 宽度：至少露 5 张，且不超上限；高度：卡高 + 弧形下沉 ≈ 1.85 × 卡宽
+    const byWidth = Math.floor((availW - 40) / 5);
+    const byHeight = Math.floor((availH - RECENT_TOP_PAD - RECENT_BOTTOM_PAD) / 1.85);
+    const w = Math.max(RECENT_MIN_W, Math.min(RECENT_MAX_W, byWidth, byHeight));
+    const cardH = Math.round(w * 1.4);
+    const dip = Math.round(w * RECENT_DIP_RATIO);
+    return {
+      w: w,
+      h: cardH,
+      slot: Math.max(96, w - 34),
+      dip: dip,
+      cover: Math.round(cardH * 0.42),
+      radius: w * RECENT_ARC_RATIO,
+      stage: RECENT_TOP_PAD + cardH + dip + RECENT_BOTTOM_PAD,
+    };
+  };
+
+  React.useLayoutEffect(() => {
+    const apply = (next) => { if (next) setSize((current) => (current.w === next.w && current.h === next.h ? current : next)); };
+    apply(measure());
+    // 首帧布局尚未稳定（表单与卡牌还没排完），下一帧再量一次才是真实可用高度
+    const raf = window.requestAnimationFrame(() => apply(measure()));
+    return () => window.cancelAnimationFrame(raf);
+  });
+
+  // 每帧按虚拟滚动量重排：卡片底边中心落在圆弧上，底边始终指向虚拟圆心
+  const applyTransforms = () => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const size = sizeRef.current;
+    const stageW = stage.clientWidth;
+    const focus = focusRef.current;
+    const pivotX = stageW / 2;
+    const baseBottomY = RECENT_TOP_PAD + size.h;
+    const pivotY = baseBottomY + size.radius;
+    const hoverIdx = hoverRef.current;
+    cardEls.current.forEach((entry) => {
+      if (!entry || !entry.el) return;
+      const card = entry.el.firstElementChild;
+      if (!card) return;
+      const raw = (entry.idx - focus) * RECENT_ARC_STEP;
+      const theta = Math.max(-RECENT_ARC_MAX, Math.min(RECENT_ARC_MAX, raw));
+      const rad = theta * Math.PI / 180;
+      const x = pivotX + size.radius * Math.sin(rad);
+      const y = pivotY - size.radius * Math.cos(rad);
+      const scale = 1 - Math.min(Math.abs(raw) / 42, 1) * 0.14;
+      const tx = x - size.w / 2;
+      const ty = y - size.h;
+      card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) rotate(" + theta.toFixed(2) + "deg) scale(" + scale.toFixed(3) + ")";
+      // 悬停的抬起/转正/让位放在面片层：带缓动，不会和弧线布局互相拉扯
+      const hovered = entry.idx === hoverIdx;
+      const near = hoverIdx >= 0 && Math.abs(entry.idx - hoverIdx) === 1;
+      const face = card.firstElementChild;
+      if (face) {
+        const lift = hovered ? -14 : near ? -3 : 0;
+        const shift = near ? (entry.idx < hoverIdx ? -8 : 8) : 0;
+        const counter = hovered ? -theta : 0;
+        const zoom = hovered ? 1.04 : 1;
+        face.style.transform = "translate3d(" + shift.toFixed(1) + "px," + lift.toFixed(1) + "px,0) rotate(" + counter.toFixed(2) + "deg) scale(" + zoom.toFixed(3) + ")";
+      }
+      card.style.zIndex = hovered ? "400" : String(100 - Math.round(Math.abs(raw) * 4));
+      const fade = Math.max(0, Math.min(1, (RECENT_ARC_MAX - 8 - Math.abs(raw)) / 8));
+      card.style.opacity = String(fade.toFixed(2));
+    });
+  };
+  const schedule = () => {
+    if (rafRef.current) return;
+    rafRef.current = window.requestAnimationFrame(() => { rafRef.current = 0; applyTransforms(); });
+  };
+  const stopInertia = () => {
+    if (inertiaRef.current) { window.cancelAnimationFrame(inertiaRef.current); inertiaRef.current = 0; }
+    velocityRef.current = 0;
+  };
+  const snapToNearest = (smooth) => {
+    const index = Math.max(0, Math.min(count - 1, Math.round(focusRef.current)));
+    if (Math.abs(focusRef.current - index) < 0.005) return;
+    if (smooth === false) { focusRef.current = index; schedule(); return; }
+    const from = focusRef.current;
+    const started = Date.now();
+    const tick = () => {
+      const p = Math.min(1, (Date.now() - started) / 260);
+      const eased = 1 - Math.pow(1 - p, 3);
+      focusRef.current = from + (index - from) * eased;
+      schedule();
+      if (p < 1) window.requestAnimationFrame(tick);
+    };
+    window.requestAnimationFrame(tick);
+  };
+  const runInertia = () => {
+    const step = () => {
+      if (!stageRef.current) { inertiaRef.current = 0; return; }
+      velocityRef.current *= 0.945;
+      if (Math.abs(velocityRef.current) < 40) {
+        inertiaRef.current = 0;
+        velocityRef.current = 0;
+        snapToNearest(true);
+        return;
+      }
+      const next = clampFocus(focusRef.current - velocityRef.current / 60 / size.slot);
+      if (next === focusRef.current) { inertiaRef.current = 0; velocityRef.current = 0; snapToNearest(true); return; }
+      focusRef.current = next;
+      schedule();
+      inertiaRef.current = window.requestAnimationFrame(step);
+    };
+    inertiaRef.current = window.requestAnimationFrame(step);
+  };
+
+  React.useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+    const handleWheel = (event) => {
+      const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (!delta) return;
+      event.preventDefault();
+      stopInertia();
+      focusRef.current = clampFocus(focusRef.current + (delta * 1.4) / size.slot);
+      schedule();
+    };
+    stage.addEventListener("wheel", handleWheel, { passive: false });
+    return () => { stage.removeEventListener("wheel", handleWheel); if (rafRef.current) window.cancelAnimationFrame(rafRef.current); stopInertia(); };
+  }, []);
+
+  // 窗口自由拉伸：重排卡牌尺寸与弧形轨道，并把焦点卡重新对到中间
+  React.useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+    const handleResize = () => {
+      const next = measure();
+      if (next) setSize((current) => (current.w === next.w && current.h === next.h ? current : next));
+      focusRef.current = clampFocus(Math.round(focusRef.current));
+      schedule();
+    };
+    let observer = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(handleResize);
+      observer.observe(stage);
+    }
+    window.addEventListener("resize", handleResize);
+    return () => { if (observer) observer.disconnect(); window.removeEventListener("resize", handleResize); };
+  }, []);
+
+  React.useEffect(() => {
+    focusRef.current = Math.floor(Math.max(0, count - 1) / 2);
+    setEditingId("");
+    hoverRef.current = -1;
+    const timer = window.setTimeout(schedule, 0);
+    return () => window.clearTimeout(timer);
+  }, [idKey]);
+
+  React.useEffect(() => { schedule(); });
+
+  const onPointerDown = (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const target = event.target;
+    if (target && target.closest && target.closest(".edu-rcf-actions, .edu-rcf-edit-panel")) return;
+    if (!stageRef.current) return;
+    stopInertia();
+    dragRef.current = { startX: event.clientX, startFocus: focusRef.current, pointerId: event.pointerId };
+    movedRef.current = false;
+    lastMoveRef.current = { x: event.clientX, t: Date.now() };
+    velocityRef.current = 0;
+  };
+  const onPointerMove = (event) => {
+    setArcHover(hoverIndexAt(event.clientX, event.clientY));
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = event.clientX - drag.startX;
+    if (!movedRef.current && Math.abs(dx) > 6) {
+      movedRef.current = true;
+      try { stageRef.current.setPointerCapture(drag.pointerId); } catch (ignored) {}
+      stageRef.current.classList.add("is-dragging");
+    }
+    if (movedRef.current) {
+      focusRef.current = clampFocus(drag.startFocus - dx / size.slot);
+      const now = Date.now();
+      const dt = Math.max(8, now - lastMoveRef.current.t);
+      velocityRef.current = ((event.clientX - lastMoveRef.current.x) / dt) * 1000;
+      lastMoveRef.current = { x: event.clientX, t: now };
+      schedule();
+    }
+  };
+  const onPointerLeaveStage = () => { setArcHover(-1); };
+
+  const endDrag = () => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    if (stageRef.current) {
+      stageRef.current.classList.remove("is-dragging");
+      try { if (stageRef.current.hasPointerCapture && stageRef.current.hasPointerCapture(drag.pointerId)) stageRef.current.releasePointerCapture(drag.pointerId); } catch (ignored) {}
+      if (movedRef.current) {
+        if (Math.abs(velocityRef.current) > 120) runInertia();
+        else snapToNearest(true);
+      }
+    }
+    window.setTimeout(() => { movedRef.current = false; }, 60);
+  };
+
+  // 悬停只做「抬起」，不再弹大预览卡
+  const setArcHover = (idx) => {
+    const next = idx < 0 ? -1 : Math.max(0, Math.min(count - 1, idx));
+    if (next === hoverRef.current) return;
+    hoverRef.current = next;
+    schedule();
+  };
+
+  // 指针落在弧线上的哪个卡：按角度换算，不依赖 DOM 的 enter/leave，抬起时也不会抖动
+  const hoverIndexAt = (clientX, clientY) => {
+    const stage = stageRef.current;
+    if (!stage) return -1;
+    const rect = stage.getBoundingClientRect();
+    if (clientY < rect.top - 24 || clientY > rect.bottom + 24) return -1;
+    // 命中判定：指针必须落在卡牌自身的横向范围内（4px 容差），再取中心最近的一张
+    const cards = Array.prototype.slice.call(stage.querySelectorAll(".edu-rcf-card"));
+    let best = -1;
+    let bestDist = Infinity;
+    for (const card of cards) {
+      if (Number(card.style.opacity || 0) < 0.05) continue;
+      const box = card.getBoundingClientRect();
+      if (clientX < box.left - 4 || clientX > box.right + 4) continue;
+      const dist = Math.abs(clientX - (box.left + box.width / 2));
+      if (dist < bestDist) { bestDist = dist; best = Number(card.getAttribute("data-idx")); }
+    }
+    return best;
+  };
+
+
+  const confirmDelete = (item) => {
+    const topic = item.topic || "未命名课题";
+    const tip = recentIsDraft(item.status)
+      ? ("删除草稿「" + topic + "」？它的全部内容与产物文件会一并删除，不可恢复。")
+      : ("删除「" + topic + "」？这条备课记录与已生成的文件（Word / HTML）会一并删除，不可恢复。");
+    if (!window.confirm(tip)) return;
+    setEditingId("");
+    if (onDelete) onDelete(item);
+  };
+  const openEdit = (item) => {
+    hoverRef.current = -1;
+    schedule();
+    setScopeDraft((prev) => ({ ...prev, [item.id]: (item.template_elements || []).slice() }));
+    setEditingId(item.id);
+  };
+  const toggleScope = async (item, key) => {
+    const current = scopeDraft[item.id] || (item.template_elements || []);
+    const next = current.indexOf(key) >= 0 ? current.filter((k) => k !== key) : current.concat([key]);
+    setScopeDraft((prev) => ({ ...prev, [item.id]: next }));
+    if (!onScopeChange) return;
+    const ok = await onScopeChange(item, next);
+    if (!ok) setScopeDraft((prev) => ({ ...prev, [item.id]: current }));
+  };
+
+  const renderTags = (item) => {
+    const tags = [h("span", { key: "status", className: "edu-rcf-tag" + (recentIsDraft(item.status) ? " is-draft" : " is-strong") }, recentLessonStatusLabel(item))];
+    recentLessonTypeList(item).forEach((type) => { tags.push(h("span", { key: "type-" + type, className: "edu-rcf-tag" }, type)); });
+    if (item.reflection_saved) tags.push(h("span", { key: "reflection", className: "edu-rcf-tag" }, "已保存反思"));
+    return tags;
+  };
+  const renderElementChips = (item, elements) => RECENT_ELEMENT_COLS.map(([key, label]) => {
+    const on = elements.indexOf(key) >= 0;
+    return h("span", { key: key, className: "edu-rcf-el" + (on ? " is-on" : ""), title: label + (on ? "（已保存）" : "（未保存）") }, (on ? "✓ " : "") + label);
+  });
+
+  const renderCard = (item, idx) => {
+    const kind = recentLessonKind(item);
+    const isDraft = recentIsDraft(item.status);
+    const editing = editingId === item.id;
+    const elements = editing ? (scopeDraft[item.id] || item.template_elements || []) : (item.template_elements || []);
+    const openable = !isDraft && recentLessonTypeList(item).length > 0;
+    const meta = [item.grade, item.subject, recentLessonTime(item)].filter(Boolean).join(" · ");
+    const hasCourseware = recentLessonHasCourseware(item);
+    const appInfo = defaultApps[(hasCourseware ? ".html" : ".docx")] || {};
+    const appName = appInfo.name || (hasCourseware ? "浏览器" : "WPS / Word");
+    const openTitle = "用" + appName + "打开" + (hasCourseware ? "课件" : "教案");
+    return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) cardEls.current.set(item.id, { el: el, idx: idx }); else cardEls.current.delete(item.id); } },
+      h("article", { className: "edu-rcf-card", "data-kind": kind, "data-idx": idx,
+        onClick: (event) => {
+          if (movedRef.current || editing) return;
+          const target = event.target;
+          if (target && target.closest && target.closest(".edu-rcf-actions, .edu-rcf-edit-panel")) return;
+          if (onOpen) onOpen(item);
+        },
+      },
+        h("div", { className: "edu-rcf-face" },
+          h("div", { className: "edu-rcf-cover" },
+            h("span", { className: "edu-rcf-cover-mark", "aria-hidden": "true" }, recentLessonGlyph(kind)),
+            h("div", { className: "edu-rcf-cover-tags" }, renderTags(item))),
+          h("div", { className: "edu-rcf-body" },
+            h("div", { className: "edu-rcf-title", title: item.topic || "" }, item.topic || "未命名课题"),
+            h("div", { className: "edu-rcf-meta", title: meta }, meta),
+            h("div", { className: "edu-rcf-elrow" }, renderElementChips(item, elements))),
+          h("div", { className: "edu-rcf-actions" },
+            openable ? h("button", { type: "button", className: "edu-rcf-open", "data-edu-tip": openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, appInfo.icon ? h("img", { src: appInfo.icon, alt: "", "aria-hidden": "true" }) : recentOpenIcon(hasCourseware ? "courseware" : "lesson")) : null,
+            h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), "data-edu-tip": isDraft ? "删除草稿" : "编辑保存状态", "aria-label": isDraft ? "删除草稿" : "编辑保存状态", onClick: (event) => { event.stopPropagation(); if (isDraft) confirmDelete(item); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
+          editing ? h("div", { className: "edu-rcf-edit-panel", onClick: (event) => event.stopPropagation() },
+            h("div", { className: "edu-rcf-edit-title" }, "保存模板元素"),
+            RECENT_ELEMENT_COLS.map(([key, label]) => h("label", { key: key, className: "edu-rcf-edit-opt" },
+              h("input", { type: "checkbox", checked: elements.indexOf(key) >= 0, onChange: () => toggleScope(item, key) }),
+              label + (elements.indexOf(key) >= 0 ? "（已保存）" : "（未保存）"))),
+            h("div", { className: "edu-rcf-edit-actions" },
+              h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", onClick: () => confirmDelete(item) }, "删除"),
+              h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setEditingId("") }, "返回"))) : null)));
+  };
+
+  if (!sorted.length) return h("p", { className: "edu-meta edu-rcf-empty" }, "没有符合筛选的文件");
+  const wrapStyle = {
+    "--rcf-w": size.w + "px",
+    "--rcf-h": size.h + "px",
+    "--rcf-slot": size.slot + "px",
+    "--rcf-cover": size.cover + "px",
+    "--rcf-stage": size.stage + "px",
+  };
+  return h("div", { className: "edu-rcf", ref: wrapRef, style: wrapStyle },
+    h("style", null, RECENT_CARDS_CSS),
+    h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onPointerLeave: onPointerLeaveStage },
+      sorted.map(renderCard)),
+    h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
+    h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }));
+}
 
 function LessonCocreateTab() {
 			const [profile] = useApi("/edu/api/profile");
@@ -14235,7 +14702,23 @@ const answer = async (questionId, text) => {
 					if (stateRef.current && stateRef.current.id === item.id && next) { stateRef.current = next; setState(next); }
 				} catch (failure) { notify(failure.message || "删除模板元素失败", "error"); }
 			};
-			const archive = async () => {
+			const saveLessonScopes = async (item, elements) => {
+  try {
+    const next = await api("PATCH", "/edu/api/lesson-cocreate/" + encodeURIComponent(item.id) + "/archive-scope", { elements: elements, expected_revision: item.revision });
+    refreshRecent(); refreshArchivedOptions();
+    if (stateRef.current && stateRef.current.id === item.id && next) { stateRef.current = next; setState(next); }
+    return true;
+  } catch (failure) { notify(failure.message || "保存模板元素状态失败", "error"); return false; }
+};
+const deleteLessonCard = async (item) => {
+  try {
+    await api("DELETE", "/edu/api/lesson-cocreate/" + encodeURIComponent(item.id));
+    notify("已删除「" + (item.topic || "未命名课题") + "」");
+    refreshRecent(); refreshStats(); refreshArchivedOptions();
+    return true;
+  } catch (failure) { notify(failure.message || "删除备课失败", "error"); return false; }
+};
+const archive = async () => {
 				const current = stateRef.current;
 				if (!current) return;
 				const chosen = ["workflow", "format", "style"].filter((key) => archiveScopes[key]);
@@ -14383,28 +14866,20 @@ return h("div", { className: "edu-cocreate" },
 								...((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_style).map((item) => ({ value: item.id, label: [item.topic, item.style_description || item.grade].filter(Boolean).join(" · ") })),
 							] }))),
 notice ? h("div", { className: "edu-notice-toast", role: "status", "data-tone": notice.tone }, notice.text) : null,
-						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "12px", width: "100%", minHeight: "44px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
+						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "10px", width: "100%", minHeight: "38px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
 					recent.data && recent.data.items && recent.data.items.length ? h("div", { className: "edu-card", style: { marginTop: "14px" } },
-						h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
-							h("h3", { style: { margin: 0 } }, "最近备课"),
-							h("div", { className: "edu-segment edu-file-filter" }, CO_CREATE_FILE_FILTERS.map(([key, label]) =>
-								h("button", { key, type: "button", className: fileFilter === key ? "on" : "", onClick: () => setFileFilter(key) }, label)))),
-						recent.data.items.filter((item) => fileFilter === "all" || lessonFileTypes(item).includes(fileFilter)).slice(0, 5).length
-							? h("ul", { className: "edu-list edu-scroll edu-cocreate-recent-list" }, recent.data.items.filter((item) => fileFilter === "all" || lessonFileTypes(item).includes(fileFilter)).slice(0, 5).map((item) => {
-								const isDraft = ["collecting", "drafting", "checking"].includes(item.status);
-								const elements = item.template_elements || [];
-								return h("li", { key: item.id, className: "edu-item" + (isDraft ? " is-draft" : ""), style: { cursor: "pointer" }, onClick: () => (isDraft ? load(item.id) : openCompletedLessonFile(item.id)) },
-									h("div", { className: "edu-item-head" },
-										h("div", { className: "edu-item-title" },
-											h("span", { className: "edu-item-title-text" }, item.topic || "未命名课题"),
-											h("span", { className: "edu-tag" }, isDraft ? "未完成草稿" : item.status === "archived" ? "已归档" : (CO_CREATE_LESSON_STATUS[item.status] || item.status)),
-											lessonFileTypes(item).map((type) => h("span", { key: type, className: "edu-tag" }, type)),
-											item.reflection_saved ? h("span", { className: "edu-tag edu-reflection-tag" }, "已保存反思") : null),
-										elements.length ? h("div", { className: "edu-item-elements" }, elements.map((kind) => h("span", { key: kind, className: "edu-template-element" }, TEMPLATE_ELEMENT_LABELS[kind] || kind, h("button", { type: "button", className: "edu-template-remove", "aria-label": "移除" + (TEMPLATE_ELEMENT_LABELS[kind] || kind), onClick: (event) => { event.stopPropagation(); removeTemplateElement(item, kind); } }, "移除")))) : null),
-									h("div", { className: "edu-meta" }, [item.grade, item.subject, String(item.updated_at || "").replace("T", " ").slice(0, 16)].filter(Boolean).join(" · ")));
-							}))
-							: h("p", { className: "edu-meta" }, "没有符合筛选的文件")
-						) : null);
+  h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
+    h("h3", { style: { margin: 0 } }, "最近备课"),
+    h("div", { className: "edu-segment edu-file-filter" }, CO_CREATE_FILE_FILTERS.map(([key, label]) =>
+      h("button", { key, type: "button", className: fileFilter === key ? "on" : "", onClick: () => setFileFilter(key) }, label)))),
+  h(RecentLessonCarousel, {
+    items: recent.data.items.filter((item) => fileFilter === "all" || lessonFileTypes(item).includes(fileFilter)),
+    onOpen: (item) => load(item.id),
+    onOpenFile: (item) => openCompletedLessonFile(item.id),
+    onScopeChange: saveLessonScopes,
+    onDelete: deleteLessonCard,
+  })
+) : null);
 			}
 
 			const sections = state.sections || [];

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from app.api import health
-from app.domain import events_routes, knowledge_routes, meetings_routes, recording_routes, state_routes
+from app.domain import default_apps_routes, events_routes, knowledge_routes, meetings_routes, recording_routes, state_routes
 from app.domain.teaching import routes as teaching_routes, lesson_cocreate_routes
 
 ROUTERS = (
@@ -18,6 +18,7 @@ ROUTERS = (
     teaching_routes.router,
     lesson_cocreate_routes.router,
     meetings_routes.router,
+    default_apps_routes.router,
 )
 
 __all__ = ["ROUTERS"]

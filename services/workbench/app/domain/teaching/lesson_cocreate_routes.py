@@ -316,3 +316,8 @@ def reveal_file_in_folder(payload: dict = Body(...)) -> dict:
 @router.post("/lesson-cocreate/{lesson_id}/archive")
 def archive_lesson(lesson_id: str, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     return lesson_cocreate.archive_lesson(db, lesson_id, _expected(payload), str(payload.get("scope") or "all"), settings)
+
+
+@router.delete("/lesson-cocreate/{lesson_id}")
+def delete_lesson_cocreate(lesson_id: str, db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    return lesson_cocreate.delete_lesson(db, lesson_id, Path(settings.documents_dir))

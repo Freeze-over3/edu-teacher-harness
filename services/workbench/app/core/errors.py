@@ -21,8 +21,9 @@ class AppError(Exception):
 
 
 class NotFound(AppError):
-    def __init__(self, what: str = "资源") -> None:
-        super().__init__(404, "not_found", f"{what}不存在")
+    def __init__(self, what: str = "资源", code: str | None = None) -> None:
+        # 传了 code 时 what 视为完整文案（领域层既有写法）；不传则沿用「{what}不存在」的旧行为
+        super().__init__(404, code or "not_found", what if code else f"{what}不存在")
 
 
 class Unauthorized(AppError):
