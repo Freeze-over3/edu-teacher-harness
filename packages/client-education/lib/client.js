@@ -3142,13 +3142,17 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 /* 逐节共创：去掉最右侧滚动条 */
 .edu-page.is-cocreate .edu-body:has(.edu-cocreate-layout){display:flex;flex-direction:column;overflow:hidden;max-width:none;width:100%;padding:16px 24px 22px}
 .edu-page.is-cocreate .edu-body:has(.edu-cocreate-layout)>div{flex:1 1 auto;min-height:0;display:flex}
-.edu-page.is-cocreate .edu-cocreate{flex:1 1 auto;min-width:0;max-width:none;width:100%;margin:0;min-height:0;height:100%;overflow:hidden;padding:0;gap:10px}
+.edu-page.is-cocreate .edu-cocreate{flex:1 1 auto;min-width:0;max-width:none;width:100%;margin:0;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;padding:0;gap:10px}
 .edu-page.is-cocreate .edu-cocreate-head{flex:0 0 auto}
 .edu-page.is-cocreate .edu-cocreate-layout{flex:1 1 auto;min-height:0;height:auto}
 .edu-page.is-cocreate .edu-cocreate-chat,.edu-page.is-cocreate .edu-cocreate-board{height:100%;min-height:0}
 .edu-page.is-cocreate .edu-cocreate-chat-list{max-height:none;flex:1 1 auto;min-height:0;overflow-y:auto}
 .edu-page.is-cocreate .edu-cocreate-board-body{flex:1 1 auto;min-height:0;overflow-y:auto}
 .edu-page.is-cocreate .edu-body::-webkit-scrollbar{display:none;width:0;height:0}
+.edu-page.is-cocreate .edu-cocreate::-webkit-scrollbar{display:none;width:0;height:0}
+.edu-page.is-cocreate .edu-cocreate{scrollbar-width:none;-ms-overflow-style:none}
+/* 逐节共创（有看板布局）时列高固定、内部各自滚动；开始备课页（只有表单与卡牌）允许整列滚动 */
+.edu-page.is-cocreate .edu-cocreate:has(.edu-cocreate-layout){overflow:hidden}
 /* 通知中心：隐藏最右侧滚动条（仍可滚动） */
 .edu-page.is-notify .edu-body{scrollbar-width:none;-ms-overflow-style:none}
 .edu-page.is-notify .edu-body::-webkit-scrollbar{display:none;width:0;height:0}
@@ -13674,13 +13678,13 @@ const RECENT_ELEMENT_COLS = [["workflow", "工作流"], ["format", "教案格式
 const RECENT_CARD_W = 240;
 const RECENT_CARD_H = 268;
 const RECENT_SLOT_W = 198;
-const RECENT_ARC_R = 1900;
-const RECENT_ARC_STEP = 5;
-const RECENT_ARC_MAX = 16;
+const RECENT_ARC_R = 2200;
+const RECENT_ARC_STEP = 4.5;
+const RECENT_ARC_MAX = 14;
 const RECENT_ARC_PAD = 130;
 const RECENT_CARDS_CSS = [
 ".edu-rcf{position:relative;padding-top:2px}",
-".edu-rcf-scroll{display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;padding:62px calc(50% - 130px) 170px;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
+".edu-rcf-scroll{display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;padding:46px calc(50% - 130px) 108px;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
 ".edu-rcf-scroll::-webkit-scrollbar{display:none}",
 ".edu-rcf-scroll.is-dragging{cursor:grabbing}",
 ".edu-rcf-slot{flex:0 0 198px;width:198px;display:flex;justify-content:center;align-items:flex-end}",
