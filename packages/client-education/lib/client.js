@@ -13675,9 +13675,9 @@ function orderChatMessages(list) {
 
 const RECENT_ELEMENT_COLS = [["workflow", "工作流"], ["format", "教案格式"], ["style", "教学风格"]];
 // 扇形参数：卡片底边中心落在以 pivot 为圆心的圆上，滑动时沿弧线移动
-const RECENT_CARD_W = 240;
-const RECENT_CARD_H = 268;
-const RECENT_SLOT_W = 198;
+const RECENT_CARD_W = 200;
+const RECENT_CARD_H = 280;
+const RECENT_SLOT_W = 166;
 const RECENT_ARC_R = 2200;
 const RECENT_ARC_STEP = 4.5;
 const RECENT_ARC_MAX = 14;
@@ -13687,53 +13687,55 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-scroll{display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;padding:46px calc(50% - 130px) 108px;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
 ".edu-rcf-scroll::-webkit-scrollbar{display:none}",
 ".edu-rcf-scroll.is-dragging{cursor:grabbing}",
-".edu-rcf-slot{flex:0 0 198px;width:198px;display:flex;justify-content:center;align-items:flex-end}",
-".edu-rcf-card{position:relative;width:240px;transform-origin:50% 100%;will-change:transform}",
-".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:268px;border-radius:18px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease}",
+".edu-rcf-slot{flex:0 0 166px;width:166px;display:flex;justify-content:center;align-items:flex-end}",
+".edu-rcf-card{position:relative;flex:0 0 200px;width:200px;transform-origin:50% 100%;will-change:transform}",
+".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:280px;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease}",
 ".edu-rcf-card:hover .edu-rcf-face{box-shadow:0 18px 32px rgba(23,23,23,.18),0 0 0 1px #d9d8d2}",
-".edu-rcf-cover{position:relative;height:110px;flex:0 0 110px;padding:10px 12px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
+".edu-rcf-cover{position:relative;height:120px;flex:0 0 120px;padding:10px 11px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
 ".edu-rcf-card[data-kind=\"lesson\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"lesson\"] .edu-rcf-cover{background:linear-gradient(135deg,#fdf6e9 0%,#f4e4c9 60%,#ecd5ae 100%)}",
 ".edu-rcf-card[data-kind=\"courseware\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"courseware\"] .edu-rcf-cover{background:linear-gradient(135deg,#eef5ff 0%,#d9e7ff 60%,#c1d8ff 100%)}",
 ".edu-rcf-card[data-kind=\"draft\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"draft\"] .edu-rcf-cover{background:linear-gradient(135deg,#f7f7f5 0%,#ecece8 60%,#e1e0db 100%)}",
-".edu-rcf-cover-mark{position:absolute;right:2px;bottom:-18px;font-size:74px;line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
-".edu-rcf-cover-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:5px}",
-".edu-rcf-tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.78);color:#4b4a46;font-size:10.5px;font-weight:500;line-height:1;border:1px solid rgba(23,23,23,.06);white-space:nowrap}",
+".edu-rcf-cover-mark{position:absolute;right:0;bottom:-16px;font-size:64px;line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
+".edu-rcf-cover-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:4px}",
+".edu-rcf-tag{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.78);color:#4b4a46;font-size:10px;font-weight:500;line-height:1;border:1px solid rgba(23,23,23,.06);white-space:nowrap}",
 ".edu-rcf-tag.is-strong{background:#171717;color:#fff;border-color:#171717}",
 ".edu-rcf-tag.is-draft{background:#fff;color:#171717;border-color:#171717}",
-".edu-rcf-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:11px 12px 10px;gap:4px}",
-".edu-rcf-title{font-size:14px;font-weight:600;color:#171717;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-".edu-rcf-meta{font-size:11px;color:#8b8a85;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-".edu-rcf-elrow{display:flex;align-items:center;gap:4px;margin-top:auto;padding-right:72px;min-width:0}",
-".edu-rcf-el{display:inline-flex;align-items:center;height:19px;padding:0 5px;border-radius:6px;font-size:10px;line-height:1;white-space:nowrap;border:1px solid #e3e2dc;color:#a9a8a1;background:#fff}",
+".edu-rcf-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:9px 11px 8px;gap:2px}",
+".edu-rcf-title{font-size:13.5px;font-weight:600;color:#171717;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".edu-rcf-meta{font-size:10.5px;color:#8b8a85;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+/* 模板元素：紧跟在信息行下方，不再压在右下角按钮上 */
+".edu-rcf-elrow{display:flex;align-items:center;gap:4px;margin-top:5px;min-width:0;flex-wrap:wrap}",
+".edu-rcf-el{display:inline-flex;align-items:center;height:18px;padding:0 5px;border-radius:5px;font-size:9.5px;line-height:1;white-space:nowrap;border:1px solid #e3e2dc;color:#a9a8a1;background:#fff}",
 ".edu-rcf-el.is-on{border-color:#171717;color:#171717;background:#f3f2ef;font-weight:600}",
-".edu-rcf-actions{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:5px;z-index:2}",
-".edu-rcf-open{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:#171717;color:#fff;font-size:11px;font-weight:700;cursor:pointer;line-height:1}",
+".edu-rcf-actions{position:absolute;right:7px;bottom:7px;display:flex;align-items:center;gap:5px;z-index:2}",
+".edu-rcf-open{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:9px;background:#171717;color:#fff;cursor:pointer;line-height:0}",
 ".edu-rcf-open:hover{background:#000}",
-".edu-rcf-edit{display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:9px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:11px;cursor:pointer;line-height:1;white-space:nowrap}",
+".edu-rcf-open svg{width:16px;height:16px;display:block}",
+".edu-rcf-edit{display:inline-flex;align-items:center;height:28px;padding:0 9px;border-radius:9px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:10.5px;cursor:pointer;line-height:1;white-space:nowrap}",
 ".edu-rcf-edit:hover{color:#171717;border-color:#c9c8c1}",
 ".edu-rcf-edit.is-danger{color:#b42318;border-color:#f0d5d1}",
 ".edu-rcf-edit.is-danger:hover{border-color:#e3a9a2;background:#fff7f6}",
-".edu-rcf-edit-panel{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:#fff;box-shadow:0 10px 24px rgba(23,23,23,.14),0 0 0 1px #dcdbd5;cursor:default}",
+".edu-rcf-edit-panel{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;gap:8px;padding:11px;border-radius:16px;background:#fff;box-shadow:0 10px 24px rgba(23,23,23,.14),0 0 0 1px #dcdbd5;cursor:default}",
 ".edu-rcf-edit-title{font-size:12px;font-weight:600;color:#171717}",
-".edu-rcf-edit-opt{display:flex;align-items:center;gap:7px;font-size:12px;color:#2c2c2a;cursor:pointer}",
-".edu-rcf-edit-opt input{accent-color:#171717;width:14px;height:14px;margin:0}",
+".edu-rcf-edit-opt{display:flex;align-items:center;gap:7px;font-size:11.5px;color:#2c2c2a;cursor:pointer}",
+".edu-rcf-edit-opt input{accent-color:#171717;width:13px;height:13px;margin:0}",
 ".edu-rcf-edit-actions{display:flex;align-items:center;justify-content:space-between;margin-top:auto;gap:6px}",
-".edu-rcf-mini-btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border-radius:9px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:11.5px;cursor:pointer}",
+".edu-rcf-mini-btn{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 10px;border-radius:8px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:11px;cursor:pointer}",
 ".edu-rcf-mini-btn:hover{border-color:#c9c8c1;color:#171717}",
 ".edu-rcf-mini-btn.is-danger{color:#b42318;border-color:#f0d5d1}",
-".edu-rcf-preview{position:absolute;z-index:30;width:320px;transform:translateY(-100%);pointer-events:auto;filter:drop-shadow(0 18px 34px rgba(23,23,23,.24));animation:eduRcfPreviewIn .16s ease-out}",
+".edu-rcf-preview{position:absolute;z-index:30;width:300px;transform:translateY(-100%);pointer-events:auto;filter:drop-shadow(0 18px 34px rgba(23,23,23,.24));animation:eduRcfPreviewIn .16s ease-out}",
 "@keyframes eduRcfPreviewIn{from{opacity:0;transform:translateY(calc(-100% + 6px)) scale(.97)}to{opacity:1;transform:translateY(-100%)}}",
-".edu-rcf-preview-card{width:100%;border-radius:18px;background:#fff;overflow:hidden;box-shadow:0 0 0 1px #deddd7}",
-".edu-rcf-preview-card .edu-rcf-cover{height:132px;flex-basis:132px;padding:12px 14px}",
-".edu-rcf-preview-card .edu-rcf-cover-mark{font-size:92px;bottom:-24px;right:4px}",
-".edu-rcf-preview-card .edu-rcf-body{padding:12px 14px 14px;gap:6px}",
-".edu-rcf-preview-title{font-size:16px;font-weight:600;color:#171717;line-height:1.35}",
-".edu-rcf-preview-meta{font-size:11.5px;color:#8b8a85;line-height:1.4}",
-".edu-rcf-preview-elrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}",
-".edu-rcf-preview-card .edu-rcf-el{height:22px;font-size:11px;padding:0 8px}",
-".edu-rcf-preview-go{display:flex;align-items:center;justify-content:center;height:34px;margin-top:8px;border-radius:10px;border:0;background:#171717;color:#fff;font-size:12.5px;font-weight:500;cursor:pointer;width:100%}",
+".edu-rcf-preview-card{width:100%;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 0 0 1px #deddd7}",
+".edu-rcf-preview-card .edu-rcf-cover{height:124px;flex-basis:124px;padding:11px 13px}",
+".edu-rcf-preview-card .edu-rcf-cover-mark{font-size:80px;bottom:-20px;right:2px}",
+".edu-rcf-preview-card .edu-rcf-body{padding:11px 13px 13px;gap:4px}",
+".edu-rcf-preview-title{font-size:15.5px;font-weight:600;color:#171717;line-height:1.35}",
+".edu-rcf-preview-meta{font-size:11px;color:#8b8a85;line-height:1.4}",
+".edu-rcf-preview-elrow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:3px}",
+".edu-rcf-preview-card .edu-rcf-el{height:20px;font-size:10.5px;padding:0 7px}",
+".edu-rcf-preview-go{display:flex;align-items:center;justify-content:center;height:32px;margin-top:8px;border-radius:10px;border:0;background:#171717;color:#fff;font-size:12.5px;font-weight:500;cursor:pointer;width:100%}",
 ".edu-rcf-preview-go:hover{background:#000}",
-".edu-rcf-fade{position:absolute;top:0;bottom:16px;width:56px;pointer-events:none;z-index:5}",
+".edu-rcf-fade{position:absolute;top:0;bottom:16px;width:52px;pointer-events:none;z-index:5}",
 ".edu-rcf-fade.is-left{left:0;background:linear-gradient(90deg,#fff 12%,rgba(255,255,255,0))}",
 ".edu-rcf-fade.is-right{right:0;background:linear-gradient(270deg,#fff 12%,rgba(255,255,255,0))}",
 ".edu-rcf-empty{padding:18px 4px}",
@@ -13752,6 +13754,19 @@ function recentLessonStatusLabel(item) {
   if (recentIsDraft(item.status)) return "未完成草稿";
   if (item.status === "archived") return "已归档";
   return CO_CREATE_LESSON_STATUS[item.status] || item.status || "";
+}
+
+// 默认打开方式的图标：课件用浏览器窗口图标，教案用文档图标（WPS / Word）
+function recentOpenIcon(kind) {
+  return kind === "courseware"
+    ? h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
+      h("rect", { x: "3", y: "4.5", width: "18", height: "15", rx: "2.6" }),
+      h("path", { d: "M3 9h18" }),
+      h("path", { d: "M6.2 6.8h.01M9 6.8h.01" }))
+    : h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
+      h("path", { d: "M6.5 3.5h7l5 5v12h-12z" }),
+      h("path", { d: "M13.5 3.5v5h5" }),
+      h("path", { d: "M9.5 13h5M9.5 16.5h5" }));
 }
 
 function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDelete }) {
@@ -13793,7 +13808,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const pivotX = box.left + clientW / 2;
     const focus = focusIndex();
     // 圆心在扇形下方：卡片底边中心落在圆上，转角等于圆心角
-    const baseBottomY = box.top + 62 + RECENT_CARD_H;
+    const baseBottomY = box.top + 46 + RECENT_CARD_H;
     const pivotY = baseBottomY + RECENT_ARC_R;
     const hoverIdx = hoverRef.current;
     slotEls.current.forEach((entry) => {
@@ -13826,6 +13841,13 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const stopInertia = () => {
     if (inertiaRef.current) { window.cancelAnimationFrame(inertiaRef.current); inertiaRef.current = 0; }
     velocityRef.current = 0;
+  };
+  const centerOn = (index) => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const max = scroller.scrollWidth - scroller.clientWidth;
+    const target = Math.max(0, Math.min(max, index * RECENT_SLOT_W - RECENT_ARC_PAD + RECENT_SLOT_W / 2));
+    if (Math.abs(scroller.scrollLeft - target) > 1) scroller.scrollTo({ left: target, behavior: "auto" });
   };
   const snapToNearest = (smooth) => {
     const scroller = scrollRef.current;
@@ -13878,6 +13900,24 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     };
     scroller.addEventListener("wheel", handleWheel, { passive: false });
     return () => { scroller.removeEventListener("wheel", handleWheel); if (rafRef.current) window.cancelAnimationFrame(rafRef.current); stopInertia(); };
+  }, []);
+
+  // 窗口自由拉伸：保持当前焦点卡仍在中间，并按新宽度重排扇形
+  React.useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return undefined;
+    const handleResize = () => {
+      const index = Math.max(0, Math.min(sorted.length - 1, Math.round(focusIndex())));
+      centerOn(index);
+      schedule();
+    };
+    let observer = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(handleResize);
+      observer.observe(scroller);
+    }
+    window.addEventListener("resize", handleResize);
+    return () => { if (observer) observer.disconnect(); window.removeEventListener("resize", handleResize); };
   }, []);
 
   React.useEffect(() => {
@@ -13961,9 +14001,9 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const wrect = wrap.getBoundingClientRect();
     // 量卡片本身（带抽起位移），量外层格子会拿到未抬起的旧位置
     const crect = card.getBoundingClientRect();
-    const left = crect.left + crect.width / 2 - wrect.left - 160;
+    const left = crect.left + crect.width / 2 - wrect.left - 150;
     const top = crect.top - wrect.top - 26;
-    setPreview({ item, left: Math.max(4, Math.min(Math.max(4, wrect.width - 324), left)), top: Math.max(-600, top) });
+    setPreview({ item, left: Math.max(4, Math.min(Math.max(4, wrect.width - 304), left)), top: Math.max(-600, top) });
   };
   const schedulePreview = (item, card, idx) => {
     if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
@@ -14029,8 +14069,8 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const elements = editing ? (scopeDraft[item.id] || item.template_elements || []) : (item.template_elements || []);
     const openable = !isDraft && recentLessonTypeList(item).length > 0;
     const meta = [item.grade, item.subject, recentLessonTime(item)].filter(Boolean).join(" · ");
-    const openGlyph = recentLessonHasCourseware(item) ? "网" : "W";
-    const openTitle = recentLessonHasCourseware(item) ? "用默认方式打开课件（浏览器）" : "用默认方式打开教案（WPS / Word）";
+    const hasCourseware = recentLessonHasCourseware(item);
+    const openTitle = hasCourseware ? "用默认浏览器打开课件" : "用默认方式打开教案（WPS / Word）";
     return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) slotEls.current.set(item.id, { el: el, idx: idx }); else slotEls.current.delete(item.id); } },
       h("article", { className: "edu-rcf-card", "data-kind": kind,
         onMouseEnter: (event) => { if (!editing) schedulePreview(item, event.currentTarget, idx); },
@@ -14052,7 +14092,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
             h("div", { className: "edu-rcf-meta", title: meta }, meta),
             h("div", { className: "edu-rcf-elrow" }, renderElementChips(item, elements))),
           h("div", { className: "edu-rcf-actions" },
-            openable ? h("button", { type: "button", className: "edu-rcf-open", title: openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, openGlyph) : null,
+            openable ? h("button", { type: "button", className: "edu-rcf-open", title: openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, recentOpenIcon(hasCourseware ? "courseware" : "lesson")) : null,
             h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), title: isDraft ? "删除草稿" : "编辑保存状态", onClick: (event) => { event.stopPropagation(); setPreview(null); if (isDraft) confirmDelete(item); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
           editing ? h("div", { className: "edu-rcf-edit-panel", onClick: (event) => event.stopPropagation() },
             h("div", { className: "edu-rcf-edit-title" }, "保存模板元素"),
