@@ -3142,7 +3142,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 /* 逐节共创：去掉最右侧滚动条 */
 .edu-page.is-cocreate .edu-body:has(.edu-cocreate-layout){display:flex;flex-direction:column;overflow:hidden;max-width:none;width:100%;padding:16px 24px 22px}
 .edu-page.is-cocreate .edu-body:has(.edu-cocreate-layout)>div{flex:1 1 auto;min-height:0;display:flex}
-.edu-page.is-cocreate .edu-cocreate{flex:1 1 auto;min-width:0;max-width:none;width:100%;margin:0;min-height:0;height:auto;overflow:visible;padding:0;gap:10px}
+.edu-page.is-cocreate .edu-cocreate:has(.edu-cocreate-layout){flex:1 1 auto;min-width:0;max-width:none;width:100%;margin:0;min-height:0;height:100%;overflow:hidden;padding:0;gap:10px}
 .edu-page.is-cocreate .edu-cocreate-head{flex:0 0 auto}
 .edu-page.is-cocreate .edu-cocreate-layout{flex:1 1 auto;min-height:0;height:auto}
 .edu-page.is-cocreate .edu-cocreate-chat,.edu-page.is-cocreate .edu-cocreate-board{height:100%;min-height:0}
@@ -3151,7 +3151,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 .edu-page.is-cocreate .edu-body::-webkit-scrollbar{display:none;width:0;height:0}
 
 /* 逐节共创（有看板布局）时列高固定、内部各自滚动；开始备课页（只有表单与卡牌）允许整列滚动 */
-.edu-page.is-cocreate .edu-cocreate:has(.edu-cocreate-layout){height:100%;overflow:hidden}
+
 /* 通知中心：隐藏最右侧滚动条（仍可滚动） */
 .edu-page.is-notify .edu-body{scrollbar-width:none;-ms-overflow-style:none}
 .edu-page.is-notify .edu-body::-webkit-scrollbar{display:none;width:0;height:0}
@@ -13533,7 +13533,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			".edu-cocreate-step.on .edu-cocreate-step-dot{background:#fff;color:#171717}\n" +
 			".edu-cocreate-step.done{border-color:#d8d8d4;background:#f3f3f0;color:#4b4b47}\n" +
 			".edu-cocreate-step.done .edu-cocreate-step-dot{background:#171717;color:#fff}\n" +
-			".edu-cocreate-setup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.edu-cocreate-setup-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px;margin-top:14px}.edu-cocreate-setup-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:11px;color:#77766f}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{width:100%;box-sizing:border-box}.edu-cocreate-setup-field small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-cocreate-style-tags{display:flex;flex-wrap:wrap;gap:6px;min-height:38px;align-items:center;padding:8px 10px;border:1px solid var(--edu-line-strong);border-radius:9px;background:var(--edu-paper)}\n" +
+			".edu-cocreate-setup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.edu-cocreate-setup-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px 14px;margin-top:12px}.edu-cocreate-setup-field:first-child{grid-column:span 2}.edu-cocreate-setup-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;color:#77766f}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{height:34px}.edu-cocreate-setup-field .edu-combo-trigger{height:34px;min-height:34px}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{width:100%;box-sizing:border-box}.edu-cocreate-setup-field small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-cocreate-style-tags{display:flex;flex-wrap:wrap;gap:6px;min-height:38px;align-items:center;padding:8px 10px;border:1px solid var(--edu-line-strong);border-radius:9px;background:var(--edu-paper)}\n" +
 			".edu-cocreate-setup-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px;padding:12px;border:1px solid #ecece8;border-radius:32px;background:#fafaf8;align-items:end;transition:box-shadow .3s ease,transform .3s cubic-bezier(.22,1,.36,1);transform:translateZ(0)}\n" +
 			".edu-cocreate-setup-option{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:11px;color:#77766f}\n" +
 			".edu-cocreate-setup-option .edu-select,.edu-cocreate-setup-option .edu-input{width:100%;box-sizing:border-box}\n" +
@@ -13675,18 +13675,19 @@ function orderChatMessages(list) {
 const RECENT_ELEMENT_COLS = [["workflow", "工作流"], ["format", "教案格式"], ["style", "教学风格"]];
 // 扇形几何：卡片底边中心落在同一条圆弧上，底边始终指向虚拟圆心；滚动沿这条轨道走
 const RECENT_ARC_STEP = 4.5;
-const RECENT_ARC_MAX = 14;
+const RECENT_ARC_MAX = 26;
 const RECENT_ARC_PAD = 130;
 const RECENT_ARC_RATIO = 11;
 const RECENT_DIP_RATIO = 0.448;
 const RECENT_TOP_PAD = 36;
 const RECENT_BOTTOM_PAD = 12;
-const RECENT_MIN_W = 160;
+const RECENT_MIN_W = 150;
 const RECENT_MAX_W = 200;
 const RECENT_CARDS_CSS = [
 ".edu-rcf{position:relative;padding-top:2px}",
 /* 弧形轨道：卡片绝对定位在舞台上，位置由虚拟滚动量算出，不做原生平移 */
 ".edu-rcf-stage{position:relative;height:var(--rcf-stage);overflow:hidden;cursor:grab;user-select:none;touch-action:pan-y}",
+".edu-rcf-slot{position:absolute;left:0;top:0;width:0;height:0}",
 ".edu-rcf-stage.is-dragging{cursor:grabbing}",
 ".edu-rcf-card{position:absolute;left:0;top:0;width:var(--rcf-w);height:var(--rcf-h);transform-origin:50% 100%;will-change:transform}",
 ".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:100%;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease}",
@@ -13784,13 +13785,16 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const hoverRef = React.useRef(-1);
   const hoverTimerRef = React.useRef(0);
   const hideTimerRef = React.useRef(0);
-  // 虚拟滚动量：卡片沿弧形轨道移动的唯一依据（不做原生平移，避免与弧线位置互相拉扯）
-  const offsetRef = React.useRef(0);
+  // 虚拟焦点（可为小数）：卡片沿弧形轨道移动的唯一依据（不做原生平移，避免与弧线位置互相拉扯）
+  const focusRef = React.useRef(0);
   const [preview, setPreview] = React.useState(null);
   const [editingId, setEditingId] = React.useState("");
   const [scopeDraft, setScopeDraft] = React.useState({});
   const [defaultApps, setDefaultApps] = React.useState({});
+  const sizeRef = React.useRef({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
+  // 尺寸放在 ref 里：排队的动画帧要用最新尺寸，不能用旧一轮渲染的闭包
   const [size, setSize] = React.useState({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
+  sizeRef.current = size;
   const timeKey = (item) => String(item.updated_at || "");
   const source = (items || []).slice();
   const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
@@ -13805,9 +13809,8 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   }, []);
 
   const count = sorted.length;
-  const maxOffset = () => Math.max(0, (count - 1) * size.slot);
-  const clampOffset = (value) => {
-    const max = maxOffset();
+  const clampFocus = (value) => {
+    const max = Math.max(0, count - 1);
     return value < 0 ? 0 : value > max ? max : value;
   };
 
@@ -13818,9 +13821,15 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (!wrap || !stage) return null;
     const column = wrap.closest ? wrap.closest(".edu-cocreate") : null;
     if (!column) return null;
-    const colRect = column.getBoundingClientRect();
+    const page = document.querySelector(".edu-page");
     const wrapRect = wrap.getBoundingClientRect();
-    const availH = column.clientHeight - (wrapRect.top - colRect.top) - 18;
+    const pageRect = page ? page.getBoundingClientRect() : null;
+    const bottom = pageRect ? pageRect.bottom : window.innerHeight;
+    const bodyPad = parseFloat(getComputedStyle(document.querySelector(".edu-body") || column).paddingBottom) || 0;
+    const cardPad = parseFloat(getComputedStyle(wrap.parentElement || column).paddingBottom) || 0;
+    const colPad = parseFloat(getComputedStyle(column).paddingBottom) || 0;
+    // 可用高度按页面可视下沿算：扇形之下还要留列内边距、页面下边距、卡片内边距与一点呼吸空间
+    const availH = bottom - wrapRect.top - bodyPad - cardPad - colPad - 16;
     const availW = column.clientWidth - 24;
     if (!(availH > 120) || !(availW > 200)) return null;
     // 宽度：至少露 5 张，且不超上限；高度：卡高 + 弧形下沉 ≈ 1.85 × 卡宽
@@ -13852,15 +13861,17 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const applyTransforms = () => {
     const stage = stageRef.current;
     if (!stage) return;
+    const size = sizeRef.current;
     const stageW = stage.clientWidth;
-    const focus = offsetRef.current / size.slot;
+    const focus = focusRef.current;
     const pivotX = stageW / 2;
     const baseBottomY = RECENT_TOP_PAD + size.h;
     const pivotY = baseBottomY + size.radius;
     const hoverIdx = hoverRef.current;
     cardEls.current.forEach((entry) => {
       if (!entry || !entry.el) return;
-      const card = entry.el;
+      const card = entry.el.firstElementChild;
+      if (!card) return;
       const raw = (entry.idx - focus) * RECENT_ARC_STEP;
       const theta = Math.max(-RECENT_ARC_MAX, Math.min(RECENT_ARC_MAX, raw));
       const rad = theta * Math.PI / 180;
@@ -13877,7 +13888,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       const ty = y - size.h + dy;
       card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) rotate(" + rot.toFixed(2) + "deg) scale(" + scale.toFixed(3) + ")";
       card.style.zIndex = hovered ? "400" : String(100 - Math.round(Math.abs(raw) * 4));
-      const fade = Math.max(0, Math.min(1, (RECENT_ARC_MAX + 6 - Math.abs(raw)) / 6));
+      const fade = Math.max(0, Math.min(1, (RECENT_ARC_MAX - 8 - Math.abs(raw)) / 8));
       card.style.opacity = String(fade.toFixed(2));
     });
   };
@@ -13890,24 +13901,19 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     velocityRef.current = 0;
   };
   const snapToNearest = (smooth) => {
-    const step = size.slot;
-    const index = Math.max(0, Math.min(count - 1, Math.round(offsetRef.current / step)));
-    const target = clampOffset(index * step);
-    if (Math.abs(offsetRef.current - target) > 1) {
-      if (smooth === false) offsetRef.current = target;
-      else {
-        const from = offsetRef.current;
-        const started = Date.now();
-        const tick = () => {
-          const p = Math.min(1, (Date.now() - started) / 260);
-          const eased = 1 - Math.pow(1 - p, 3);
-          offsetRef.current = from + (target - from) * eased;
-          schedule();
-          if (p < 1) window.requestAnimationFrame(tick);
-        };
-        window.requestAnimationFrame(tick);
-      }
-    }
+    const index = Math.max(0, Math.min(count - 1, Math.round(focusRef.current)));
+    if (Math.abs(focusRef.current - index) < 0.005) return;
+    if (smooth === false) { focusRef.current = index; schedule(); return; }
+    const from = focusRef.current;
+    const started = Date.now();
+    const tick = () => {
+      const p = Math.min(1, (Date.now() - started) / 260);
+      const eased = 1 - Math.pow(1 - p, 3);
+      focusRef.current = from + (index - from) * eased;
+      schedule();
+      if (p < 1) window.requestAnimationFrame(tick);
+    };
+    window.requestAnimationFrame(tick);
   };
   const runInertia = () => {
     const step = () => {
@@ -13919,9 +13925,9 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
         snapToNearest(true);
         return;
       }
-      const next = clampOffset(offsetRef.current - velocityRef.current / 60);
-      if (next === offsetRef.current) { inertiaRef.current = 0; velocityRef.current = 0; snapToNearest(true); return; }
-      offsetRef.current = next;
+      const next = clampFocus(focusRef.current - velocityRef.current / 60 / size.slot);
+      if (next === focusRef.current) { inertiaRef.current = 0; velocityRef.current = 0; snapToNearest(true); return; }
+      focusRef.current = next;
       schedule();
       inertiaRef.current = window.requestAnimationFrame(step);
     };
@@ -13936,7 +13942,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       if (!delta) return;
       event.preventDefault();
       stopInertia();
-      offsetRef.current = clampOffset(offsetRef.current + delta * 1.4);
+      focusRef.current = clampFocus(focusRef.current + (delta * 1.4) / size.slot);
       schedule();
     };
     stage.addEventListener("wheel", handleWheel, { passive: false });
@@ -13950,9 +13956,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const handleResize = () => {
       const next = measure();
       if (next) setSize((current) => (current.w === next.w && current.h === next.h ? current : next));
-      const step = next ? next.slot : size.slot;
-      const index = Math.max(0, Math.min(count - 1, Math.round(offsetRef.current / step)));
-      offsetRef.current = clampOffset(index * step);
+      focusRef.current = clampFocus(Math.round(focusRef.current));
       schedule();
     };
     let observer = null;
@@ -13965,8 +13969,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   }, []);
 
   React.useEffect(() => {
-    const mid = Math.floor(Math.max(0, count - 1) / 2);
-    offsetRef.current = clampOffset(mid * size.slot);
+    focusRef.current = Math.floor(Math.max(0, count - 1) / 2);
     setEditingId("");
     setPreview(null);
     hoverRef.current = -1;
@@ -13982,7 +13985,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (target && target.closest && target.closest(".edu-rcf-actions, .edu-rcf-edit-panel")) return;
     if (!stageRef.current) return;
     stopInertia();
-    dragRef.current = { startX: event.clientX, startOffset: offsetRef.current, pointerId: event.pointerId };
+    dragRef.current = { startX: event.clientX, startFocus: focusRef.current, pointerId: event.pointerId };
     movedRef.current = false;
     lastMoveRef.current = { x: event.clientX, t: Date.now() };
     velocityRef.current = 0;
@@ -13998,7 +14001,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       stageRef.current.classList.add("is-dragging");
     }
     if (movedRef.current) {
-      offsetRef.current = clampOffset(drag.startOffset - dx);
+      focusRef.current = clampFocus(drag.startFocus - dx / size.slot);
       const now = Date.now();
       const dt = Math.max(8, now - lastMoveRef.current.t);
       velocityRef.current = ((event.clientX - lastMoveRef.current.x) / dt) * 1000;
@@ -14895,7 +14898,7 @@ return h("div", { className: "edu-cocreate" },
 								...((archivedOptions.data && archivedOptions.data.items) || []).filter((item) => item.can_style).map((item) => ({ value: item.id, label: [item.topic, item.style_description || item.grade].filter(Boolean).join(" · ") })),
 							] }))),
 notice ? h("div", { className: "edu-notice-toast", role: "status", "data-tone": notice.tone }, notice.text) : null,
-						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "12px", width: "100%", minHeight: "44px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
+						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "10px", width: "100%", minHeight: "38px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
 					recent.data && recent.data.items && recent.data.items.length ? h("div", { className: "edu-card", style: { marginTop: "14px" } },
   h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
     h("h3", { style: { margin: 0 } }, "最近备课"),
