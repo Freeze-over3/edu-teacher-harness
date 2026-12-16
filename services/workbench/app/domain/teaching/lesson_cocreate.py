@@ -1081,8 +1081,37 @@ def _lesson_skill_dir(name: str) -> Path | None:
     return None
 
 
-def _skill_text(name: str, files: tuple[str, ...] = (), limit: int = 7000) -> str:
-    """读技能正文与指定参考文件，去掉 frontmatter，按字数截断。"""
+LESSON_SKILL_REFERENCES = (
+    "references/workflow.md",
+    "references/formal-lesson-plan.md",
+    "references/templates.md",
+    "references/qa-script.md",
+    "references/layered-guidance.md",
+    "references/yuwen-lesson-types.md",
+    "references/question-bank.md",
+    "references/word-output-spec.md",
+    "references/pattern-interface.md",
+    "references/knowledge-base.md",
+    "references/style-profile.md",
+    "references/sample-kongyiji.md",
+    "references/subject-adapters.md",
+)
+
+
+def _lesson_skill_reference_files() -> tuple[str, ...]:
+    """返回 lesson-plan-coach 的全部参考文件：优先表在前，其余 .md 按文件名补上。"""
+    names = list(LESSON_SKILL_REFERENCES)
+    root = _lesson_skill_dir("lesson-plan-coach")
+    if root is not None:
+        for path in sorted((root / "references").glob("*.md")):
+            rel = "references/" + path.name
+            if rel not in names:
+                names.append(rel)
+    return tuple(names)
+
+
+def _skill_text(name: str, files: tuple[str, ...] = ()) -> str:
+    """读技能正文与指定参考文件，去掉 frontmatter；完整返回，不做字数截断。"""
     root = _lesson_skill_dir(name)
     if root is None:
         return ""
@@ -1103,7 +1132,7 @@ def _skill_text(name: str, files: tuple[str, ...] = (), limit: int = 7000) -> st
             parts.append("## " + rel + "\n" + path.read_text(encoding="utf-8").strip())
         except OSError:
             continue
-    return "\n\n".join(part for part in parts if part)[:limit]
+    return "\n\n".join(part for part in parts if part)
 
 
 def _lesson_skill_disabled() -> bool:
@@ -1112,17 +1141,17 @@ def _lesson_skill_disabled() -> bool:
 
 
 def _lesson_draft_system() -> str:
-    """教案初稿的系统提示：优先 lesson-plan-coach 技能，缺失时返回空串走内置提示。"""
+    """教案初稿的系统提示：完整加载 lesson-plan-coach 正文与全部 references，缺失时返回空串走内置提示。"""
     if _lesson_skill_disabled():
         return ""
-    return _skill_text("lesson-plan-coach", ("references/workflow.md", "references/formal-lesson-plan.md"))
+    return _skill_text("lesson-plan-coach", _lesson_skill_reference_files())
 
 
 def _courseware_system() -> str:
     """课件系统提示：把 primary-html-courseware 的版式与设计规范喂给模型。"""
     if os.environ.get("EDU_COURSEWARE_SKILL", "").strip().lower() in ("legacy", "off", "0"):
         return COURSEWARE_SYSTEM
-    skill = _skill_text("primary-html-courseware", ("references/layouts-and-props.md", "references/design-language.md"), 12000)
+    skill = _skill_text("primary-html-courseware", ("references/layouts-and-props.md", "references/design-language.md"))
     if not skill:
         return COURSEWARE_SYSTEM
     return COURSEWARE_SYSTEM + "\n\n【技能规范：必须逐条遵守，版式与类名只能取下列清单】\n" + skill

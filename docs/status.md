@@ -247,3 +247,17 @@ python scripts\verify_e2e.py
 - pytest services/workbench tests/test_lesson_cocreate.py 全过（含新增「删除记录并清理产物文件」用例）。
 - 本地工作台实机（Edge/CDP）核对：1280×860 一页显示完整（列溢出 0、上下边距 46/108px）、1600×1000 与 1920×1080 同样完整并用满 200×280、1366×768 与 1024×700 空间不足时页面滚动而列容器不滚动，各档扇形均居中对称（中间卡偏移 0）；教案卡显示红色 WPS 图标、课件卡显示 Edge 图标，提示语对应实际程序名；卡面 200×280（比例 1.4）、模板元素紧贴信息行下方 7px 且与按钮无重叠、课件卡为浏览器图标 / 教案卡为文档图标、悬停预览浮在卡上方 26px、三档窗口尺寸下焦点卡偏移均为 0、整列可滚动且卡牌下沿不外溢、逐节共创看板与对话区布局不受影响。
 
+## 2026-12-16 教案技能完整加载（去掉截断）
+
+- **教案初稿 system 提示不再截断**：`lesson_cocreate._skill_text()` 去掉 `[:limit]` 字数截断；`lesson-plan-coach` 现完整加载 `SKILL.md` 与 `references/*.md` 全部 13 个参考文件（workflow、formal-lesson-plan、templates、qa-script、layered-guidance、yuwen-lesson-types、question-bank、word-output-spec、pattern-interface、knowledge-base、style-profile、sample-kongyiji、subject-adapters；后续新增的 `.md` 自动补入），`_lesson_draft_system()` 实测 42537 字符（原 7000 字符；截断时 `formal-lesson-plan.md` 完全未进入上下文）。课件提示同步去掉截断（`_courseware_system()` 21791 字符，references 清单未改）。
+- **同课题 A/B（《背影》，八年级语文新授，同一组「2 问/节 × 7 节」教师回答，deepseek-flash，走真实 generate_draft + generate_docx 链路；关闭思考以免 1200 max_tokens 被思考占满）**：
+  - A（旧版 7000 字截断）→ B（新版 42537 字完整技能）：system 提示 7000 → 42537 字符；单轮 10 次模型调用 prompt tokens 31457 → 188950；各节初稿合计 2546 → 2356 字，成稿 docx 2452 → 2548 字；check_lesson 两组均为 12/13 通过，均未过 C7（教学过程时间合计 ≠ 45：A 把全部环节揉进导入一行，B 输出 6 个环节但缺「机动 8 分钟」）。
+  - 质量变化：B 的板书设计不再复述提示词，教学目标/重难点更贴「可观察动作 / 判断标准 / 依据」，教学环节拆成 6 段并保留教师时间（A 揉成 1 段）；但 B 仍残留过程话（「待时间表定稿后补入」「请以你手中的教材原文为准」）、Markdown 星号与【】标签，课标依据仍是占位句。结论：去掉截断只带来局部改善，主要瓶颈在 `_ai_draft` 的「2–4 段短初稿 / max_tokens=1200」提示、教学过程格式解析与模板机械填充。
+  - 原始链路（未关思考）复测：A 丢 2 节（6、8）、B 丢 2 节（3、9）模型空回复（思考占满 1200 tokens，`_ai_draft` 静默回退到确定性 `_draft_blocks`），后续需提高输出预算与重试。
+- 新增 `services/workbench/tests/test_lesson_skill_loading.py`（完整 references、无截断、legacy 开关 3 个用例）；`docs/skills.md` 同步更新加载说明。
+
+### 验证
+
+- `pytest -q`（services/workbench）：490 个用例全部通过（退出码 0）。
+- `scripts\preflight.ps1 -WithTests`：node --check、check-skills（10/10）、check-client-bundle、check-contract（99 条页面调用）、workbench pytest 通过；center pytest 未通过：workbench venv 缺 `cryptography`（本机依赖环境问题，与本次改动无关）。
+- 临时 A/B 产物：`E:\MSfuture\edu-harness-src\tmp\lesson-ab-20261216-224503\`（A/B docx、文本与 report.json）。

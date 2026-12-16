@@ -137,7 +137,7 @@ node packages\composition\launch.mjs --dump-config
 
 | 技能 | 用途 | 接到哪里 |
 |---|---|---|
-| `lesson-plan-coach` | 教案：分轮问答、13 类课型、正式教案十一模块 | 备课共创各节初稿的 system 提示（`_lesson_draft_system`） |
+| `lesson-plan-coach` | 教案：分轮问答、13 类课型、正式教案十一模块 | 备课共创各节初稿的 system 提示（`_lesson_draft_system`）：完整加载 `SKILL.md` 与 `references/*.md` 全部参考文件，不做字数截断（2026-12-16 起） |
 | `courseware-coach` | 课件：判断层六项必答集、逐页脚本、.pptx 规格 | 暂只登记，未接运行链路（我们产出单文件 HTML） |
 
 ### 回滚开关（改环境变量后重启本机服务）
