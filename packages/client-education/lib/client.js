@@ -13670,9 +13670,17 @@ function orderChatMessages(list) {
 		/* 生成提示放模块级：切页、切环节都不丢，生成完成后回来仍能看到结果 */
 
 const RECENT_ELEMENT_COLS = [["workflow", "工作流"], ["format", "教案格式"], ["style", "教学风格"]];
+// 扇形参数：卡片底边中心落在以 pivot 为圆心的圆上，滑动时沿弧线移动
+const RECENT_CARD_W = 240;
+const RECENT_CARD_H = 268;
+const RECENT_SLOT_W = 198;
+const RECENT_ARC_R = 1900;
+const RECENT_ARC_STEP = 5;
+const RECENT_ARC_MAX = 16;
+const RECENT_ARC_PAD = 130;
 const RECENT_CARDS_CSS = [
 ".edu-rcf{position:relative;padding-top:2px}",
-".edu-rcf-scroll{display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;padding:62px calc(50% - 130px) 72px;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
+".edu-rcf-scroll{display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;padding:62px calc(50% - 130px) 170px;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
 ".edu-rcf-scroll::-webkit-scrollbar{display:none}",
 ".edu-rcf-scroll.is-dragging{cursor:grabbing}",
 ".edu-rcf-slot{flex:0 0 198px;width:198px;display:flex;justify-content:center;align-items:flex-end}",
@@ -13759,44 +13767,52 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const [preview, setPreview] = React.useState(null);
   const [editingId, setEditingId] = React.useState("");
   const [scopeDraft, setScopeDraft] = React.useState({});
-  const SLOT_W = 198;
-  const STEP_DEG = 9;
-  const MAX_ANGLE = 33;
-  const PREVIEW_W = 320;
   const timeKey = (item) => String(item.updated_at || "");
   const source = (items || []).slice();
   const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
     .concat(source.filter((item) => !recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a))));
   const idKey = sorted.map((item) => item.id).join("|");
 
+  // 焦点卡片的序号（可为小数）：滚动时连续变化，卡片因此沿圆弧滑行
+  const focusIndex = () => {
+    const scroller = scrollRef.current;
+    if (!scroller) return 0;
+    return (scroller.scrollLeft + RECENT_ARC_PAD - RECENT_SLOT_W / 2) / RECENT_SLOT_W;
+  };
+
   const applyTransforms = () => {
     const scroller = scrollRef.current;
     if (!scroller) return;
     const box = scroller.getBoundingClientRect();
-    const centerX = box.left + box.width / 2;
+    const clientW = scroller.clientWidth;
+    const padLeft = clientW / 2 - RECENT_ARC_PAD;
+    const pivotX = box.left + clientW / 2;
+    const focus = focusIndex();
+    // 圆心在扇形下方：卡片底边中心落在圆上，转角等于圆心角
+    const baseBottomY = box.top + 62 + RECENT_CARD_H;
+    const pivotY = baseBottomY + RECENT_ARC_R;
     const hoverIdx = hoverRef.current;
     slotEls.current.forEach((entry) => {
       if (!entry || !entry.el || !entry.el.firstElementChild) return;
-      const slot = entry.el;
-      const card = slot.firstElementChild;
-      const rect = slot.getBoundingClientRect();
-      const d = (rect.left + rect.width / 2 - centerX) / SLOT_W;
       const idx = entry.idx;
+      const card = entry.el.firstElementChild;
+      const raw = (idx - focus) * RECENT_ARC_STEP;
+      const theta = Math.max(-RECENT_ARC_MAX, Math.min(RECENT_ARC_MAX, raw));
+      const rad = theta * Math.PI / 180;
+      const targetX = pivotX + RECENT_ARC_R * Math.sin(rad);
+      const targetBottomY = pivotY - RECENT_ARC_R * Math.cos(rad);
+      const layoutX = box.left + padLeft + idx * RECENT_SLOT_W + RECENT_SLOT_W / 2 - scroller.scrollLeft;
+      let dx = targetX - layoutX;
+      let dy = targetBottomY - baseBottomY;
+      let rot = theta;
+      let scale = 1 - Math.min(Math.abs(raw) / 42, 1) * 0.14;
       const hovered = idx === hoverIdx;
-      const dist = Math.abs(d);
-      const theta = Math.min(MAX_ANGLE, dist * STEP_DEG);
-      const rot = (d < 0 ? -theta : theta);
-      const scale = 1 - Math.min(dist, 3.4) * 0.055;
-      let dx = 0;
-      let dy = 0;
-      let rotFinal = rot;
-      let scaleFinal = scale;
-      if (hovered) { dy = -30; rotFinal = 0; scaleFinal = 1.07; }
-      else if (hoverIdx >= 0 && Math.abs(idx - hoverIdx) === 1) { dx = (idx < hoverIdx ? -1 : 1) * 16; dy = -6; }
-      else if (hoverIdx >= 0 && Math.abs(idx - hoverIdx) === 2) { dy = -2; }
-      card.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0) rotate(" + rotFinal.toFixed(2) + "deg) scale(" + scaleFinal.toFixed(3) + ")";
-      card.style.zIndex = hovered ? "400" : String(100 - Math.round(dist * 10));
-      card.style.opacity = String(Math.max(0, Math.min(1, dist > 3.4 ? Math.max(0, 1 - (dist - 3.4) * 0.9) : 1)).toFixed(2));
+      if (hovered) { dy -= 32; rot = 0; scale = 1.08; }
+      else if (hoverIdx >= 0 && Math.abs(idx - hoverIdx) === 1) { dx += (idx < hoverIdx ? -1 : 1) * 16; dy -= 4; }
+      card.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0) rotate(" + rot.toFixed(2) + "deg) scale(" + scale.toFixed(3) + ")";
+      card.style.zIndex = hovered ? "400" : String(100 - Math.round(Math.abs(raw) * 4));
+      const fade = Math.max(0, Math.min(1, (RECENT_ARC_MAX + 6 - Math.abs(raw)) / 6));
+      card.style.opacity = String(fade.toFixed(2));
     });
   };
   const schedule = () => {
@@ -13812,13 +13828,11 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (!scroller) return;
     const max = scroller.scrollWidth - scroller.clientWidth;
     if (max <= 0) return;
-    const index = Math.max(0, Math.min(sorted.length - 1, Math.round(scroller.scrollLeft / SLOT_W)));
-    const target = Math.max(0, Math.min(max, index * SLOT_W));
+    const index = Math.max(0, Math.min(sorted.length - 1, Math.round(focusIndex())));
+    const target = Math.max(0, Math.min(max, index * RECENT_SLOT_W - RECENT_ARC_PAD + RECENT_SLOT_W / 2));
     if (Math.abs(scroller.scrollLeft - target) > 1) scroller.scrollTo({ left: target, behavior: smooth === false ? "auto" : "smooth" });
   };
   const runInertia = () => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
     const step = () => {
       const node = scrollRef.current;
       if (!node) { inertiaRef.current = 0; return; }
@@ -13867,7 +13881,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (scroller) {
       // 默认把中间那张卡对到中心：扇形从中间向两侧散开
       const mid = Math.floor(Math.max(0, sorted.length - 1) / 2);
-      scroller.scrollLeft = Math.max(0, mid * SLOT_W + SLOT_W / 2 - 130);
+      scroller.scrollLeft = Math.max(0, mid * RECENT_SLOT_W - RECENT_ARC_PAD + RECENT_SLOT_W / 2);
     }
     setEditingId("");
     setPreview(null);
@@ -13943,9 +13957,9 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const wrect = wrap.getBoundingClientRect();
     // 量卡片本身（带抽起位移），量外层格子会拿到未抬起的旧位置
     const crect = card.getBoundingClientRect();
-    const left = crect.left + crect.width / 2 - wrect.left - PREVIEW_W / 2;
+    const left = crect.left + crect.width / 2 - wrect.left - 160;
     const top = crect.top - wrect.top - 26;
-    setPreview({ item, left: Math.max(4, Math.min(Math.max(4, wrect.width - PREVIEW_W - 4), left)), top: Math.max(-600, top) });
+    setPreview({ item, left: Math.max(4, Math.min(Math.max(4, wrect.width - 324), left)), top: Math.max(-600, top) });
   };
   const schedulePreview = (item, card, idx) => {
     if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
