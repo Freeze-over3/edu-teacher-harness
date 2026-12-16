@@ -13533,7 +13533,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 			".edu-cocreate-step.on .edu-cocreate-step-dot{background:#fff;color:#171717}\n" +
 			".edu-cocreate-step.done{border-color:#d8d8d4;background:#f3f3f0;color:#4b4b47}\n" +
 			".edu-cocreate-step.done .edu-cocreate-step-dot{background:#171717;color:#fff}\n" +
-			".edu-cocreate-setup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.edu-cocreate-setup-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px 14px;margin-top:12px}.edu-cocreate-setup-field:first-child{grid-column:span 2}.edu-cocreate-setup-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;color:#77766f}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{height:34px}.edu-cocreate-setup-field .edu-combo-trigger{height:34px;min-height:34px}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{width:100%;box-sizing:border-box}.edu-cocreate-setup-field small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-cocreate-style-tags{display:flex;flex-wrap:wrap;gap:6px;min-height:38px;align-items:center;padding:8px 10px;border:1px solid var(--edu-line-strong);border-radius:9px;background:var(--edu-paper)}\n" +
+			".edu-cocreate-setup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.edu-cocreate-setup-fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 14px;margin-top:12px}.edu-cocreate-setup-field:first-child{grid-column:span 2}@media (max-width:860px){.edu-cocreate-setup-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.edu-cocreate-setup-field:first-child{grid-column:span 2}}.edu-cocreate-setup-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:11px;color:#77766f}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{height:34px}.edu-cocreate-setup-field .edu-combo-trigger{height:34px;min-height:34px}.edu-cocreate-setup-field .edu-input,.edu-cocreate-setup-field .edu-select{width:100%;box-sizing:border-box}.edu-cocreate-setup-field small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edu-cocreate-style-tags{display:flex;flex-wrap:wrap;gap:6px;min-height:38px;align-items:center;padding:8px 10px;border:1px solid var(--edu-line-strong);border-radius:9px;background:var(--edu-paper)}\n" +
 			".edu-cocreate-setup-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px;padding:12px;border:1px solid #ecece8;border-radius:32px;background:#fafaf8;align-items:end;transition:box-shadow .3s ease,transform .3s cubic-bezier(.22,1,.36,1);transform:translateZ(0)}\n" +
 			".edu-cocreate-setup-option{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:11px;color:#77766f}\n" +
 			".edu-cocreate-setup-option .edu-select,.edu-cocreate-setup-option .edu-input{width:100%;box-sizing:border-box}\n" +
@@ -14062,12 +14062,18 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (!stage) return -1;
     const rect = stage.getBoundingClientRect();
     if (clientY < rect.top - 24 || clientY > rect.bottom + 24) return -1;
-    const size = sizeRef.current;
-    const span = size.radius * Math.sin((RECENT_ARC_MAX * Math.PI) / 180);
-    if (!(span > 1)) return -1;
-    const ratio = Math.max(-1, Math.min(1, (clientX - (rect.left + rect.width / 2)) / span));
-    const theta = (Math.asin(ratio) * 180) / Math.PI;
-    return Math.round(focusRef.current + theta / RECENT_ARC_STEP);
+    // 命中判定：指针必须落在卡牌自身的横向范围内（4px 容差），再取中心最近的一张
+    const cards = Array.prototype.slice.call(stage.querySelectorAll(".edu-rcf-card"));
+    let best = -1;
+    let bestDist = Infinity;
+    for (const card of cards) {
+      if (Number(card.style.opacity || 0) < 0.05) continue;
+      const box = card.getBoundingClientRect();
+      if (clientX < box.left - 4 || clientX > box.right + 4) continue;
+      const dist = Math.abs(clientX - (box.left + box.width / 2));
+      if (dist < bestDist) { bestDist = dist; best = Number(card.getAttribute("data-idx")); }
+    }
+    return best;
   };
 
   const schedulePreview = (item, card, idx) => {
@@ -14138,7 +14144,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const appName = appInfo.name || (hasCourseware ? "浏览器" : "WPS / Word");
     const openTitle = "用" + appName + "打开" + (hasCourseware ? "课件" : "教案");
     return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) cardEls.current.set(item.id, { el: el, idx: idx }); else cardEls.current.delete(item.id); } },
-      h("article", { className: "edu-rcf-card", "data-kind": kind,
+      h("article", { className: "edu-rcf-card", "data-kind": kind, "data-idx": idx,
         onClick: (event) => {
           if (movedRef.current || editing) return;
           const target = event.target;
