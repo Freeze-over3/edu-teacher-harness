@@ -13690,7 +13690,7 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-slot{position:absolute;left:0;top:0;width:0;height:0}",
 ".edu-rcf-stage.is-dragging{cursor:grabbing}",
 ".edu-rcf-card{position:absolute;left:0;top:0;width:var(--rcf-w);height:var(--rcf-h);transform-origin:50% 100%;will-change:transform}",
-".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:100%;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease}",
+".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:100%;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease,transform .24s cubic-bezier(.22,1,.36,1)}",
 ".edu-rcf-card:hover .edu-rcf-face{box-shadow:0 18px 32px rgba(23,23,23,.18),0 0 0 1px #d9d8d2}",
 ".edu-rcf-cover{position:relative;height:var(--rcf-cover);flex:0 0 var(--rcf-cover);padding:10px 11px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
 ".edu-rcf-card[data-kind=\"lesson\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"lesson\"] .edu-rcf-cover{background:linear-gradient(135deg,#fdf6e9 0%,#f4e4c9 60%,#ecd5ae 100%)}",
@@ -13877,16 +13877,21 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       const rad = theta * Math.PI / 180;
       const x = pivotX + size.radius * Math.sin(rad);
       const y = pivotY - size.radius * Math.cos(rad);
-      let dx = 0;
-      let dy = 0;
-      let rot = theta;
-      let scale = 1 - Math.min(Math.abs(raw) / 42, 1) * 0.14;
+      const scale = 1 - Math.min(Math.abs(raw) / 42, 1) * 0.14;
+      const tx = x - size.w / 2;
+      const ty = y - size.h;
+      card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) rotate(" + theta.toFixed(2) + "deg) scale(" + scale.toFixed(3) + ")";
+      // 悬停的抬起/转正/让位放在面片层：带缓动，不会和弧线布局互相拉扯
       const hovered = entry.idx === hoverIdx;
-      if (hovered) { dy = -34; rot = 0; scale = 1.08; }
-      else if (hoverIdx >= 0 && Math.abs(entry.idx - hoverIdx) === 1) { dx = (entry.idx < hoverIdx ? -1 : 1) * 16; dy = -4; }
-      const tx = x - size.w / 2 + dx;
-      const ty = y - size.h + dy;
-      card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) rotate(" + rot.toFixed(2) + "deg) scale(" + scale.toFixed(3) + ")";
+      const near = hoverIdx >= 0 && Math.abs(entry.idx - hoverIdx) === 1;
+      const face = card.firstElementChild;
+      if (face) {
+        const lift = hovered ? -14 : near ? -3 : 0;
+        const shift = near ? (entry.idx < hoverIdx ? -8 : 8) : 0;
+        const counter = hovered ? -theta : 0;
+        const zoom = hovered ? 1.04 : 1;
+        face.style.transform = "translate3d(" + shift.toFixed(1) + "px," + lift.toFixed(1) + "px,0) rotate(" + counter.toFixed(2) + "deg) scale(" + zoom.toFixed(3) + ")";
+      }
       card.style.zIndex = hovered ? "400" : String(100 - Math.round(Math.abs(raw) * 4));
       const fade = Math.max(0, Math.min(1, (RECENT_ARC_MAX - 8 - Math.abs(raw)) / 8));
       card.style.opacity = String(fade.toFixed(2));
@@ -13992,6 +13997,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     setPreview(null);
   };
   const onPointerMove = (event) => {
+    setArcHover(hoverIndexAt(event.clientX, event.clientY));
     const drag = dragRef.current;
     if (!drag) return;
     const dx = event.clientX - drag.startX;
@@ -14009,6 +14015,8 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       schedule();
     }
   };
+  const onPointerLeaveStage = () => { setArcHover(-1); };
+
   const endDrag = () => {
     const drag = dragRef.current;
     if (!drag) return;
@@ -14033,6 +14041,35 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const top = crect.top - wrect.top - 26;
     setPreview({ item, left: Math.max(4, Math.min(Math.max(4, wrect.width - 304), left)), top: Math.max(-600, top) });
   };
+  const setArcHover = (idx) => {
+    const next = idx < 0 ? -1 : Math.max(0, Math.min(count - 1, idx));
+    if (next === hoverRef.current) return;
+    hoverRef.current = next;
+    schedule();
+    if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
+    if (next < 0) { if (preview) setPreview(null); return; }
+    const item = sorted[next];
+    const card = item && cardEls.current.get(item.id) ? cardEls.current.get(item.id).el.firstElementChild : null;
+    if (item && card) {
+      if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = window.setTimeout(() => showPreviewAbove(item, card), 180);
+    }
+  };
+
+  // 指针落在弧线上的哪个卡：按角度换算，不依赖 DOM 的 enter/leave，抬起时也不会抖动
+  const hoverIndexAt = (clientX, clientY) => {
+    const stage = stageRef.current;
+    if (!stage) return -1;
+    const rect = stage.getBoundingClientRect();
+    if (clientY < rect.top - 24 || clientY > rect.bottom + 24) return -1;
+    const size = sizeRef.current;
+    const span = size.radius * Math.sin((RECENT_ARC_MAX * Math.PI) / 180);
+    if (!(span > 1)) return -1;
+    const ratio = Math.max(-1, Math.min(1, (clientX - (rect.left + rect.width / 2)) / span));
+    const theta = (Math.asin(ratio) * 180) / Math.PI;
+    return Math.round(focusRef.current + theta / RECENT_ARC_STEP);
+  };
+
   const schedulePreview = (item, card, idx) => {
     if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
     if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = 0; }
@@ -14102,8 +14139,6 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const openTitle = "用" + appName + "打开" + (hasCourseware ? "课件" : "教案");
     return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) cardEls.current.set(item.id, { el: el, idx: idx }); else cardEls.current.delete(item.id); } },
       h("article", { className: "edu-rcf-card", "data-kind": kind,
-        onMouseEnter: (event) => { if (!editing) schedulePreview(item, event.currentTarget, idx); },
-        onMouseLeave: leaveCard,
         onClick: (event) => {
           if (movedRef.current || editing) return;
           const target = event.target;
@@ -14161,7 +14196,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   };
   return h("div", { className: "edu-rcf", ref: wrapRef, style: wrapStyle },
     h("style", null, RECENT_CARDS_CSS),
-    h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag },
+    h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onPointerLeave: onPointerLeaveStage },
       sorted.map(renderCard)),
     h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
     h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }),
