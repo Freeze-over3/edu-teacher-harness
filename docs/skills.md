@@ -139,6 +139,7 @@ node packages\composition\launch.mjs --dump-config
 |---|---|---|
 | `lesson-plan-coach` | 教案：分轮问答、13 类课型、正式教案十一模块 | 备课共创各节初稿的 system 提示（`_lesson_draft_system`）：完整加载 `SKILL.md` 与 `references/*.md` 全部参考文件，不做字数截断（2026-12-16 起） |
 | `courseware-coach` | 课件：判断层六项必答集、逐页脚本、.pptx 规格 | 暂只登记，未接运行链路（我们产出单文件 HTML） |
+| `primary-html-courseware` | 课件：小学 HTML 课件版式、互动、风格包与质检脚本 | 备课共创课件生成：`_courseware_system()` 完整加载 `SKILL.md`、`references/*.md` 与范例节选；`_build_courseware()` 依次运行 `build_deck.py` → `qa_deck.py` → `qa_render.py`（不合格带原因重试），`_export_courseware_pptx()` 出 PPTX；`EDU_COURSEWARE_SKILL=legacy` 回退旧提示，`EDU_COURSEWARE_RENDER_QA=off` 可关浏览器质检 |
 
 ### 回滚开关（改环境变量后重启本机服务）
 

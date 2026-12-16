@@ -212,7 +212,7 @@ def test_fewer_segments_keep_the_rest_of_the_table(client, monkeypatch):
             return json.dumps([
                 {"text": "这个环节要让学生完成什么动作？", "options": ["先说出依据"]},
             ], ensure_ascii=False)
-        if "请写 2–4 段短初稿" in prompt:
+        if "写作要求：" in prompt:
             return "导入（5 分钟）：抛情境或问题。\n\n探究（10 分钟）：学生动手摆。\n\n收束（5 分钟）：留一个问题。"
         return "已完成。"
 

@@ -261,3 +261,27 @@ python scripts\verify_e2e.py
 - `pytest -q`（services/workbench）：490 个用例全部通过（退出码 0）。
 - `scripts\preflight.ps1 -WithTests`：node --check、check-skills（10/10）、check-client-bundle、check-contract（99 条页面调用）、workbench pytest 通过；center pytest 未通过：workbench venv 缺 `cryptography`（本机依赖环境问题，与本次改动无关）。
 - 临时 A/B 产物：`E:\MSfuture\edu-harness-src\tmp\lesson-ab-20261216-224503\`（A/B docx、文本与 report.json）。
+
+## 2026-12-16 备课生成链路 P0/P1 修复
+
+### 教案 P0
+- **初稿提示重写（`_ai_draft`）**：注入全部课前预设与知识库材料（`_question_material` 提到 5 条×600 字、最多 3000 字）；按节给出两段/结构要求并明确「教师对本节的回答是本节唯一依据，逐条写进正文，不得改写成通用套话」；去掉「2–4 段短初稿、每段不超过三行」；`max_tokens` 1200→4000；`_llm_text` 大输出（max_tokens≥3000）超时 90→240 秒；空回复/异常重试 1 次。
+- **教学过程结构化**：新增 `_ai_process_blocks()` 用 JSON 数组约束生成（`name/minutes/activity`），保留教师回答里全部环节名与分钟数；JSON 失败回退 `_split_process_text()` 逐行解析；`_segment_name` 去掉「一、」「第 1 步」这类序号。
+- **清洗（`_clean_formal_text`）**：去 Markdown 星号/标题/`【标签】`行；含「待核对/待补/请以你手中的教材原文为准」等写作过程提示的句子整句删除，不再静默替换成中性空话。
+- **门禁与体检**：`generate_draft` 对第 4、6 节要求全部问题已回答才生成初稿；第 4 节回答只含「理解/体会/掌握/培养/激发/感受/了解」且无可观察动词时打回 `answer_needs_observable`；`check_lesson` C2 改为比例/数量正则（至少/八成/七成/六成/半数/百分之/N%），C9 改看渲染文本，新增 C10「课标依据有具体内容」。
+- **兜底修复（`_fill_missing_drafts`）**：只补 3–9 节与自定义环节，注入技能规范与预设/材料，结果写入 `draft.blocks`；修复以 `draft.text` 判空导致已有 `blocks` 被误判缺失、全部被兜底稿覆盖的缺陷（本次复测实测触发并修复）；第 2 节课标依据改用课前预设 `standard` + `unit_element`，第 11 节按实际预设生成参考来源。
+
+### 共创问答 P1-B
+- `_question_generation_prompt` 注入全部课前预设、课型、文章类型、课型专属底线与更大知识库材料；标准模式每节固定 2 题（`_question_count`），指导层级只改选项展开详略（L4 不给选项），不再因层级减少必答数。
+
+### 课件 P0-C / P1-A
+- `_courseware_system()` 完整加载 `primary-html-courseware` 正文 + `references/*.md` 全部 9 个参考文件 + 范例节选（5000 字），共 50504 字符；系统提示与 `_slides_valid` 对齐 build/qa 规则（10 种版式、按 kind 页数区间、每页必填 `data-title/data-duration/data-layout/data-notes`、禁 `<script>`/`onclick`、允许 `<style>`）。
+- `_courseware_prompt` 给出课型 kind、学段、课时、课前预设、全部节稿（不再 600 字截断）、`PRESET:` 行与构建约束（总时长、相邻版式不重复、过程演示数量、学段字数、图示/互动）；新增 `_courseware_kind/_courseware_stage/_default_courseware_preset/_parse_courseware_output`，模型选风格包（解析不到按学科默认）。
+- `_build_courseware()` 走技能脚本流水线：`build_deck.py` → `qa_deck.py` → `qa_render.py`（找不到 Edge 跳过），失败把脚本报错反馈给模型重试（最多 4 次）；`_normalize_courseware_durations()` 把每页 `data-duration` 归一化到课型总时长区间/课时（每页 1–9 整数）；`generate_courseware()` 先清旧产物，成功后 `_export_courseware_pptx()` 输出 HTML + PPTX 双件（`kind=pptx`，保留 `html_path/pptx_path/preset/kind_detail/stage`），导出失败降级 HTML 并把原因写入 `pptx_note`；`_pptx_matches_html` 页数校验允许导出脚本追加的答案页/拆帧（PPTX 页数 ≥ HTML 页数）。
+
+### 验证
+
+- `pytest -q`（services/workbench）：502 个用例全部通过（退出码 0）。
+- `scripts\preflight.ps1 -WithTests`：静态四项与 workbench pytest 通过；center pytest 仍因 workbench venv 缺 `cryptography` 未通过（本机依赖环境问题，与本次改动无关）。
+- **教案真实复测**（《背影》，同课题/同回答/同模型 deepseek-flash，关闭思考；`tmp\lesson-p0-ab-20261216-231309`）：7 次模型调用、0 重试、21.4 秒；初稿合计 2375 字、成稿 docx 2612 字；`check_lesson` M1–M4 + C1–C10 全部通过（修复前 C7 失败）；教学过程 7 行「导入 3 / 独处 8 / 对话 6 / 公开 8 / 追问深化 8 / 收束 4 / 机动 8 = 45 分钟」；正文保留「攀、缩、倾」「藤野先生」「46 人 6 组」「至少八成」等教师回答要点，课标依据由 preset 生成不再占位，参考来源按实际预设生成。
+- **课件真实复测**（`tmp\courseware-retest-20261216-232204`）：3 次调用 46.5 秒；`preset=editorial`、`kind=lesson`、`stage=high`；`build_deck`/`qa_deck`/`qa_render`/`export_pptx` 全部通过，产出 HTML 67.8 KB（60.2 K 字符；14 页、10 种版式、讲稿均值 57 字、5 个互动按钮）+ PPTX 2.1 MB（`kind=pptx` 两件交付）；模型偶发超总时长/单页字数时由脚本拦截反馈重试，总时长再由归一化兜底。

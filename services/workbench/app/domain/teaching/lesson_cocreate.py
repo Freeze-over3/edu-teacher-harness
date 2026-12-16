@@ -187,21 +187,33 @@ def _detect_course_type(settings: Settings | None, subject: str, grade: str, top
     return _guess_course_type(subject, topic)
 
 
+def _preset_summary(state: dict, exclude: tuple[str, ...] = ()) -> str:
+    """把教师已填的课前预设整理成提示词文本，空值和占位值不进入提示。"""
+    lines = []
+    for preset in state.get("presets") or []:
+        key = str((preset or {}).get("key") or "")
+        value = str((preset or {}).get("value") or "").strip()
+        if key in exclude or not value or value in ("未填写", "待定课题"):
+            continue
+        lines.append("%s：%s" % ((preset or {}).get("label") or key, value))
+    return "\n".join(lines) or "（未填写）"
+
+
 def _question_material(db: Database | None, topic: str) -> str:
-    """从本机知识库检索本课课文原文/摘录，供问题生成限定范围。"""
+    """从本机知识库检索本课课文原文/摘录，供问题与初稿限定范围。"""
     if db is None:
         return ""
     try:
         from app.domain import knowledge
-        hits = knowledge.search_local(db, topic, limit=3)
+        hits = knowledge.search_local(db, topic, limit=5)
     except Exception:
         return ""
     parts = []
     for hit in hits or []:
         excerpt = str((hit or {}).get("excerpt") or "").strip()
         if excerpt:
-            parts.append(excerpt[:300])
-    return "\n".join(parts)[:900]
+            parts.append(excerpt[:600])
+    return "\n".join(parts)[:3000]
 
 
 def _question_generation_prompt(state: dict, section: dict, material: str, count: int) -> str:
@@ -210,19 +222,24 @@ def _question_generation_prompt(state: dict, section: dict, material: str, count
         str(question["answer"]["text"]) for question in section.get("questions") or [] if question.get("answer")
     ) or "（尚未回答）"
     material_text = material or ("（%s）" % NO_EXCERPT_NOTE)
+    course_type = str(meta.get("course_type") or "叙事类现代文")
+    bottom_line = COURSE_TYPE_BOTTOM_LINES.get(course_type, "按课型常规底线提问")
     return (
-        "学科：%s\n年级：%s\n课题：《%s》\n教材版本：%s\n当前环节：%s（第 %s 节）\n环节目的：%s\n"
-        "教师已答内容：%s\n本课课文原文或摘录：\n%s\n\n"
-        "请只围绕本课《%s》与上述材料，生成 %d 个备课问题。硬约束：\n"
+        "学科：%s\n年级：%s\n课题：《%s》\n教材版本：%s\n课型：%s\n文章类型（文体）：%s\n课时：%s 分钟\n"
+        "课前预设：\n%s\n当前环节：%s（第 %s 节）\n环节目的：%s\n"
+        "教师已答内容：%s\n本课课文原文或摘录：\n%s\n"
+        "课型专属底线：%s\n\n"
+        "请只围绕本课《%s》与上述材料，生成 %d 个备课问题，其中至少 1 个落到本课型专属底线或学生具体动作。硬约束：\n"
         "1. 只允许围绕本课课题与课文；\n"
         "2. 不得出现其他课文的人物、情节、地点、诗句、专有名词；\n"
         "3. 禁止编造原文句子；\n"
-        "4. 问题要短、可判断、落到学生动作。\n"
+        "4. 问题要短、可判断、落到学生课堂动作或取舍判断，不要出通用模板题。\n"
         "只输出 JSON 数组：[{\"text\":\"...\",\"options\":[\"...\",\"...\"]}]，options 2–3 个。"
     ) % (
         meta.get("subject") or "", meta.get("grade") or "", meta.get("topic") or "", meta.get("textbook") or "",
+        meta.get("lesson_type") or "新授", course_type, meta.get("duration_min") or 45, _preset_summary(state),
         section.get("name") or "", section.get("id"), section.get("purpose") or "按本环节常规目标提问",
-        answers, material_text, meta.get("topic") or "", count,
+        answers, material_text, bottom_line, meta.get("topic") or "", count,
     )
 
 
@@ -358,12 +375,11 @@ def _preset_records(payload: dict) -> list[dict]:
 
 
 def _question_count(state: dict) -> int:
-    layer = int(state.get("meta", {}).get("layer") or 1)
     mode = str(state.get("meta", {}).get("mode") or "standard")
     if mode == "quick":
         return 1
-    # 每节最多 3 个问题；层级越高问得越少，且每题只调用一次模型。
-    return min({1: 3, 2: 2, 3: 1, 4: 1}.get(layer, 2), 3)
+    # 指导层级只调节选项展开详略，不减少必答问题数量：标准模式每节固定 2 题。
+    return 2
 
 
 def _option_values(options: list, layer: int) -> list[str]:
@@ -900,9 +916,11 @@ def _segment_label(index: int, name: str, minutes: int) -> str:
 
 
 def _segment_name(text: str) -> str:
-    """从一段文字里取环节名：取第一个冒号或括号之前的部分。"""
-    head = re.split(r"[：:（(]", str(text or "").strip(), 1)[0].strip()
+    """从一段文字里取环节名：取第一个冒号或括号之前的部分，并去掉序号。「一、导入」→「导入」。"""
+    head = re.split(r"[：:（(]", str(text or "").strip(), maxsplit=1)[0].strip()
     head = re.sub(r"\s*\d+\s*分钟\s*$", "", head).strip()
+    head = re.sub(r"^(?:[一二三四五六七八九十百]+|\d+)\s*[、.．]\s*", "", head).strip()
+    head = re.sub(r"^第\s*(?:[一二三四五六七八九十百]+|\d+)\s*(?:环节|步)?\s*", "", head).strip()
     return head[:12]
 
 
@@ -1058,7 +1076,8 @@ def _llm_text(settings: Settings, system: str, prompt: str, max_tokens: int = 16
         data=body, method="POST",
         headers={"Content-Type": "application/json", "x-api-key": settings.token or "", "anthropic-version": "2023-06-01", "x-edu-data-class": "private"},
     )
-    with urllib.request.urlopen(request, timeout=90) as response:
+    timeout = 240 if int(max_tokens or 0) >= 3000 else 120
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         payload = json.loads(response.read() or b"{}")
     text = "".join(str(block.get("text") or "") for block in payload.get("content") or [] if isinstance(block, dict)).strip()
     if not text:
@@ -1147,29 +1166,79 @@ def _lesson_draft_system() -> str:
     return _skill_text("lesson-plan-coach", _lesson_skill_reference_files())
 
 
+COURSEWARE_PRESETS = ("candy", "chalk", "nature", "paper", "picturebook", "craft", "editorial", "studio", "noir", "bloom")
+COURSEWARE_LAYOUTS = ("c", "lr", "host", "rhost", "tb", "bt", "rows2", "cards3", "cards4", "quad")
+COURSEWARE_KIND_MIN_PAGES = {"lesson": 8, "exercise": 5, "review": 5, "micro": 3, "card": 1}
+COURSEWARE_KIND_MAX_PAGES = {"lesson": 26, "exercise": 24, "review": 22, "micro": 12, "card": 4}
+COURSEWARE_KIND_TOTAL_RANGES = {"lesson": (25, 50), "exercise": (15, 50), "review": (15, 45), "micro": (3, 20), "card": (1, 15)}
+COURSEWARE_REFERENCE_PRIORITY = (
+    "references/layouts-and-props.md",
+    "references/teaching-patterns.md",
+    "references/interactions.md",
+    "references/design-language.md",
+    "references/design-systems.md",
+    "references/qa-checklist.md",
+    "references/html-architecture.md",
+    "references/questioning.md",
+    "references/export-pptx.md",
+)
+
+
+def _courseware_reference_files() -> tuple[str, ...]:
+    """返回 primary-html-courseware 的全部参考文件：优先表在前，其余 .md 按文件名补上。"""
+    names = list(COURSEWARE_REFERENCE_PRIORITY)
+    root = _lesson_skill_dir("primary-html-courseware")
+    if root is not None:
+        for path in sorted((root / "references").glob("*.md")):
+            rel = "references/" + path.name
+            if rel not in names:
+                names.append(rel)
+    return tuple(names)
+
+
 def _courseware_system() -> str:
-    """课件系统提示：把 primary-html-courseware 的版式与设计规范喂给模型。"""
+    """课件系统提示：完整加载 primary-html-courseware 的正文、全部 references 与范例节选。"""
     if os.environ.get("EDU_COURSEWARE_SKILL", "").strip().lower() in ("legacy", "off", "0"):
         return COURSEWARE_SYSTEM
-    skill = _skill_text("primary-html-courseware", ("references/layouts-and-props.md", "references/design-language.md"))
+    skill = _skill_text("primary-html-courseware", _courseware_reference_files())
     if not skill:
         return COURSEWARE_SYSTEM
-    return COURSEWARE_SYSTEM + "\n\n【技能规范：必须逐条遵守，版式与类名只能取下列清单】\n" + skill
+    sample = ""
+    root = _lesson_skill_dir("primary-html-courseware")
+    if root is not None:
+        path = root / "assets" / "samples" / "分数-片段.html"
+        if path.is_file():
+            try:
+                sample = "\n\n## 范例节选（assets/samples/分数-片段.html，只学结构与写法）\n" + path.read_text(encoding="utf-8")[:5000]
+            except OSError:
+                sample = ""
+    return COURSEWARE_SYSTEM + "\n\n【技能规范：以下步骤、版式、道具与硬性约束必须逐条遵守】\n" + skill + sample
 
 
-def _slides_valid(slides: str) -> tuple[bool, str]:
-    """课件片段的最低校验：页数、页型、讲稿备注、禁止内联样式。"""
-    pages = slides.count("<section")
-    if pages < 6:
-        return False, "页数不足（%d 页，至少 6 页）" % pages
-    if "<style" in slides or "<script" in slides:
-        return False, "页面里不允许出现 <style>/<script>"
-    if "data-notes" not in slides:
-        return False, "每页必须带 data-notes 讲稿"
-    allowed = {"c", "hero", "cards3", "cards4", "rows2", "quad", "tb", "bt", "lr", "host", "rhost"}
-    for value in re.findall(r'data-layout="([^"]+)"', slides):
-        if value not in allowed:
-            return False, "出现了未定义的版式：%s" % value
+def _slides_valid(slides: str, kind: str = "lesson") -> tuple[bool, str]:
+    """课件片段的准入校验：页数区间、页属性、版式白名单、禁止脚本。"""
+    lower = COURSEWARE_KIND_MIN_PAGES.get(kind, 8)
+    upper = COURSEWARE_KIND_MAX_PAGES.get(kind, 26)
+    pages = len(re.findall(r"<section\b", slides))
+    if pages < lower:
+        return False, "页数不足（%d 页，%s至少 %d 页）" % (pages, kind, lower)
+    if pages > upper:
+        return False, "页数过多（%d 页，%s最多 %d 页）" % (pages, kind, upper)
+    if "<script" in slides.lower():
+        return False, "页面里不允许出现 <script>"
+    if "onclick" in slides.lower():
+        return False, "页面里不允许出现 onclick"
+    sections = re.findall(r"<section\b.*?</section>", slides, re.S)
+    if len(sections) != pages:
+        return False, "有页面缺少 </section> 闭合"
+    for index, section in enumerate(sections):
+        head = section[:section.find(">") + 1]
+        for attr in ("data-title", "data-duration", "data-layout", "data-notes"):
+            if attr + '="' not in head:
+                return False, "第 %d 页缺少 %s" % (index + 1, attr)
+        match = re.search(r'data-layout="([^"]+)"', head)
+        if not match or match.group(1) not in COURSEWARE_LAYOUTS:
+            return False, "第 %d 页出现了未定义的版式：%s" % (index + 1, match.group(1) if match else "")
     return True, ""
 def _json_pairs(text: str) -> dict:
     """从可能被截断的 JSON 文本里捞出已经完整的 "键": "值" 对（模型输出超长时仍能救回前面的小节）。"""
@@ -1185,12 +1254,12 @@ def _json_pairs(text: str) -> dict:
     return pairs
 
 
-def _fill_chunk(settings: Settings, prefix: str, listing: str) -> dict:
+def _fill_chunk(settings: Settings, prefix: str, listing: str, system: str = "") -> dict:
     """一个批次一次模型调用；JSON 不完整时先按完整键值救回，仍为空则要求更简短重试一次。"""
     for attempt in range(2):
         ask = listing if attempt == 0 else (listing + chr(10) + "上一版输出被截断，请更简短：每节写 1–2 句完整的话，句子必须写完。")
         try:
-            raw = _llm_text(settings, "你是备课共创助手。只输出 JSON 对象，不要代码围栏与解释。", prefix + chr(10) + ask, 2600)
+            raw = _llm_text(settings, system or "你是备课共创助手。只输出 JSON 对象，不要代码围栏与解释。", prefix + chr(10) + ask, 3500)
         except Exception:
             continue
         text = str(raw or "").strip()
@@ -1212,32 +1281,44 @@ def _fill_chunk(settings: Settings, prefix: str, listing: str) -> dict:
     return {}
 
 
-def _fill_missing_drafts(settings: Settings, state: dict) -> int:
-    """跳过环节的兜底：对没有初稿的小节分批补齐通用内容（不编造课标与原文）。
+def _fill_missing_drafts(settings: Settings, state: dict, db: Database | None = None) -> int:
+    """未写或跳过环节的兜底：按技能规范分批补齐可直接进入教案的正文（不编造课标与原文）。
 
-    一次全发会把 11 个小节挤进同一次输出，模型写到一半被 max_tokens 截断，
-    整批 JSON 报废，教师就得不到任何兜底内容；因此按 4 节一批，并要求每节不超过 120 字。
+    只补 3–9 节与自定义环节；基本信息、课标依据、教学反思、参考来源由程序/教师输入生成，不交给模型补写。
     """
     if _lesson_skill_disabled():
         return 0
-    sections = [s for s in (state.get("sections") or []) if s.get("kind") != "teacher"]
-    missing = [s for s in sections if not str((s.get("draft") or {}).get("text") or "").strip()]
+    sections = [
+        section for section in (state.get("sections") or [])
+        if (int(section.get("id") or 0) in FLOW_IDS or section.get("custom")) and section.get("kind") != "teacher"
+    ]
+    def has_draft(section: dict) -> bool:
+        draft = section.get("draft") or {}
+        if str(draft.get("text") or "").strip():
+            return True
+        return any(str(block.get("text") or "").strip() for block in draft.get("blocks") or [])
+    missing = [s for s in sections if not has_draft(s)]
     if not missing:
         return 0
     meta = state.get("meta") or {}
-    prefix = ("课题：%s；学段学科：%s %s；课型：%s；课时：%s 分钟。"
-              "下面这些小节教师没有逐条回答，请按该学段学科的通用做法，为每一节写 1–3 句能直接放进教案的内容："
-              "写清这一节该有什么、怎么做，不给空话；每节 80–160 字，必须写成完整的句子，不要写到一半停下；"
-              "涉及课标条文、课文原句时用不依赖原文的中性说法（例如「结合课文相关语句」「按课程标准相关要求」），"
-              "不要写「待核对」「待补」「待定」这类占位提示，正文里不要出现任何符号或表情。"
+    topic = str(meta.get("topic") or "")
+    material = _question_material(db, topic) or ("（%s）" % NO_EXCERPT_NOTE)
+    prefix = ("课题：《%s》；学段学科：%s %s；课型：%s；课时：%s 分钟。\n"
+              "课前预设：\n%s\n本课课文原文或摘录：\n%s\n"
+              "下面这些小节教师没有逐条回答或已跳过，请按技能规范为每一节写 120–300 字可直接放进正式教案的正文："
+              "写清这一节该有什么、怎么做，给出可执行的课堂动作或判断标准；每节写成完整句子，不要写到一半停下；"
+              "不编造课标条文与课文原句，没有原文依据时用不依赖具体原句的表述（例如「结合课文相关语句」）；"
+              "正文不要 Markdown、不要符号或表情，不要写「待核对」「待补」等过程提示或对教师说的话。"
               "只返回 JSON 对象，键为小节编号字符串，值为该节正文，不要解释。") % (
-                  meta.get("topic"), meta.get("grade"), meta.get("subject"),
-                  meta.get("lesson_type") or "新授", meta.get("duration_min") or 45)
+                  topic, meta.get("grade"), meta.get("subject"),
+                  meta.get("lesson_type") or "新授", meta.get("duration_min") or 45,
+                  _preset_summary(state), material)
+    system = "你是备课共创助手。只输出 JSON 对象，不要代码围栏与解释。\n\n" + _lesson_draft_system()
     filled = 0
     for start in range(0, len(missing), 4):
         chunk = missing[start:start + 4]
         listing = chr(10).join("%s. %s" % (s.get("id"), s.get("name")) for s in chunk)
-        data = _fill_chunk(settings, prefix, listing)
+        data = _fill_chunk(settings, prefix, listing, system)
         for section in chunk:
             value = data.get(str(section.get("id")))
             if not isinstance(value, str) or not value.strip():
@@ -1246,6 +1327,7 @@ def _fill_missing_drafts(settings: Settings, state: dict) -> int:
             if not value:
                 continue
             draft = section.get("draft") or {}
+            draft["blocks"] = [{"id": "b%d_fb" % int(section["id"]), "text": value.strip(), "evidence_ids": ["preset"]}]
             draft["text"] = value.strip()
             draft["generated_at"] = now_iso()
             draft["source"] = "fallback"
@@ -1254,25 +1336,141 @@ def _fill_missing_drafts(settings: Settings, state: dict) -> int:
     return filled
 
 
-def _ai_draft(settings: Settings, state: dict, section: dict) -> str:
+def _split_process_text(text: str) -> list[str]:
+    """把教学过程初稿拆成逐环节段落：一行一个环节，或一段里连写多个「环节名（N 分钟）：」。"""
+    value = str(text or "").strip()
+    if not value:
+        return []
+    header = re.compile(r"(?:[一二三四五六七八九十]+|\d+)\s*[、.．]?\s*[\u4e00-\u9fffA-Za-z]{1,10}\s*[（(]\s*(?:预计用时[:：]?\s*)?\d+\s*分钟\s*[)）]\s*[:：]")
+    parts: list[str] = []
+    for line in [item.strip() for item in re.split(r"\r?\n+", value) if item.strip()]:
+        matches = list(header.finditer(line))
+        if len(matches) <= 1:
+            parts.append(line)
+            continue
+        for index, match in enumerate(matches):
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(line)
+            chunk = line[match.start():end].strip(" ；;，,。")
+            if chunk:
+                parts.append(chunk)
+    return parts
+
+
+def _ai_draft(settings: Settings, state: dict, section: dict, db: Database | None = None) -> str:
+    meta = state.get("meta") or {}
+    sid = int(section.get("id") or 0)
     answers = "\n".join(q["answer"]["text"] for q in section.get("questions", []) if q.get("answer"))
-    base_system = "你是备课共创助手。先问后写、每段带依据、不编造课标和课文。只输出本节初稿正文，不要标题，不要解释过程。"
+    base_system = (
+        "你是备课共创助手。严格按所给技能规范写作：先问后写、每段带依据、不编造课标与课文。"
+        "只输出本节可以直接放进正式教案的正文，不要标题、不要 Markdown（不要 **、#、列表符号、代码围栏）、不要解释写作过程，"
+        "不要出现「待核对」「待补」「待时间表定稿」「请以你手中的教材原文为准」这类过程提示或对教师说的话。"
+    )
     coach = _lesson_draft_system()
     system = (coach + chr(10) + chr(10) + base_system) if coach else base_system
-    prompt = "文体：%s\n课型：%s\n课题：%s\n年级：%s\n本节：%s\n教师回答：\n%s\n请写 2–4 段短初稿，每段不超过三行；信息不足时用中性过渡句，不编造课标与课文细节。" % (
-        state["meta"].get("course_type"), state["meta"].get("lesson_type"), state["meta"].get("topic"), state["meta"].get("grade"), section.get("name"), answers or "（尚未回答）")
-    if not answers.strip():
-        prompt += (
-            "\n教师暂未回答：请按该学段学科与课型的通用做法直接写出可用初稿，不要留空；"
-            "涉及课标条文与课文原句一律写「课文原文待核对」，不得编造。"
-        )
-    if int(section.get("id") or 0) == 6:
-        prompt += "\n教学过程按环节分段：每段写「环节名（X 分钟）：这一环节学生做什么、教师做什么」，环节 3–6 个，各环节时间相加等于 %d 分钟。" % int(state["meta"].get("duration_min") or 45)
+    material = _question_material(db, str(meta.get("topic") or ""))
+    material_text = material or ("（%s）" % NO_EXCERPT_NOTE)
+    lines = [
+        "课题：《%s》" % (meta.get("topic") or ""),
+        "学段年级：%s" % (meta.get("grade") or ""),
+        "学科：%s" % (meta.get("subject") or ""),
+        "课型：%s" % (meta.get("lesson_type") or "新授"),
+        "文章类型（文体）：%s" % (meta.get("course_type") or "叙事类现代文"),
+        "课时：%s 分钟" % (meta.get("duration_min") or 45),
+        "本节：%s（第 %s 节）" % (section.get("name") or "", sid),
+        "课前预设（教师已确认）：",
+        _preset_summary(state),
+        "教师对本节的回答：",
+        answers or "（尚未回答）",
+        "本课课文原文或摘录：",
+        material_text,
+    ]
+    lines.insert(0, "写作依据：下面「教师对本节的回答」是本节唯一依据，必须把回答里的具体动词、课文细节、环节名、分钟数、句式、比例逐条写进正文，不得改写成通用套话。")
+    if sid == 3:
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段只写教材位置与前后联系；第二段只写学情判断（本班学生卡在哪一步）。必须使用教师回答里的单元、课文位置和学生卡点，两段不能重复，不要编号或小标题，总字数 250–500 字。")
+    elif sid == 4:
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写可观察教学目标（动词必须是圈出、说出、写出、比较等看得见的动作）；第二段写判断标准（必须带比例/数量与句式要求）。必须使用教师回答中的具体数字、动词与细节，不要改成通用说法，不要编号，总字数 200–450 字。")
+    elif sid == 5:
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段只写教学重点，第二段只写教学难点与突破办法；两段不能重复，必须使用教师回答里的具体动词和细节，不要编号。")
+    elif sid == 6:
+        lines.append("写作要求：请把教师回答里的教学过程整理成逐行环节稿：一行一个环节，格式固定为「环节名（N 分钟）：这一环节学生做什么、教师做什么、怎么评价」，必须用阿拉伯数字分钟数；保留教师回答里每个环节名称和分钟数，不得合并、删减或新增；所有环节分钟数相加等于 %s 分钟；不要总述句、不要 Markdown、不要编号。" % int(meta.get("duration_min") or 45))
+    elif sid == 7:
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写出口题与判断标准，第二段写课堂评价证据的收集方式；必须保留教师回答里的具体题目、比例与做法，两段不能重复，不要编号。")
+    elif sid == 8:
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写板书版面结构，第二段写教师写什么、学生补写什么；必须使用教师回答里的分区和词句，两段不能重复，不要编号。")
+    elif sid == 9:
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写基础/提升/拓展三层作业，第二段写作业反馈方式；必须保留教师回答里的具体任务与时长，两段不能重复，不要编号。")
+    else:
+        lines.append("写作要求：分 2–5 个完整段落，段间空行；把教师回答和课前预设转化成可直接放进正式教案的正文（总字数 250–700 字），不要 Markdown 或写作过程提示。")
     style = state.get("inherited_style") or {}
     if style:
-        prompt += "\n参考教师已归档风格：动词=%s；判断标准=%s；追问=%s；取舍=%s；结构=%s。不要照抄内容，只沿用这种写法。" % (
-            "、".join(style.get("verbs") or []), style.get("measure"), style.get("question"), style.get("cut"), style.get("structure"))
-    return _llm_text(settings, system, prompt, 1200)
+        lines.append("参考教师已归档风格：动词=%s；判断标准=%s；追问=%s；取舍=%s；结构=%s。不要照抄内容，只沿用这种写法。" % (
+            "、".join(style.get("verbs") or []), style.get("measure"), style.get("question"), style.get("cut"), style.get("structure")))
+    prompt = "\n".join(lines)
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            text = str(_llm_text(settings, system, prompt, 4000) or "").strip()
+            if text:
+                return text
+            last_error = RuntimeError("模型没有返回内容")
+        except Exception as exc:
+            last_error = exc
+        if attempt == 0:
+            prompt = prompt + "\n\n上一次没有返回完整正文，请直接输出本节正文，不要解释或复述要求。"
+    raise last_error or RuntimeError("模型没有返回内容")
+
+
+def _ai_process_blocks(settings: Settings, state: dict, section: dict, db: Database | None = None) -> list[dict]:
+    """教学过程单独用 JSON 约束生成：避免模型把多个环节写成一段，导致时间账与表格错乱。"""
+    meta = state.get("meta") or {}
+    duration = int(meta.get("duration_min") or 45)
+    answers = "\n".join(q["answer"]["text"] for q in section.get("questions", []) if q.get("answer"))
+    base_system = ("你是备课共创助手。只输出 JSON 数组，不要代码围栏、Markdown 或解释。"
+                   "每项固定字段 name（环节名）、minutes（整数分钟）、activity（这一环节学生做什么、教师做什么、怎么评价，完整 1–2 句）。")
+    coach = _lesson_draft_system()
+    system = (coach + "\n\n" + base_system) if coach else base_system
+    prompt = (
+        "课题：《%s》；学段年级：%s；学科：%s；课型：%s；课时：%s 分钟。\n"
+        "教师对本节的回答：\n%s\n\n"
+        "请把教师回答里的教学过程完整整理成按顺序的环节数组。硬约束：\n"
+        "1. 保留教师回答里出现的每个环节名称和分钟数，不得合并、删减或新增教师未确定的环节；\n"
+        "2. 所有环节 minutes 相加必须等于 %s 分钟；\n"
+        "3. activity 必须写这一环节学生做什么、教师做什么、怎么评价，保留教师回答里的具体动作和预案；\n"
+        "4. 只输出 JSON 数组，如 [{\"name\":\"导入\",\"minutes\":3,\"activity\":\"...\"}]，不要解释。"
+    ) % (meta.get("topic") or "", meta.get("grade") or "", meta.get("subject") or "", meta.get("lesson_type") or "新授", duration, answers or "（尚未回答）", duration)
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            raw = str(_llm_text(settings, system, prompt, 4000) or "").strip()
+            match = re.search(r"\[.*\]", raw, re.S)
+            if not match:
+                raise ValueError("没有返回 JSON 数组")
+            items = json.loads(match.group(0))
+            blocks: list[dict] = []
+            for item in (items[:12] if isinstance(items, list) else []):
+                if not isinstance(item, dict):
+                    continue
+                name = _text(item.get("name"), 20)
+                try:
+                    minutes = int(item.get("minutes") or item.get("duration_min") or 0)
+                except (TypeError, ValueError):
+                    minutes = 0
+                activity = str(item.get("activity") or item.get("text") or "").strip()
+                if not name or minutes <= 0 or not activity:
+                    continue
+                line = "%s（%d 分钟）：%s" % (name, minutes, activity)
+                line = _clean_formal_text(_repair_cut_text(line))
+                if not line:
+                    continue
+                blocks.append({"id": "b6_%d" % (len(blocks) + 1), "text": line[:1800],
+                               "name": name, "duration_min": minutes, "evidence_ids": []})
+            if blocks:
+                return blocks
+            raise ValueError("环节数组为空")
+        except Exception as exc:
+            last_error = exc
+            prompt = prompt + "\n\n上一次输出无法解析，请只输出符合要求的 JSON 数组，不要解释。"
+    raise last_error or RuntimeError("模型没有返回合规教学环节")
 
 
 def _ai_feedback(settings: Settings, state: dict, section: dict, feedback: str) -> dict | None:
@@ -1292,23 +1490,49 @@ def generate_draft(db: Database, lesson_id: str, sid: int, expected_revision: in
     if int(sid) in AUTO_SECTION_IDS:
         raise BadRequest("前两节由系统自动完成，不需要生成初稿", code="section_auto")
     section = _section_by_id(state, sid)
-    if not section.get("questions") or not any(q.get("answer") for q in section["questions"]):
+    questions = section.get("questions") or []
+    if not questions or not any(q.get("answer") for q in questions):
         raise BadRequest("先回答至少一个问题，再生成初稿", code="answer_required")
+    if int(sid) in (4, 6) and not all(q.get("answer") for q in questions):
+        raise BadRequest("先回答本节全部问题，再生成初稿", code="answer_required")
+    if int(sid) == 4:
+        combined_answers = " ".join(str((q.get("answer") or {}).get("text") or "") for q in questions)
+        vague = ("理解", "体会", "掌握", "培养", "激发", "感受", "了解")
+        if any(word in combined_answers for word in vague) and not any(word in combined_answers for word in OBSERVABLE):
+            raise BadRequest("教学目标请换成可观察的动词（如圈出、说出、写出、比较），再生成初稿", code="answer_needs_observable")
     blocks, evidence = _draft_blocks(section, state)
     if use_ai and settings is not None:
         try:
-            ai_text = _ai_draft(settings, state, section)
-            paragraphs = [part.strip() for part in re.split(r"\n{2,}", ai_text) if part.strip()]
-            if paragraphs:
-                blocks = []
-                for index, part in enumerate(paragraphs[:6]):
-                    block = {"id": "b%d_%d" % (int(sid), index + 1), "text": part[:600], "evidence_ids": [item["id"] for item in evidence] or ["preset"]}
-                    if int(sid) == 6:
-                        # 教学过程按环节记：环节名与时间估计跟着初稿段落一起存。
-                        block["name"] = _segment_name(block["text"])
-                        block["duration_min"] = _segment_minutes(block["text"])
-                    blocks.append(block)
-                section["ai"] = {"used": True, "model": "center"}
+            if int(sid) == 6:
+                new_blocks: list[dict] = []
+                try:
+                    new_blocks = _ai_process_blocks(settings, state, section, db)
+                except Exception:
+                    ai_text = _clean_formal_text(_ai_draft(settings, state, section, db))
+                    for index, part in enumerate(_split_process_text(ai_text)[:12]):
+                        text = _repair_cut_text(part.strip()[:1800])
+                        if not text:
+                            continue
+                        new_blocks.append({"id": "b6_%d" % (index + 1), "text": text,
+                                           "evidence_ids": [item["id"] for item in evidence] or ["preset"],
+                                           "name": _segment_name(text), "duration_min": _segment_minutes(text)})
+                if new_blocks:
+                    blocks = new_blocks
+                    section["ai"] = {"used": True, "model": "center"}
+            else:
+                ai_text = _clean_formal_text(_ai_draft(settings, state, section, db))
+                paragraphs = [part.strip() for part in re.split(r"\n+", ai_text) if part.strip()]
+                if paragraphs:
+                    new_blocks = []
+                    for index, part in enumerate(paragraphs[:12]):
+                        text = _repair_cut_text(part.strip()[:1800])
+                        if not text:
+                            continue
+                        new_blocks.append({"id": "b%d_%d" % (int(sid), index + 1), "text": text,
+                                           "evidence_ids": [item["id"] for item in evidence] or ["preset"]})
+                    if new_blocks:
+                        blocks = new_blocks
+                        section["ai"] = {"used": True, "model": "center"}
         except Exception as exc:
             section["ai"] = {"used": False, "error": type(exc).__name__}
     previous = (section.get("draft") or {}).get("blocks") or []
@@ -1701,7 +1925,7 @@ def check_lesson(state: dict) -> list[dict]:
     text6 = _section_text(state, 6)
     text7 = _section_text(state, 7)
     c1 = any(word in text4 for word in OBSERVABLE)
-    c2 = bool(re.search(r"(至少|八成|七成|六成|半数|%|句|处|个|条|分钟|字)", text4 + text7))
+    c2 = bool(re.search(r"(至少\s*\d*|八成|七成|六成|半数|百分之|\d+\s*%)", text4 + text7))
     c3 = bool(re.search("|".join(INDEPENDENT), text6))
     c4_match = re.search(r"教师开口(?:合计)?\s*(\d+)\s*分钟", text6)
     c4_value = int(c4_match.group(1)) if c4_match else 8
@@ -1715,8 +1939,10 @@ def check_lesson(state: dict) -> list[dict]:
     course_type = state["meta"].get("course_type") or "叙事类现代文"
     keywords = COURSE_TYPE_KEYWORDS.get(course_type, ())
     c8 = any(word in text6 + text7 + _section_text(state, 9) for word in keywords)
-    text11 = _section_text(state, 11)
+    text11 = "\n".join(_section_content(state, 11))
     c9 = ("出处" in text11) or ("KB" in text11) or ("参考来源" in text11)
+    text2 = "\n".join(_section_content(state, 2))
+    c10 = bool(text2.strip()) and "本课对应的课标条目与出处" not in text2 and "相应要求确定" not in text2
     mandatory = [
         ("M1", "教学目标有内容", _structure_ready(state, 4), "建议先完成教学目标，再生成教案", "建议写出这节课学生要完成的可观察动作"),
         ("M2", "教学过程有内容", _structure_ready(state, 6), "建议先完成教学过程，再生成教案", "建议写清环节、学生动作和教师动作"),
@@ -1733,6 +1959,7 @@ def check_lesson(state: dict) -> list[dict]:
         ("C7", "时间合计 = 课时", c7, "建议按课时重排，当前合计 %d 分钟，课时 %d 分钟" % (timeline_total, duration), "建议 3+5+3+10+10+5+9=45"),
         ("C8", "课型专属底线", c8, "建议补上「%s」的课型底线" % COURSE_TYPE_BOTTOM_LINES.get(course_type, "课型底线"), "建议按课型加一条可检查的追问或动作"),
         ("C9", "引用有出处", c9, "建议给课标/课文引用补出处标记", "建议在参考来源里写出课标原文与课文的出处"),
+        ("C10", "课标依据有具体内容", c10, "建议先在课前预设「课标依据」里填写本课对应条目", "建议写出课标条目或依据来源，不留占位句"),
     ]
     result = [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix, "mandatory": True, "optional": False} for rule, title, ok, message, fix in mandatory]
     result += [{"rule": rule, "title": title, "status": "pass" if ok else "fail", "message": message, "fix": fix, "mandatory": False, "optional": True} for rule, title, ok, message, fix in checks]
@@ -1933,42 +2160,46 @@ _EMOJI_RE = re.compile(
     "\U0001f000-\U0001faff]"
 )
 
-# 正式教案里不允许出现"待核对/待补"这类写作过程提示：换成不依赖原文的中性说法。
-_PLACEHOLDER_REPLACEMENTS = (
-    ("课文原文待核对", "课文相关语句"),
-    ("课文原句待核对", "课文相关语句"),
-    ("原文待核对", "课文相关语句"),
-    ("课标条文待核对", "课程标准相关要求"),
-    ("课标条文待补", "课程标准相关要求"),
-    ("课标依据待核对", "课程标准相关要求"),
-    ("待核对", ""),
-    ("待确认", ""),
-    ("待补充", ""),
-    ("待补写", ""),
-    ("待补", ""),
-    ("待定", ""),
+# 写作过程提示（待核对/待补/对教师说话）不进入正式教案；整句删除，不做含糊替换。
+_PROCESS_TRACE_MARKERS = (
+    "待核对", "待确认", "待补充", "待补写", "待补", "待定",
+    "待时间表", "待与单元要素", "此处不预填", "暂不写入本稿",
+    "请以你手中", "以你手中的教材原文为准",
 )
+_MARKDOWN_HEADING_RE = re.compile(r"(?m)^[ \t]{0,3}#{1,6}[ \t]*")
+_MARKDOWN_LABEL_LINE_RE = re.compile(r"(?m)^[ \t]*【[^】\r\n]{1,16}[ \t]*】[ \t]*(?:\r?\n|$)")
 _PAREN_PLACEHOLDER_RE = re.compile(r"[（(]\s*(?:待[核对补充写认确]*|此处|略)\s*[)）]")
 _DUP_PUNCT_RE = re.compile(r"([，。；：、])\1+")
 _LEAD_PUNCT_RE = re.compile(r"^[，。；：、,.;:]+")
 _TERMINAL_CHARS = "。！？…；!?;"
 
 
-def _clean_formal_text(text: str) -> str:
-    """去掉正文里的 emoji、警示符号和"待核对/待补"类占位提示。
+def _drop_process_sentences(value: str) -> str:
+    """整句丢弃含「待核对/待补/请以你手中原文为准」等写作过程痕迹的句子。"""
+    pieces = re.split(r"(?<=[。！？!?；;])", value)
+    kept = [
+        piece for piece in pieces
+        if piece.strip() and not any(marker in piece for marker in _PROCESS_TRACE_MARKERS)
+    ]
+    return "".join(kept).strip()
 
-    导出物是正式教案：技能规范要求不出现 ⚠️ 一类提示符、不出现写作过程痕迹，
-    所以这里只做"去提示"，不改写教师认可的内容本身。
+
+def _clean_formal_text(text: str) -> str:
+    """去掉正文里的 emoji、Markdown 标记、警示符号与写作过程痕迹。
+
+    导出物是正式教案：技能规范要求不出现 ⚠️ 一类提示符、不出现写作过程痕迹；
+    含「待核对/待补/请以你手中的教材原文为准」等提示的句子整句删除，不改成另一种含糊表述。
     """
     value = str(text or "")
     if not value.strip():
         return ""
     value = value.replace("\u200b", "").replace("\u00a0", " ")
     value = _EMOJI_RE.sub("", value)
+    value = _MARKDOWN_HEADING_RE.sub("", value)
+    value = _MARKDOWN_LABEL_LINE_RE.sub("", value)
+    value = value.replace("**", "").replace("__", "").replace("`", "")
+    value = _drop_process_sentences(value)
     value = _PAREN_PLACEHOLDER_RE.sub("", value)
-    for old, new in _PLACEHOLDER_REPLACEMENTS:
-        if old in value:
-            value = value.replace(old, new)
     value = re.sub(r"[ \t]{2,}", " ", value)
     value = _DUP_PUNCT_RE.sub(r"\1", value)
     value = _LEAD_PUNCT_RE.sub("", value.strip())
@@ -2043,16 +2274,37 @@ def _is_placeholder(value: str) -> bool:
     return bool(re.match(r"^(请|填写|点击|此处|输入|内容|（|\()", text) or re.fullmatch(r"[_\-—\s]+", text))
 
 
+def _reference_summary(state: dict) -> list[str]:
+    """参考来源如实列出教师提供的预设/问答依据，不写没有用过的来源。"""
+    presets = {str(p.get("key") or ""): str(p.get("value") or "").strip() for p in state.get("presets") or []}
+    lines = ["参考来源：教师课前预设与逐节问答。"]
+    details = []
+    for key, label in (("textbook", "教材版本"), ("unit", "单元与课次"), ("standard", "课标依据"), ("text_source", "课文原文获取方式")):
+        value = presets.get(key)
+        if value and value not in ("未填写", "待定课题"):
+            details.append("%s：%s" % (label, value))
+    if details:
+        lines.append("依据：" + "；".join(details) + "。")
+    return lines
+
+
 def _section_content(state: dict, sid: int) -> list[str]:
     meta = state["meta"]
     section_state = _section_by_id(state, sid)
-    if section_state.get("status") == "skipped" and sid in GENERIC_SECTION_TEXT:
-        return [GENERIC_SECTION_TEXT[sid]]
     if sid == 1:
         return ["%s：%s" % (preset["label"], preset["value"]) for preset in state["presets"]]
     if sid == 2:
-        text = _section_text(state, 2)
-        return [text or "课标依据：本课对应的课标条目与出处。"]
+        text = _section_text(state, 2).strip()
+        if text and "本课对应的课标条目与出处" not in text and "（待补）" not in text:
+            return [text]
+        presets = {str(p.get("key") or ""): str(p.get("value") or "").strip() for p in state.get("presets") or []}
+        standard = presets.get("standard") or ""
+        if standard and standard not in ("未填写", "待定课题"):
+            extra = presets.get("unit_element") or ""
+            if extra and extra not in ("未填写", "待定课题"):
+                return ["课标依据：%s；单元语文要素：%s。" % (standard, extra)]
+            return ["课标依据：%s。" % standard]
+        return ["课标依据：依据本课所在学段学科课程标准相应要求确定。"]
     if sid == 6:
         lines = _process_segment_lines(state)
         if lines:
@@ -2060,12 +2312,15 @@ def _section_content(state: dict, sid: int) -> list[str]:
     if sid == 10:
         return [((state.get("reflection") or {}).get("text") or "（课后补写）")]
     if sid == 11:
-        return ["参考来源：教师回答、学情数据、知识库与常规教法。"]
+        return _reference_summary(state)
     section = _section_by_id(state, sid)
     blocks = ((section.get("draft") or {}).get("blocks") or [])
     content = [str(block.get("text") or "") for block in blocks if str(block.get("text") or "").strip()]
-    # 取舍理由是备课过程中的判断记录：正式教案里不写它（技能规范禁止写作过程痕迹）。
-    return content or ["（待补）"]
+    if content:
+        return content
+    if section_state.get("status") == "skipped" and sid in GENERIC_SECTION_TEXT:
+        return [GENERIC_SECTION_TEXT[sid]]
+    return ["（待补）"]
 
 
 def _insert_paragraph_after(paragraph, text: str, style=None):
@@ -2596,7 +2851,7 @@ def _template_row_from_state(state: dict):
 def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, override: bool = False, override_reason: str = "", settings: Settings | None = None) -> tuple[dict, Path]:
     state = load_lesson(db, lesson_id)
     if settings is not None and not state.get("generating"):
-        if _fill_missing_drafts(settings, state):
+        if _fill_missing_drafts(settings, state, db):
             _persist(db, state)
     checks = check_lesson(state)
     failed = [item for item in checks if item["status"] == "fail"]
@@ -2678,43 +2933,163 @@ def _courseware_skill_dir() -> Path | None:
     return None
 
 
+COURSEWARE_KIND_LABELS = {"lesson": "新授课", "exercise": "习题讲评", "review": "复习课", "micro": "微课模块", "card": "单页练习"}
+COURSEWARE_KIND_HINTS = {
+    "lesson": "新授课：8–26 页（常用 14–18 页），总时长 25–50 分钟；封面、目标、情境、新授演示、练习、小结、收尾齐全；难点必须过程化（data-timeline）。",
+    "exercise": "习题讲评：5–24 页，总时长 15–50 分钟；一页一题、错因可视化，含错因归纳、变式与收尾。",
+    "review": "复习课：5–22 页，总时长 15–45 分钟；知识网、易错点、综合练、收尾。",
+    "micro": "微课模块：3–12 页，总时长 3–20 分钟；只讲一件事，含引入、讲解演示、一个练习、收尾。",
+    "card": "单页练习：1–4 页，总时长 1–15 分钟；题面与答案揭示。",
+}
 COURSEWARE_SYSTEM = (
-    "你是小学课堂课件排版助手。只输出幻灯片 HTML 片段，不要解释、不要代码围栏。规则必须严格遵守："
-    "1) 每页一个 <section class=\"sl\" data-layout=\"版式\" data-notes=\"讲稿\">…</section>；"
-    "2) 页内结构固定为 <header class=\"hd\"><span class=\"kicker\">学段 · 学科 · 环节</span><span class=\"grow\"></span></header>、"
-    "   <div class=\"bd 版式\">正文</div>、<footer class=\"ft\"><span class=\"note\">一句话结论</span></footer>；"
-    "3) 版式只能取这些值：c（封面/居中）、hero（大图大结论）、cards3/cards4（三/四张卡）、rows2（两行对照）、"
-    "   quad（四宫格）、tb（表格）、bt（上方题+下方提示）、lr（左右对照）、host/rhost（左/右主材料+侧栏）；"
-    "4) 正文只准用这些类：card 卡片、lead 副标题、note 结论、chip 标签、badge 徽标、goals/goal 目标、checks 清单、"
-    "   mini 小卡、footnote 小字、frac 分数、big 强调数字、mark 标记、rule 分隔、acc 重点、pri 主色、grow 撑开、"
-    "   inline 横排、center-all 居中、dim 次要、tight 紧凑、stack 竖排；不要自造类名，不要写 CSS；"
-    "5) 6-16 页，第一页 data-layout=\"c\"，最后一页小结；每页正文不超过 3 行文字量，要点不超过 4 条；中文、短句、面向三年级；"
-    "6) 尽量安排 2-3 页课堂动作（可选，不要为了凑数量减少页数或简化结构），只能用外壳支持的形式：<button class=\"chip\" data-toggle>看提示</button>（折叠）、"
-    "   <button class=\"chip\" data-pick data-ok>选项</button>（选择）、<div data-steps>…<button data-step-next>下一步</button></div>（分步）、"
-    "   <button class=\"chip\" data-timer-btn>计时</button>、<button class=\"chip\" data-roll-call>抽人</button>；不要写其他脚本或 onclick。"
-    "参考这一页的写法（只学结构，不照抄内容）："
-    "<section class=\"sl\" data-layout=\"c\" data-notes=\"先看屏幕上的月饼，猜一猜这节课要研究什么。\">"
-    "<header class=\"hd\"><span class=\"kicker\">数学 · 三年级上册</span><span class=\"grow\"></span></header>"
-    "<div class=\"bd c\"><div class=\"center-all\"><h1>分数的初步认识</h1><p class=\"lead\">把一个月饼，分给你和我</p></div></div>"
-    "<footer class=\"ft\"><span class=\"note\">今天只学一件事：把一个东西平均分，再用数说出其中的一份</span></footer></section>"
+    "你是小学课堂课件排版助手。只输出 primary-html-courseware 技能要求的课件片段（HTML），不要解释、不要代码围栏。"
+    "输出格式：可选一段 <style>…</style>（只放本课特有样式，不能有 {{ }} 或外链），随后若干 "
+    "<section class=\"sl\" data-layout=\"版式\" data-title=\"页标题\" data-duration=\"1-9 的整数\" data-notes=\"讲稿 40–120 字\">…</section>。"
+    "不要输出 <script>、onclick、外链、<img>、<iframe>。版式只能取 c / lr / host / rhost / tb / bt / rows2 / cards3 / cards4 / quad；"
+    "每页必须有 <header class=\"hd\"> 与 <div class=\"bd 版式\">，版式类必须和 data-layout 一致；页标题不超过对应学段上限（低 12 / 中 14 / 高 16 字），"
+    "正文页身字数不超过学段上限（低 34 / 中 60 / 高 80 字，建议再留余量）。封面/结束页 header 里只放 .kicker，标题用页身 h1；其余页 h2 写在 header 里；"
+    "每页一个结论、一个视觉锚点（道具）与一个课堂动作；讲稿写进 data-notes（40–120 字，写做什么、追问什么、几分钟）；"
+    "全篇至少 4 种版式，相邻两页不得同版式；新授课必须有至少 1 页 data-timeline 过程演示；互动只用技能规定的 data-toggle/data-pick/data-steps/data-timer-btn/data-roll-call。"
+    "页面上不写「按 →」「点击下一页」等操作说明；不使用泛化空话，用教案里的真实情境、例题与术语。"
 )
+
+
+def _courseware_kind(meta: dict) -> str:
+    text = " ".join(str(meta.get(key) or "") for key in ("lesson_type", "mode"))
+    if "复习" in text or "review" in text:
+        return "review"
+    if any(word in text for word in ("习题", "讲评", "试卷", "exercise")):
+        return "exercise"
+    if "微课" in text or "micro" in text:
+        return "micro"
+    if "单页" in text or "card" in text:
+        return "card"
+    return "lesson"
+
+
+def _courseware_stage(meta: dict) -> str:
+    grade = str(meta.get("grade") or "")
+    if re.search(r"[一二]年级", grade):
+        return "low"
+    if re.search(r"[五六七八九]年级", grade) or "初中" in grade:
+        return "high"
+    return "mid"
+
+
+def _default_courseware_preset(meta: dict) -> str:
+    subject = str(meta.get("subject") or "")
+    course_type = str(meta.get("course_type") or "")
+    if subject in ("数学", "信息科技", "信息技术"):
+        return "studio"
+    if subject == "语文":
+        if any(word in course_type for word in ("古诗词", "文言文")):
+            return "paper"
+        if any(word in course_type for word in ("写作", "名著阅读")):
+            return "picturebook"
+        return "editorial"
+    if subject in ("科学", "体育", "体育与健康"):
+        return "nature"
+    if subject in ("美术", "音乐", "劳动"):
+        return "bloom"
+    if subject in ("历史", "地理", "道德与法治", "政治"):
+        return "editorial"
+    return "studio"
+
+
 def _courseware_prompt(state: dict) -> str:
     meta = state.get("meta") or {}
+    kind = _courseware_kind(meta)
     lines = [
         "课题：" + str(meta.get("topic") or ""),
-        "学段学科：" + " ".join([str(meta.get("grade") or ""), str(meta.get("subject") or "")]).strip(),
-        "课型：" + str(meta.get("lesson_type") or "新授") + "，课时 " + str(meta.get("duration_min") or 45) + " 分钟",
-        "把下面已定稿的各环节改写成课件页，不要重新设计教学流程，只做呈现：",
+        "学段年级：" + str(meta.get("grade") or ""),
+        "学科：" + str(meta.get("subject") or ""),
+        "课型（skill kind）：%s（%s）" % (kind, COURSEWARE_KIND_LABELS.get(kind, "")),
+        "课时：" + str(meta.get("duration_min") or 45) + " 分钟",
+        "文章类型（文体）：" + str(meta.get("course_type") or ""),
+        "课型规范：" + COURSEWARE_KIND_HINTS.get(kind, ""),
+        "课前预设：\n" + _preset_summary(state),
+        "把下面已定稿的各环节改写成课件页（不要重新设计教学流程，只做呈现；教学内容取自下面的定稿）：",
     ]
     for section in state.get("sections") or []:
+        name = str(section.get("name") or "")
+        if name in ("基本信息", "教学反思", "参考来源"):
+            continue
         draft = section.get("draft") or {}
-        text = str(draft.get("text") or "").strip()
+        blocks = draft.get("blocks") or []
+        text = "\n".join(str(block.get("text") or "").strip() for block in blocks if str(block.get("text") or "").strip())
+        if not text:
+            text = str(draft.get("text") or "").strip()
         if not text:
             continue
-        lines.append("【" + str(section.get("name") or ("第 %s 节" % section.get("id"))) + "】")
-        lines.append(text[:600])
-    lines.append("要求：每页一个结论；要点不超过 4 条、每条不超过 24 字；至少 3 页带课堂动作（提问/示例/练习）；最后一页是小结。")
+        lines.append("【" + (name or ("第 %s 节" % section.get("id"))) + "】")
+        lines.append(text[:2400])
+    lines.append(
+        "输出要求（必须逐条遵守，构建与质检脚本会校验）：\n"
+        "0. 先单独一行输出风格包：PRESET: <candy|chalk|nature|paper|picturebook|craft|editorial|studio|noir|bloom>（按内容气质选；低年级避开 editorial/noir，高年级避开 bloom）；\n"
+        "1. 然后输出可选的 <style>…</style> 和若干 <section class=\"sl\" data-layout=\"版式\" data-title=\"页标题\" data-duration=\"每页分钟 1-9 的整数\" data-notes=\"讲稿 40-120 字\">…</section>；\n"
+        "2. 每页必须有 <header class=\"hd\"> 与 <div class=\"bd 版式\">（版式与 data-layout 相同），页脚 <footer class=\"ft\"> 可选；封面/结束页 header 只放 .kicker，标题用页身 h1，其余页 h2 写在 header；\n"
+        "3. 页数与总时长按上面的课型规范：新授课建议 12–14 页（8–26 页内均可），每页 data-duration 是 1–9 的整数，全篇 data-duration 相加必须严格控制在 课时内（新授课 25–50 分钟，当前课时 " + str(meta.get("duration_min") or 45) + " 分钟，建议多数页 2–3 分钟、写前先逐页加一遍，全篇不要超过 50 分钟、也不要少于 25 分钟）；版式只用 10 种白名单类，全篇至少 4 种版式且严格相邻不重复（连续两页包括两个 c 一律不合格，建议按 c → lr → cards3 → host → rows2 → quad → bt → cards4 → rhost → tb 轮换，先排好每页版式再写内容）；过程演示写在页身 .bd 上（如 <div class=\"bd host\" data-timeline=\"3\">…<p class=\"tl-step\">0 / 3</p></div>，每页一个 data-timeline），数量不少于 页数÷6 四舍五入（12–14 页至少 2 页，至少 1 页）；\n"
+        "4. 每页一个结论、一个视觉锚点（用 kit 的 .bar/.pie/.sq/.numline/.obj/.frac 等道具，整页不能只有文字），至少 2 页带课堂动作（data-toggle / data-pick / data-steps / data-timer-btn / data-roll-call）；\n"
+        "5. 不用 <script>、onclick、外链、<img>、<iframe>；正文每页字数严格按学段上限（低 34 / 中 60 / 高 80 字），建议控制在 低 30 / 中 55 / 高 70 字以内，写完逐页数一遍 .bd 内可见文字；每页至少放一个 kit 道具/图示（.bar/.pie/.sq/.numline/.obj/.frac/.card/.mini 等）避免纯文字页；不要写「按 →」「点击下一页」等操作说明。"
+    )
     return "\n".join(lines)
+
+
+def _normalize_courseware_durations(fragment: str, kind: str, duration_min: int) -> str:
+    """按课型总时长区间与课时归一化每页 data-duration（保持每页 1–9 的整数，合计等于课时）。"""
+    lo, hi = COURSEWARE_KIND_TOTAL_RANGES.get(kind, (25, 50))
+    sections = re.findall(r"<section\b.*?</section>", fragment, re.S)
+    if not sections:
+        return fragment
+    durations: list[int] = []
+    for section in sections:
+        head = section[:section.find(">") + 1]
+        match = re.search(r'data-duration="(\d+)"', head)
+        durations.append(int(match.group(1)) if match else 1)
+    target = int(duration_min or 45)
+    target = max(lo, min(hi, target))
+    target = max(len(sections), min(9 * len(sections), target))
+    current = sum(durations) or len(durations)
+    if current != target:
+        scaled = [max(1, min(9, int(round(value * target / float(current))))) for value in durations]
+        diff = target - sum(scaled)
+        index = 0
+        guard = 20 * len(scaled) + 40
+        while diff != 0 and guard > 0:
+            slot = index % len(scaled)
+            if diff > 0 and scaled[slot] < 9:
+                scaled[slot] += 1
+                diff -= 1
+            elif diff < 0 and scaled[slot] > 1:
+                scaled[slot] -= 1
+                diff += 1
+            index += 1
+            guard -= 1
+        durations = scaled
+    out = fragment
+    for section, minutes in zip(sections, durations):
+        updated = re.sub(r'data-duration="\d+"', 'data-duration="%d"' % minutes, section, count=1)
+        out = out.replace(section, updated, 1)
+    return out
+
+
+def _parse_courseware_output(text: str) -> tuple[str, str, str]:
+    """从模型回复解析 PRESET 行与课件片段：返回 (preset, fragment, error)。"""
+    raw = str(text or "").strip()
+    preset = ""
+    match = re.search(r"(?im)^\s*(?:PRESET|风格包)\s*[:：]\s*([a-zA-Z]+)\s*$", raw)
+    if match:
+        candidate = match.group(1).strip().lower()
+        if candidate in COURSEWARE_PRESETS:
+            preset = candidate
+        raw = (raw[:match.start()] + raw[match.end():]).strip()
+    start = raw.find("<section")
+    end = raw.rfind("</section>")
+    if start < 0 or end < start:
+        return preset, "", "没有返回 <section> 页面"
+    styles = re.findall(r"<style\b[^>]*>.*?</style>", raw[:start], re.S | re.I)
+    fragment = ("\n".join(styles).strip() + "\n" if styles else "") + raw[start:end + len("</section>")]
+    return preset, fragment, ""
 
 
 def _pptx_matches_html(pptx_path: Path, html_path: Path) -> tuple[bool, str]:
@@ -2739,8 +3114,9 @@ def _pptx_matches_html(pptx_path: Path, html_path: Path) -> tuple[bool, str]:
         return False, "导出文件无法解析（" + type(exc).__name__ + "）"
     if not slides:
         return False, "导出文件没有页面"
-    if expected and len(slides) != expected:
-        return False, "页数不符（HTML %d 页，PPTX %d 页）" % (expected, len(slides))
+    if expected and len(slides) < expected:
+        # 导出脚本会为带「看答案/选择」按钮的页面追加答案页（默认开），所以 PPTX 页数 ≥ HTML 页数。
+        return False, "页数不足（HTML %d 页，PPTX %d 页）" % (expected, len(slides))
     pictures = 0
     notes = 0
     for slide in slides:
@@ -2795,33 +3171,109 @@ def _export_courseware_pptx(assets: Path, html_path: Path) -> tuple[Path | None,
         return None, reason
     return out, ""
 
-def _courseware_slides(settings: Settings, state: dict) -> str:
-    """调模型生成课件片段；不合格时带原因重试一次。"""
+def _run_courseware_script(script: Path, args: list[str], timeout: int = 180) -> tuple[int, str]:
+    """运行技能自带脚本，返回 (退出码, 合并输出)；不抛异常，交给调用方决定重试或降级。"""
+    if not script.is_file():
+        return -1, "缺少脚本：" + script.name
+    try:
+        done = subprocess.run(
+            [sys.executable, str(script)] + args,
+            capture_output=True, timeout=timeout, check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return -1, "运行中断（" + type(exc).__name__ + "）"
+    chunks = []
+    for stream in (done.stdout, done.stderr):
+        if stream:
+            chunks.append(stream.decode("utf-8", "replace"))
+    output = "\n".join(chunk.strip() for chunk in chunks if chunk and chunk.strip())
+    return int(done.returncode or 0), output
+
+
+def _script_feedback(code: int, output: str, fallback: str) -> str:
+    text = str(output or "").strip()
+    if len(text) > 700:
+        text = text[-700:]
+    return (fallback + "：" + text) if text else fallback
+
+
+def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: Path) -> tuple[str, str, str, str]:
+    """生成片段并跑技能脚本（build_deck → qa_deck → qa_render），不合格带原因重试。
+
+    返回 (html_path, preset, kind, stage)；全部尝试失败抛 BadRequest。
+    """
+    meta = state.get("meta") or {}
+    kind = _courseware_kind(meta)
+    stage = _courseware_stage(meta)
+    default_preset = _default_courseware_preset(meta)
     system = _courseware_system()
     prompt = _courseware_prompt(state)
+    scripts = assets.parent / "scripts"
+    fragment_path = temp_html.with_suffix(".fragment.html")
+    title = str(meta.get("topic") or "课件")
+    subject = str(meta.get("subject") or "")
+    grade = str(meta.get("grade") or "")
     last = ""
-    for _attempt in range(3):
-        raw = _llm_text(settings, system, prompt, 6000)
-        text = str(raw or '')
-        start = text.find("<section")
-        end = text.rfind("</section>")
-        if start < 0 or end < start:
-            last = "没有返回 <section> 页面"
-        else:
-            slides = text[start:end + len("</section>")]
-            ok, reason = _slides_valid(slides)
-            if ok:
-                return slides
-            last = reason
-        prompt = prompt + "\n\n上一次输出不合格：" + last + "。请严格按规则重写，只输出 <section> 片段，不要解释。"
+    try:
+        for attempt in range(4):
+            raw = _llm_text(settings, system, prompt, 8000)
+            preset, fragment, parse_error = _parse_courseware_output(raw)
+            preset = preset or default_preset
+            if not fragment:
+                last = parse_error or "没有返回 <section> 页面"
+            else:
+                ok, reason = _slides_valid(fragment, kind)
+                if not ok:
+                    last = reason
+                else:
+                    fragment = _normalize_courseware_durations(fragment, kind, int(meta.get("duration_min") or 45))
+                    fragment_path.write_text(fragment, encoding="utf-8")
+                    if temp_html.exists():
+                        try:
+                            temp_html.unlink()
+                        except OSError:
+                            pass
+                    build_args = [
+                        str(fragment_path), "--title", title, "--subject", subject, "--grade", grade,
+                        "--preset", preset, "--stage", stage, "--kind", kind,
+                        "--out", str(temp_html), "--assets", str(assets),
+                    ]
+                    code, output = _run_courseware_script(scripts / "build_deck.py", build_args, timeout=90)
+                    if code != 0 or not temp_html.is_file() or temp_html.stat().st_size == 0:
+                        last = _script_feedback(code, output, "课件构建未通过")
+                    else:
+                        code, output = _run_courseware_script(
+                            scripts / "qa_deck.py", [str(temp_html), "--stage", stage, "--kind", kind], timeout=90)
+                        if code != 0:
+                            last = _script_feedback(code, output, "课件结构质检未通过")
+                        else:
+                            render_code, render_output = 0, ""
+                            if os.environ.get("EDU_COURSEWARE_RENDER_QA", "").strip().lower() not in ("off", "0", "false"):
+                                render_code, render_output = _run_courseware_script(
+                                    scripts / "qa_render.py", [str(temp_html)], timeout=180)
+                            if render_code == 3 and "找不到 Edge/Chrome" in render_output:
+                                render_code = 0
+                            if render_code != 0:
+                                last = _script_feedback(render_code, render_output, "课件浏览器质检未通过")
+                            else:
+                                return str(temp_html), preset, kind, stage
+            if attempt + 1 < 4:
+                prompt = prompt + "\n\n上一次输出不合格：" + last + "。请逐条修正（页数、总时长、相邻两页不得同版式、过程演示数量、讲稿长度），重新输出完整片段（保留 PRESET 行），不要解释。"
+    finally:
+        if fragment_path.exists():
+            try:
+                fragment_path.unlink()
+            except OSError:
+                pass
     raise BadRequest("模型没有返回合规课件页面（" + last + "），请重试", code="courseware_empty")
 
+
 def generate_courseware(db: Database, settings: Settings | None, documents_dir: Path, lesson_id: str) -> tuple[dict, Path]:
-    """课件：后台调模型 + skill 的外壳与样式，产出可离线放映的单文件 HTML（不起会话）。"""
+    """课件：调模型 + 技能构建/质检流水线，产出可离线放映的 HTML 与配套 PPTX。"""
     state = load_lesson(db, lesson_id)
     meta = state.get("meta") or {}
     if settings is not None and not state.get("generating"):
-        if _fill_missing_drafts(settings, state):
+        if _fill_missing_drafts(settings, state, db):
             _persist(db, state)
     assets = _courseware_skill_dir()
     if assets is None:
@@ -2835,54 +3287,59 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
     state["generating_at"] = now_iso()
     state["output"] = {}
     _persist(db, state)
+    out_dir = Path(documents_dir) / "lesson-cocreate"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^\w\u4e00-\u9fff-]+", "_", str(meta.get("topic") or ""))[:40] or "lesson"
+    path = out_dir / ("《" + safe + "》课件.html")
+    temp_html = out_dir / ("《" + safe + "》课件.part.html")
+    if temp_html.exists():
+        try:
+            temp_html.unlink()
+        except OSError:
+            pass
     try:
-        slides = _courseware_slides(settings, state)
+        built_html, preset, kind, stage = _build_courseware(settings, state, assets, temp_html)
+        os.replace(built_html, path)
     except BadRequest:
+        if temp_html.exists():
+            try:
+                temp_html.unlink()
+            except OSError:
+                pass
         state["generating"] = False
         state.pop("generating_at", None)
         _persist(db, state)
         raise
     except Exception as failure:
+        if temp_html.exists():
+            try:
+                temp_html.unlink()
+            except OSError:
+                pass
         state["generating"] = False
         state.pop("generating_at", None)
         _persist(db, state)
         # 把真实原因（异常类型+消息）带出去，别让前端只看到笼统的「生成失败」
         raise BadRequest("课件生成失败：" + type(failure).__name__ + "：" + str(failure)[:160], code="courseware_failed") from None
-    shell = (assets / "shell.html").read_text(encoding="utf-8")
-    html = (shell
-            .replace("{{PRESET}}", "studio")
-            .replace("{{STAGE}}", "mid")
-            .replace("{{TITLE}}", str(meta.get("topic") or "课件"))
-            .replace("{{NAMES}}", "")
-            .replace("{{KIT_CSS}}", (assets / "kit.css").read_text(encoding="utf-8"))
-            .replace("{{KIT_JS}}", (assets / "kit.js").read_text(encoding="utf-8"))
-            .replace("{{DECK_CSS}}", "")
-            .replace("{{DECK_JS}}", "")
-            .replace("{{SLIDES}}", slides))
-    out_dir = Path(documents_dir) / "lesson-cocreate"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    safe = re.sub(r"[^\w\u4e00-\u9fff-]+", "_", str(meta.get("topic") or ""))[:40] or "lesson"
-    path = out_dir / ("《" + safe + "》课件.html")
-    tmp_path = path.with_suffix(".html.part")
-    tmp_path.write_text(html, encoding="utf-8")
-    os.replace(tmp_path, path)
+    pptx_path, pptx_note = _export_courseware_pptx(assets, path)
     state["status"] = "done"
     state["generating"] = False
     state.pop("generating_at", None)
-    # 课件只交付 HTML：省掉 Edge 逐页截图拼 PPTX 的那一到两分钟，直接双击用浏览器放映。
-    stale = path.with_suffix(".pptx")
-    if stale.exists():
-        try:
-            stale.unlink()
-        except OSError:
-            pass
-    state["output"] = {"filename": path.name, "path": str(path),
-                       "kind": "html",
-                       "html_filename": path.name, "html_path": str(path),
-                       "pptx_filename": "",
-                       "pptx_note": "课件以网页交付，用浏览器打开即可放映",
-                       "checks_failed": [], "override": False}
-    _append_event(state, "html_generated", {"file": path.name})
+    if pptx_path is not None:
+        state["output"] = {"filename": pptx_path.name, "path": str(pptx_path), "kind": "pptx",
+                           "html_filename": path.name, "html_path": str(path),
+                           "pptx_filename": pptx_path.name, "pptx_path": str(pptx_path),
+                           "pptx_note": "", "preset": preset, "kind_detail": kind, "stage": stage,
+                           "checks_failed": [], "override": False}
+        _append_event(state, "pptx_generated", {"file": pptx_path.name, "html": path.name, "preset": preset})
+    else:
+        state["output"] = {"filename": path.name, "path": str(path), "kind": "html",
+                           "html_filename": path.name, "html_path": str(path),
+                           "pptx_filename": "",
+                           "pptx_note": pptx_note or "课件以网页交付，用浏览器打开即可放映",
+                           "preset": preset, "kind_detail": kind, "stage": stage,
+                           "checks_failed": [], "override": False}
+        _append_event(state, "html_generated", {"file": path.name, "preset": preset})
     _persist(db, state)
     return state, path
 

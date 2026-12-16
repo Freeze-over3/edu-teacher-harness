@@ -21,7 +21,7 @@ def fake_model(monkeypatch):
                 {"text": "这个环节想让学生完成什么可观察的动作？", "options": ["先说出依据再下判断", "圈出关键句再回答"]},
                 {"text": "你希望看到什么证据，判断这个环节完成？", "options": ["能说出依据句", "能独立完成练习"]},
             ], ensure_ascii=False)
-        if "请写 2–4 段短初稿" in prompt:
+        if "写作要求：" in prompt:
             return "第一段：学生先独立圈画。\n\n第二段：教师只追问依据。"
         if "请按四段要求分析" in prompt:
             return json.dumps({
