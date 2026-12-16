@@ -3142,16 +3142,16 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 /* 逐节共创：去掉最右侧滚动条 */
 .edu-page.is-cocreate .edu-body:has(.edu-cocreate-layout){display:flex;flex-direction:column;overflow:hidden;max-width:none;width:100%;padding:16px 24px 22px}
 .edu-page.is-cocreate .edu-body:has(.edu-cocreate-layout)>div{flex:1 1 auto;min-height:0;display:flex}
-.edu-page.is-cocreate .edu-cocreate{flex:1 1 auto;min-width:0;max-width:none;width:100%;margin:0;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;padding:0;gap:10px}
+.edu-page.is-cocreate .edu-cocreate{flex:1 1 auto;min-width:0;max-width:none;width:100%;margin:0;min-height:0;height:auto;overflow:visible;padding:0;gap:10px}
 .edu-page.is-cocreate .edu-cocreate-head{flex:0 0 auto}
 .edu-page.is-cocreate .edu-cocreate-layout{flex:1 1 auto;min-height:0;height:auto}
 .edu-page.is-cocreate .edu-cocreate-chat,.edu-page.is-cocreate .edu-cocreate-board{height:100%;min-height:0}
 .edu-page.is-cocreate .edu-cocreate-chat-list{max-height:none;flex:1 1 auto;min-height:0;overflow-y:auto}
 .edu-page.is-cocreate .edu-cocreate-board-body{flex:1 1 auto;min-height:0;overflow-y:auto}
 .edu-page.is-cocreate .edu-body::-webkit-scrollbar{display:none;width:0;height:0}
-.edu-page.is-cocreate .edu-cocreate{scrollbar-width:thin;-ms-overflow-style:thin}
+
 /* 逐节共创（有看板布局）时列高固定、内部各自滚动；开始备课页（只有表单与卡牌）允许整列滚动 */
-.edu-page.is-cocreate .edu-cocreate:has(.edu-cocreate-layout){overflow:hidden}
+.edu-page.is-cocreate .edu-cocreate:has(.edu-cocreate-layout){height:100%;overflow:hidden}
 /* 通知中心：隐藏最右侧滚动条（仍可滚动） */
 .edu-page.is-notify .edu-body{scrollbar-width:none;-ms-overflow-style:none}
 .edu-page.is-notify .edu-body::-webkit-scrollbar{display:none;width:0;height:0}
@@ -13673,7 +13673,7 @@ function orderChatMessages(list) {
 		/* 生成提示放模块级：切页、切环节都不丢，生成完成后回来仍能看到结果 */
 
 const RECENT_ELEMENT_COLS = [["workflow", "工作流"], ["format", "教案格式"], ["style", "教学风格"]];
-// 扇形几何：卡片底边中心落在同一条圆弧上，滑动时沿弧线移动；尺寸按可用高度自适应
+// 扇形几何：卡片底边中心落在同一条圆弧上，底边始终指向虚拟圆心；滚动沿这条轨道走
 const RECENT_ARC_STEP = 4.5;
 const RECENT_ARC_MAX = 14;
 const RECENT_ARC_PAD = 130;
@@ -13681,32 +13681,31 @@ const RECENT_ARC_RATIO = 11;
 const RECENT_DIP_RATIO = 0.448;
 const RECENT_TOP_PAD = 36;
 const RECENT_BOTTOM_PAD = 12;
-const RECENT_MIN_W = 112;
+const RECENT_MIN_W = 160;
 const RECENT_MAX_W = 200;
 const RECENT_CARDS_CSS = [
 ".edu-rcf{position:relative;padding-top:2px}",
-".edu-rcf-scroll{display:flex;align-items:flex-end;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;user-select:none;touch-action:pan-y}",
-".edu-rcf-scroll::-webkit-scrollbar{display:none}",
-".edu-rcf-scroll.is-dragging{cursor:grabbing}",
-".edu-rcf-slot{flex:0 0 var(--rcf-slot);width:var(--rcf-slot);display:flex;justify-content:center;align-items:flex-end}",
-".edu-rcf-card{position:relative;flex:0 0 var(--rcf-w);width:var(--rcf-w);transform-origin:50% 100%;will-change:transform}",
-".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:var(--rcf-h);border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease}",
+/* 弧形轨道：卡片绝对定位在舞台上，位置由虚拟滚动量算出，不做原生平移 */
+".edu-rcf-stage{position:relative;height:var(--rcf-stage);overflow:hidden;cursor:grab;user-select:none;touch-action:pan-y}",
+".edu-rcf-stage.is-dragging{cursor:grabbing}",
+".edu-rcf-card{position:absolute;left:0;top:0;width:var(--rcf-w);height:var(--rcf-h);transform-origin:50% 100%;will-change:transform}",
+".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:100%;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease}",
 ".edu-rcf-card:hover .edu-rcf-face{box-shadow:0 18px 32px rgba(23,23,23,.18),0 0 0 1px #d9d8d2}",
 ".edu-rcf-cover{position:relative;height:var(--rcf-cover);flex:0 0 var(--rcf-cover);padding:10px 11px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
 ".edu-rcf-card[data-kind=\"lesson\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"lesson\"] .edu-rcf-cover{background:linear-gradient(135deg,#fdf6e9 0%,#f4e4c9 60%,#ecd5ae 100%)}",
 ".edu-rcf-card[data-kind=\"courseware\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"courseware\"] .edu-rcf-cover{background:linear-gradient(135deg,#eef5ff 0%,#d9e7ff 60%,#c1d8ff 100%)}",
 ".edu-rcf-card[data-kind=\"draft\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"draft\"] .edu-rcf-cover{background:linear-gradient(135deg,#f7f7f5 0%,#ecece8 60%,#e1e0db 100%)}",
-".edu-rcf-cover-mark{position:absolute;right:0;bottom:-16px;font-size:clamp(40px,calc(var(--rcf-w) * .32),64px);line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
+".edu-rcf-cover-mark{position:absolute;right:0;bottom:-16px;font-size:clamp(44px,calc(var(--rcf-w) * .32),64px);line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
 ".edu-rcf-cover-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:4px}",
 ".edu-rcf-tag{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.78);color:#4b4a46;font-size:clamp(9px,calc(var(--rcf-w) * .05),10px);font-weight:500;line-height:1;border:1px solid rgba(23,23,23,.06);white-space:nowrap}",
 ".edu-rcf-tag.is-strong{background:#171717;color:#fff;border-color:#171717}",
 ".edu-rcf-tag.is-draft{background:#fff;color:#171717;border-color:#171717}",
 ".edu-rcf-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;padding:9px 11px 8px;gap:2px}",
-".edu-rcf-title{font-size:clamp(11px,calc(var(--rcf-w) * .066),13.5px);font-weight:600;color:#171717;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-".edu-rcf-meta{font-size:clamp(8.5px,calc(var(--rcf-w) * .052),10.5px);color:#8b8a85;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".edu-rcf-title{font-size:clamp(11.5px,calc(var(--rcf-w) * .066),13.5px);font-weight:600;color:#171717;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".edu-rcf-meta{font-size:clamp(9px,calc(var(--rcf-w) * .052),10.5px);color:#8b8a85;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
 /* 模板元素：紧跟在信息行下方，不再压在右下角按钮上 */
-".edu-rcf-elrow{display:flex;align-items:center;gap:2px;margin-top:5px;min-width:0;flex-wrap:nowrap;overflow:hidden}",
-".edu-rcf-el{display:inline-flex;align-items:center;height:17px;padding:0 calc(var(--rcf-w) * .016);border-radius:4px;font-size:clamp(7.5px,calc(var(--rcf-w) * .044),9.5px);line-height:1;white-space:nowrap;border:1px solid #e3e2dc;color:#a9a8a1;background:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0}",
+".edu-rcf-elrow{display:flex;align-items:center;gap:3px;margin-top:5px;min-width:0;flex-wrap:nowrap;overflow:hidden}",
+".edu-rcf-el{display:inline-flex;align-items:center;height:18px;padding:0 calc(var(--rcf-w) * .02);border-radius:5px;font-size:clamp(8.5px,calc(var(--rcf-w) * .046),9.5px);line-height:1;white-space:nowrap;border:1px solid #e3e2dc;color:#a9a8a1;background:#fff;overflow:hidden;text-overflow:ellipsis;min-width:0}",
 ".edu-rcf-el.is-on{border-color:#171717;color:#171717;background:#f3f2ef;font-weight:600}",
 ".edu-rcf-actions{position:absolute;right:7px;bottom:7px;display:flex;align-items:center;gap:5px;z-index:2}",
 ".edu-rcf-open{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:9px;background:#171717;color:#fff;cursor:pointer;line-height:0}",
@@ -13773,8 +13772,8 @@ function recentOpenIcon(kind) {
 
 function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDelete }) {
   const wrapRef = React.useRef(null);
-  const scrollRef = React.useRef(null);
-  const slotEls = React.useRef(new Map());
+  const stageRef = React.useRef(null);
+  const cardEls = React.useRef(new Map());
   const rafRef = React.useRef(0);
   const dragRef = React.useRef(null);
   const movedRef = React.useRef(false);
@@ -13785,12 +13784,13 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const hoverRef = React.useRef(-1);
   const hoverTimerRef = React.useRef(0);
   const hideTimerRef = React.useRef(0);
+  // 虚拟滚动量：卡片沿弧形轨道移动的唯一依据（不做原生平移，避免与弧线位置互相拉扯）
+  const offsetRef = React.useRef(0);
   const [preview, setPreview] = React.useState(null);
   const [editingId, setEditingId] = React.useState("");
   const [scopeDraft, setScopeDraft] = React.useState({});
   const [defaultApps, setDefaultApps] = React.useState({});
-  // 卡牌尺寸：按「最近备课」这一段在页面里真正能分到的高度算，窗口拉伸时随之变化
-  const [size, setSize] = React.useState({ w: RECENT_MAX_W, h: Math.round(RECENT_MAX_W * 1.4), slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO });
+  const [size, setSize] = React.useState({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
   const timeKey = (item) => String(item.updated_at || "");
   const source = (items || []).slice();
   const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
@@ -13804,27 +13804,39 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     return () => { alive = false; };
   }, []);
 
-  // 量出这一段真正可用的高度：列容器高度减去上方已占用的部分
+  const count = sorted.length;
+  const maxOffset = () => Math.max(0, (count - 1) * size.slot);
+  const clampOffset = (value) => {
+    const max = maxOffset();
+    return value < 0 ? 0 : value > max ? max : value;
+  };
+
+  // 量出这一段真正能用的宽与高，决定卡面尺寸（宽度有下限，保证卡面内容不被压）
   const measure = () => {
     const wrap = wrapRef.current;
-    if (!wrap) return null;
+    const stage = stageRef.current;
+    if (!wrap || !stage) return null;
     const column = wrap.closest ? wrap.closest(".edu-cocreate") : null;
     if (!column) return null;
     const colRect = column.getBoundingClientRect();
     const wrapRect = wrap.getBoundingClientRect();
     const availH = column.clientHeight - (wrapRect.top - colRect.top) - 18;
-    if (!(availH > 120)) return null;
-    // 卡高 + 弧形下沉 ≈ 1.32 × 卡高，再留出上下留白
-    const h = Math.round(Math.min(RECENT_MAX_W * 1.4, Math.max(RECENT_MIN_W * 1.4, (availH - RECENT_TOP_PAD - RECENT_BOTTOM_PAD) / 1.32)));
-    const w = Math.max(RECENT_MIN_W, Math.min(RECENT_MAX_W, Math.round(h / 1.4)));
+    const availW = column.clientWidth - 24;
+    if (!(availH > 120) || !(availW > 200)) return null;
+    // 宽度：至少露 5 张，且不超上限；高度：卡高 + 弧形下沉 ≈ 1.85 × 卡宽
+    const byWidth = Math.floor((availW - 40) / 5);
+    const byHeight = Math.floor((availH - RECENT_TOP_PAD - RECENT_BOTTOM_PAD) / 1.85);
+    const w = Math.max(RECENT_MIN_W, Math.min(RECENT_MAX_W, byWidth, byHeight));
     const cardH = Math.round(w * 1.4);
+    const dip = Math.round(w * RECENT_DIP_RATIO);
     return {
       w: w,
       h: cardH,
       slot: Math.max(96, w - 34),
-      dip: Math.round(w * RECENT_DIP_RATIO),
+      dip: dip,
       cover: Math.round(cardH * 0.42),
       radius: w * RECENT_ARC_RATIO,
+      stage: RECENT_TOP_PAD + cardH + dip + RECENT_BOTTOM_PAD,
     };
   };
 
@@ -13836,43 +13848,34 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     return () => window.cancelAnimationFrame(raf);
   });
 
-  // 焦点卡片的序号（可为小数）：滚动时连续变化，卡片因此沿圆弧滑行
-  const focusIndex = () => {
-    const scroller = scrollRef.current;
-    if (!scroller) return 0;
-    return (scroller.scrollLeft + RECENT_ARC_PAD - size.slot / 2) / size.slot;
-  };
-
+  // 每帧按虚拟滚动量重排：卡片底边中心落在圆弧上，底边始终指向虚拟圆心
   const applyTransforms = () => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    const box = scroller.getBoundingClientRect();
-    const clientW = scroller.clientWidth;
-    const padLeft = clientW / 2 - RECENT_ARC_PAD;
-    const pivotX = box.left + clientW / 2;
-    const focus = focusIndex();
-    // 圆心在扇形下方：卡片底边中心落在圆上，转角等于圆心角
-    const baseBottomY = box.top + RECENT_TOP_PAD + size.h;
+    const stage = stageRef.current;
+    if (!stage) return;
+    const stageW = stage.clientWidth;
+    const focus = offsetRef.current / size.slot;
+    const pivotX = stageW / 2;
+    const baseBottomY = RECENT_TOP_PAD + size.h;
     const pivotY = baseBottomY + size.radius;
     const hoverIdx = hoverRef.current;
-    slotEls.current.forEach((entry) => {
-      if (!entry || !entry.el || !entry.el.firstElementChild) return;
-      const idx = entry.idx;
-      const card = entry.el.firstElementChild;
-      const raw = (idx - focus) * RECENT_ARC_STEP;
+    cardEls.current.forEach((entry) => {
+      if (!entry || !entry.el) return;
+      const card = entry.el;
+      const raw = (entry.idx - focus) * RECENT_ARC_STEP;
       const theta = Math.max(-RECENT_ARC_MAX, Math.min(RECENT_ARC_MAX, raw));
       const rad = theta * Math.PI / 180;
-      const targetX = pivotX + size.radius * Math.sin(rad);
-      const targetBottomY = pivotY - size.radius * Math.cos(rad);
-      const layoutX = box.left + padLeft + idx * size.slot + size.slot / 2 - scroller.scrollLeft;
-      let dx = targetX - layoutX;
-      let dy = targetBottomY - baseBottomY;
+      const x = pivotX + size.radius * Math.sin(rad);
+      const y = pivotY - size.radius * Math.cos(rad);
+      let dx = 0;
+      let dy = 0;
       let rot = theta;
       let scale = 1 - Math.min(Math.abs(raw) / 42, 1) * 0.14;
-      const hovered = idx === hoverIdx;
-      if (hovered) { dy -= 32; rot = 0; scale = 1.08; }
-      else if (hoverIdx >= 0 && Math.abs(idx - hoverIdx) === 1) { dx += (idx < hoverIdx ? -1 : 1) * 16; dy -= 4; }
-      card.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0) rotate(" + rot.toFixed(2) + "deg) scale(" + scale.toFixed(3) + ")";
+      const hovered = entry.idx === hoverIdx;
+      if (hovered) { dy = -34; rot = 0; scale = 1.08; }
+      else if (hoverIdx >= 0 && Math.abs(entry.idx - hoverIdx) === 1) { dx = (entry.idx < hoverIdx ? -1 : 1) * 16; dy = -4; }
+      const tx = x - size.w / 2 + dx;
+      const ty = y - size.h + dy;
+      card.style.transform = "translate3d(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px,0) rotate(" + rot.toFixed(2) + "deg) scale(" + scale.toFixed(3) + ")";
       card.style.zIndex = hovered ? "400" : String(100 - Math.round(Math.abs(raw) * 4));
       const fade = Math.max(0, Math.min(1, (RECENT_ARC_MAX + 6 - Math.abs(raw)) / 6));
       card.style.opacity = String(fade.toFixed(2));
@@ -13886,27 +13889,29 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     if (inertiaRef.current) { window.cancelAnimationFrame(inertiaRef.current); inertiaRef.current = 0; }
     velocityRef.current = 0;
   };
-  const centerOn = (index, slot) => {
-    const scroller = scrollRef.current;
-    const step = slot || size.slot;
-    if (!scroller) return;
-    const max = scroller.scrollWidth - scroller.clientWidth;
-    const target = Math.max(0, Math.min(max, index * step - RECENT_ARC_PAD + step / 2));
-    if (Math.abs(scroller.scrollLeft - target) > 1) scroller.scrollTo({ left: target, behavior: "auto" });
-  };
   const snapToNearest = (smooth) => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    const max = scroller.scrollWidth - scroller.clientWidth;
-    if (max <= 0) return;
-    const index = Math.max(0, Math.min(sorted.length - 1, Math.round(focusIndex())));
-    const target = Math.max(0, Math.min(max, index * size.slot - RECENT_ARC_PAD + size.slot / 2));
-    if (Math.abs(scroller.scrollLeft - target) > 1) scroller.scrollTo({ left: target, behavior: smooth === false ? "auto" : "smooth" });
+    const step = size.slot;
+    const index = Math.max(0, Math.min(count - 1, Math.round(offsetRef.current / step)));
+    const target = clampOffset(index * step);
+    if (Math.abs(offsetRef.current - target) > 1) {
+      if (smooth === false) offsetRef.current = target;
+      else {
+        const from = offsetRef.current;
+        const started = Date.now();
+        const tick = () => {
+          const p = Math.min(1, (Date.now() - started) / 260);
+          const eased = 1 - Math.pow(1 - p, 3);
+          offsetRef.current = from + (target - from) * eased;
+          schedule();
+          if (p < 1) window.requestAnimationFrame(tick);
+        };
+        window.requestAnimationFrame(tick);
+      }
+    }
   };
   const runInertia = () => {
     const step = () => {
-      const node = scrollRef.current;
-      if (!node) { inertiaRef.current = 0; return; }
+      if (!stageRef.current) { inertiaRef.current = 0; return; }
       velocityRef.current *= 0.945;
       if (Math.abs(velocityRef.current) < 40) {
         inertiaRef.current = 0;
@@ -13914,16 +13919,9 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
         snapToNearest(true);
         return;
       }
-      const max = node.scrollWidth - node.clientWidth;
-      const next = node.scrollLeft - velocityRef.current / 60;
-      if (next <= 0 || next >= max) {
-        node.scrollLeft = Math.max(0, Math.min(max, next));
-        inertiaRef.current = 0;
-        velocityRef.current = 0;
-        snapToNearest(true);
-        return;
-      }
-      node.scrollLeft = next;
+      const next = clampOffset(offsetRef.current - velocityRef.current / 60);
+      if (next === offsetRef.current) { inertiaRef.current = 0; velocityRef.current = 0; snapToNearest(true); return; }
+      offsetRef.current = next;
       schedule();
       inertiaRef.current = window.requestAnimationFrame(step);
     };
@@ -13931,49 +13929,44 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   };
 
   React.useEffect(() => {
-    const scroller = scrollRef.current;
-    if (!scroller) return undefined;
+    const stage = stageRef.current;
+    if (!stage) return undefined;
     const handleWheel = (event) => {
       const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
       if (!delta) return;
-      const max = scroller.scrollWidth - scroller.clientWidth;
-      if ((delta < 0 && scroller.scrollLeft <= 0) || (delta > 0 && scroller.scrollLeft >= max - 0.5)) return;
       event.preventDefault();
       stopInertia();
-      scroller.scrollLeft += delta * 1.4;
+      offsetRef.current = clampOffset(offsetRef.current + delta * 1.4);
       schedule();
     };
-    scroller.addEventListener("wheel", handleWheel, { passive: false });
-    return () => { scroller.removeEventListener("wheel", handleWheel); if (rafRef.current) window.cancelAnimationFrame(rafRef.current); stopInertia(); };
+    stage.addEventListener("wheel", handleWheel, { passive: false });
+    return () => { stage.removeEventListener("wheel", handleWheel); if (rafRef.current) window.cancelAnimationFrame(rafRef.current); stopInertia(); };
   }, []);
 
-  // 窗口自由拉伸：重排卡牌尺寸，并把当前焦点卡重新对到中间
+  // 窗口自由拉伸：重排卡牌尺寸与弧形轨道，并把焦点卡重新对到中间
   React.useEffect(() => {
-    const scroller = scrollRef.current;
-    if (!scroller) return undefined;
+    const stage = stageRef.current;
+    if (!stage) return undefined;
     const handleResize = () => {
       const next = measure();
       if (next) setSize((current) => (current.w === next.w && current.h === next.h ? current : next));
-      const index = Math.max(0, Math.min(sorted.length - 1, Math.round(focusIndex())));
-      centerOn(index, next ? next.slot : size.slot);
+      const step = next ? next.slot : size.slot;
+      const index = Math.max(0, Math.min(count - 1, Math.round(offsetRef.current / step)));
+      offsetRef.current = clampOffset(index * step);
       schedule();
     };
     let observer = null;
     if (typeof ResizeObserver !== "undefined") {
       observer = new ResizeObserver(handleResize);
-      observer.observe(scroller);
+      observer.observe(stage);
     }
     window.addEventListener("resize", handleResize);
     return () => { if (observer) observer.disconnect(); window.removeEventListener("resize", handleResize); };
   }, []);
 
   React.useEffect(() => {
-    const scroller = scrollRef.current;
-    if (scroller) {
-      // 默认把中间那张卡对到中心：扇形从中间向两侧散开
-      const mid = Math.floor(Math.max(0, sorted.length - 1) / 2);
-      scroller.scrollLeft = Math.max(0, mid * size.slot - RECENT_ARC_PAD + size.slot / 2);
-    }
+    const mid = Math.floor(Math.max(0, count - 1) / 2);
+    offsetRef.current = clampOffset(mid * size.slot);
     setEditingId("");
     setPreview(null);
     hoverRef.current = -1;
@@ -13983,24 +13976,13 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
 
   React.useEffect(() => { schedule(); });
 
-  const onScroll = () => {
-    schedule();
-    if (inertiaRef.current) return;
-    if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
-    idleTimerRef.current = window.setTimeout(() => {
-      if (dragRef.current || inertiaRef.current) return;
-      snapToNearest(true);
-    }, 140);
-  };
-
   const onPointerDown = (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const target = event.target;
     if (target && target.closest && target.closest(".edu-rcf-actions, .edu-rcf-edit-panel")) return;
-    const scroller = scrollRef.current;
-    if (!scroller) return;
+    if (!stageRef.current) return;
     stopInertia();
-    dragRef.current = { startX: event.clientX, startLeft: scroller.scrollLeft, pointerId: event.pointerId };
+    dragRef.current = { startX: event.clientX, startOffset: offsetRef.current, pointerId: event.pointerId };
     movedRef.current = false;
     lastMoveRef.current = { x: event.clientX, t: Date.now() };
     velocityRef.current = 0;
@@ -14009,16 +13991,14 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const onPointerMove = (event) => {
     const drag = dragRef.current;
     if (!drag) return;
-    const scroller = scrollRef.current;
-    if (!scroller) return;
     const dx = event.clientX - drag.startX;
     if (!movedRef.current && Math.abs(dx) > 6) {
       movedRef.current = true;
-      try { scroller.setPointerCapture(drag.pointerId); } catch (ignored) {}
-      scroller.classList.add("is-dragging");
+      try { stageRef.current.setPointerCapture(drag.pointerId); } catch (ignored) {}
+      stageRef.current.classList.add("is-dragging");
     }
     if (movedRef.current) {
-      scroller.scrollLeft = drag.startLeft - dx;
+      offsetRef.current = clampOffset(drag.startOffset - dx);
       const now = Date.now();
       const dt = Math.max(8, now - lastMoveRef.current.t);
       velocityRef.current = ((event.clientX - lastMoveRef.current.x) / dt) * 1000;
@@ -14030,10 +14010,9 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
-    const scroller = scrollRef.current;
-    if (scroller) {
-      scroller.classList.remove("is-dragging");
-      try { if (scroller.hasPointerCapture && scroller.hasPointerCapture(drag.pointerId)) scroller.releasePointerCapture(drag.pointerId); } catch (ignored) {}
+    if (stageRef.current) {
+      stageRef.current.classList.remove("is-dragging");
+      try { if (stageRef.current.hasPointerCapture && stageRef.current.hasPointerCapture(drag.pointerId)) stageRef.current.releasePointerCapture(drag.pointerId); } catch (ignored) {}
       if (movedRef.current) {
         if (Math.abs(velocityRef.current) > 120) runInertia();
         else snapToNearest(true);
@@ -14046,7 +14025,6 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const wrap = wrapRef.current;
     if (!wrap || !card) return;
     const wrect = wrap.getBoundingClientRect();
-    // 量卡片本身（带抽起位移），量外层格子会拿到未抬起的旧位置
     const crect = card.getBoundingClientRect();
     const left = crect.left + crect.width / 2 - wrect.left - 150;
     const top = crect.top - wrect.top - 26;
@@ -14058,7 +14036,6 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     hoverTimerRef.current = window.setTimeout(() => {
       hoverRef.current = idx;
       schedule();
-      // 等抽起动画落到 DOM 上再定位，预览卡才不会被抬起的卡压住
       window.requestAnimationFrame(() => showPreviewAbove(item, card));
     }, 180);
   };
@@ -14120,7 +14097,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const appInfo = defaultApps[(hasCourseware ? ".html" : ".docx")] || {};
     const appName = appInfo.name || (hasCourseware ? "浏览器" : "WPS / Word");
     const openTitle = "用" + appName + "打开" + (hasCourseware ? "课件" : "教案");
-    return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) slotEls.current.set(item.id, { el: el, idx: idx }); else slotEls.current.delete(item.id); } },
+    return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) cardEls.current.set(item.id, { el: el, idx: idx }); else cardEls.current.delete(item.id); } },
       h("article", { className: "edu-rcf-card", "data-kind": kind,
         onMouseEnter: (event) => { if (!editing) schedulePreview(item, event.currentTarget, idx); },
         onMouseLeave: leaveCard,
@@ -14172,21 +14149,16 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   };
 
   if (!sorted.length) return h("p", { className: "edu-meta edu-rcf-empty" }, "没有符合筛选的文件");
-  const scrollerStyle = {
-    paddingTop: RECENT_TOP_PAD + "px",
-    paddingBottom: (size.dip + RECENT_BOTTOM_PAD) + "px",
-    paddingLeft: "calc(50% - " + RECENT_ARC_PAD + "px)",
-    paddingRight: "calc(50% - " + RECENT_ARC_PAD + "px)",
-  };
   const wrapStyle = {
     "--rcf-w": size.w + "px",
     "--rcf-h": size.h + "px",
     "--rcf-slot": size.slot + "px",
     "--rcf-cover": size.cover + "px",
+    "--rcf-stage": size.stage + "px",
   };
   return h("div", { className: "edu-rcf", ref: wrapRef, style: wrapStyle },
     h("style", null, RECENT_CARDS_CSS),
-    h("div", { className: "edu-rcf-scroll", ref: scrollRef, style: scrollerStyle, onScroll: onScroll, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag },
+    h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag },
       sorted.map(renderCard)),
     h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
     h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }),
