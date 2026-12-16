@@ -13711,6 +13711,7 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-open{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:9px;background:#171717;color:#fff;cursor:pointer;line-height:0}",
 ".edu-rcf-open:hover{background:#000}",
 ".edu-rcf-open svg{width:16px;height:16px;display:block}",
+".edu-rcf-open img{width:16px;height:16px;display:block;border-radius:2px}",
 ".edu-rcf-edit{display:inline-flex;align-items:center;height:28px;padding:0 9px;border-radius:9px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:10.5px;cursor:pointer;line-height:1;white-space:nowrap}",
 ".edu-rcf-edit:hover{color:#171717;border-color:#c9c8c1}",
 ".edu-rcf-edit.is-danger{color:#b42318;border-color:#f0d5d1}",
@@ -13786,6 +13787,13 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const [preview, setPreview] = React.useState(null);
   const [editingId, setEditingId] = React.useState("");
   const [scopeDraft, setScopeDraft] = React.useState({});
+  const [defaultApps, setDefaultApps] = React.useState({});
+  // 默认打开方式：图标与程序名取自本机文件关联（.docx→WPS 等），由本机服务解析
+  React.useEffect(() => {
+    let alive = true;
+    api("GET", "/edu/api/default-apps?exts=.docx,.html").then((data) => { if (alive) setDefaultApps(data || {}); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const timeKey = (item) => String(item.updated_at || "");
   const source = (items || []).slice();
   const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
@@ -14070,7 +14078,9 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     const openable = !isDraft && recentLessonTypeList(item).length > 0;
     const meta = [item.grade, item.subject, recentLessonTime(item)].filter(Boolean).join(" · ");
     const hasCourseware = recentLessonHasCourseware(item);
-    const openTitle = hasCourseware ? "用默认浏览器打开课件" : "用默认方式打开教案（WPS / Word）";
+    const appInfo = defaultApps[(hasCourseware ? ".html" : ".docx")] || {};
+    const appName = appInfo.name || (hasCourseware ? "浏览器" : "WPS / Word");
+    const openTitle = "用" + appName + "打开" + (hasCourseware ? "课件" : "教案");
     return h("div", { key: item.id, className: "edu-rcf-slot", ref: (el) => { if (el) slotEls.current.set(item.id, { el: el, idx: idx }); else slotEls.current.delete(item.id); } },
       h("article", { className: "edu-rcf-card", "data-kind": kind,
         onMouseEnter: (event) => { if (!editing) schedulePreview(item, event.currentTarget, idx); },
@@ -14092,7 +14102,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
             h("div", { className: "edu-rcf-meta", title: meta }, meta),
             h("div", { className: "edu-rcf-elrow" }, renderElementChips(item, elements))),
           h("div", { className: "edu-rcf-actions" },
-            openable ? h("button", { type: "button", className: "edu-rcf-open", title: openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, recentOpenIcon(hasCourseware ? "courseware" : "lesson")) : null,
+            openable ? h("button", { type: "button", className: "edu-rcf-open", "data-edu-tip": openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, appInfo.icon ? h("img", { src: appInfo.icon, alt: "", "aria-hidden": "true" }) : recentOpenIcon(hasCourseware ? "courseware" : "lesson")) : null,
             h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), title: isDraft ? "删除草稿" : "编辑保存状态", onClick: (event) => { event.stopPropagation(); setPreview(null); if (isDraft) confirmDelete(item); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
           editing ? h("div", { className: "edu-rcf-edit-panel", onClick: (event) => event.stopPropagation() },
             h("div", { className: "edu-rcf-edit-title" }, "保存模板元素"),
