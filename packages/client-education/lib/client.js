@@ -13693,9 +13693,9 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-face{position:relative;display:flex;flex-direction:column;width:100%;height:100%;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(23,23,23,.07),0 0 0 1px #e7e6e1;overflow:hidden;cursor:pointer;transition:box-shadow .18s ease,transform .24s cubic-bezier(.22,1,.36,1)}",
 ".edu-rcf-card:hover .edu-rcf-face{box-shadow:0 18px 32px rgba(23,23,23,.18),0 0 0 1px #d9d8d2}",
 ".edu-rcf-cover{position:relative;height:var(--rcf-cover);flex:0 0 var(--rcf-cover);padding:10px 11px;display:flex;align-items:flex-start;overflow:hidden;background:linear-gradient(135deg,#f5f5f3 0%,#e7e6e2 100%)}",
-".edu-rcf-card[data-kind=\"lesson\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"lesson\"] .edu-rcf-cover{background:linear-gradient(135deg,#fdf6e9 0%,#f4e4c9 60%,#ecd5ae 100%)}",
-".edu-rcf-card[data-kind=\"courseware\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"courseware\"] .edu-rcf-cover{background:linear-gradient(135deg,#eef5ff 0%,#d9e7ff 60%,#c1d8ff 100%)}",
-".edu-rcf-card[data-kind=\"draft\"] .edu-rcf-cover,.edu-rcf-preview-card[data-kind=\"draft\"] .edu-rcf-cover{background:linear-gradient(135deg,#f7f7f5 0%,#ecece8 60%,#e1e0db 100%)}",
+".edu-rcf-card[data-kind=\"lesson\"] .edu-rcf-cover .edu-rcf-cover{background:linear-gradient(135deg,#fdf6e9 0%,#f4e4c9 60%,#ecd5ae 100%)}",
+".edu-rcf-card[data-kind=\"courseware\"] .edu-rcf-cover .edu-rcf-cover{background:linear-gradient(135deg,#eef5ff 0%,#d9e7ff 60%,#c1d8ff 100%)}",
+".edu-rcf-card[data-kind=\"draft\"] .edu-rcf-cover .edu-rcf-cover{background:linear-gradient(135deg,#f7f7f5 0%,#ecece8 60%,#e1e0db 100%)}",
 ".edu-rcf-cover-mark{position:absolute;right:0;bottom:-16px;font-size:clamp(44px,calc(var(--rcf-w) * .32),64px);line-height:1;font-weight:700;color:rgba(23,23,23,.08);pointer-events:none;user-select:none}",
 ".edu-rcf-cover-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:4px}",
 ".edu-rcf-tag{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.78);color:#4b4a46;font-size:clamp(9px,calc(var(--rcf-w) * .05),10px);font-weight:500;line-height:1;border:1px solid rgba(23,23,23,.06);white-space:nowrap}",
@@ -13725,18 +13725,6 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-mini-btn{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 10px;border-radius:8px;border:1px solid #e0dfd9;background:#fff;color:#5c5b56;font-size:11px;cursor:pointer}",
 ".edu-rcf-mini-btn:hover{border-color:#c9c8c1;color:#171717}",
 ".edu-rcf-mini-btn.is-danger{color:#b42318;border-color:#f0d5d1}",
-".edu-rcf-preview{position:absolute;z-index:30;width:300px;transform:translateY(-100%);pointer-events:auto;filter:drop-shadow(0 18px 34px rgba(23,23,23,.24));animation:eduRcfPreviewIn .16s ease-out}",
-"@keyframes eduRcfPreviewIn{from{opacity:0;transform:translateY(calc(-100% + 6px)) scale(.97)}to{opacity:1;transform:translateY(-100%)}}",
-".edu-rcf-preview-card{width:100%;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 0 0 1px #deddd7}",
-".edu-rcf-preview-card .edu-rcf-cover{height:124px;flex-basis:124px;padding:11px 13px}",
-".edu-rcf-preview-card .edu-rcf-cover-mark{font-size:80px;bottom:-20px;right:2px}",
-".edu-rcf-preview-card .edu-rcf-body{padding:11px 13px 13px;gap:4px}",
-".edu-rcf-preview-title{font-size:15.5px;font-weight:600;color:#171717;line-height:1.35}",
-".edu-rcf-preview-meta{font-size:11px;color:#8b8a85;line-height:1.4}",
-".edu-rcf-preview-elrow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:3px}",
-".edu-rcf-preview-card .edu-rcf-el{height:20px;font-size:10.5px;padding:0 7px}",
-".edu-rcf-preview-go{display:flex;align-items:center;justify-content:center;height:32px;margin-top:8px;border-radius:10px;border:0;background:#171717;color:#fff;font-size:12.5px;font-weight:500;cursor:pointer;width:100%}",
-".edu-rcf-preview-go:hover{background:#000}",
 ".edu-rcf-fade{position:absolute;top:0;bottom:16px;width:52px;pointer-events:none;z-index:5}",
 ".edu-rcf-fade.is-left{left:0;background:linear-gradient(90deg,#fff 12%,rgba(255,255,255,0))}",
 ".edu-rcf-fade.is-right{right:0;background:linear-gradient(270deg,#fff 12%,rgba(255,255,255,0))}",
@@ -13783,11 +13771,8 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const inertiaRef = React.useRef(0);
   const idleTimerRef = React.useRef(0);
   const hoverRef = React.useRef(-1);
-  const hoverTimerRef = React.useRef(0);
-  const hideTimerRef = React.useRef(0);
   // 虚拟焦点（可为小数）：卡片沿弧形轨道移动的唯一依据（不做原生平移，避免与弧线位置互相拉扯）
   const focusRef = React.useRef(0);
-  const [preview, setPreview] = React.useState(null);
   const [editingId, setEditingId] = React.useState("");
   const [scopeDraft, setScopeDraft] = React.useState({});
   const [defaultApps, setDefaultApps] = React.useState({});
@@ -13976,7 +13961,6 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   React.useEffect(() => {
     focusRef.current = Math.floor(Math.max(0, count - 1) / 2);
     setEditingId("");
-    setPreview(null);
     hoverRef.current = -1;
     const timer = window.setTimeout(schedule, 0);
     return () => window.clearTimeout(timer);
@@ -13994,7 +13978,6 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     movedRef.current = false;
     lastMoveRef.current = { x: event.clientX, t: Date.now() };
     velocityRef.current = 0;
-    setPreview(null);
   };
   const onPointerMove = (event) => {
     setArcHover(hoverIndexAt(event.clientX, event.clientY));
@@ -14032,28 +14015,12 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     window.setTimeout(() => { movedRef.current = false; }, 60);
   };
 
-  const showPreviewAbove = (item, card) => {
-    const wrap = wrapRef.current;
-    if (!wrap || !card) return;
-    const wrect = wrap.getBoundingClientRect();
-    const crect = card.getBoundingClientRect();
-    const left = crect.left + crect.width / 2 - wrect.left - 150;
-    const top = crect.top - wrect.top - 26;
-    setPreview({ item, left: Math.max(4, Math.min(Math.max(4, wrect.width - 304), left)), top: Math.max(-600, top) });
-  };
+  // 悬停只做「抬起」，不再弹大预览卡
   const setArcHover = (idx) => {
     const next = idx < 0 ? -1 : Math.max(0, Math.min(count - 1, idx));
     if (next === hoverRef.current) return;
     hoverRef.current = next;
     schedule();
-    if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
-    if (next < 0) { if (preview) setPreview(null); return; }
-    const item = sorted[next];
-    const card = item && cardEls.current.get(item.id) ? cardEls.current.get(item.id).el.firstElementChild : null;
-    if (item && card) {
-      if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = window.setTimeout(() => showPreviewAbove(item, card), 180);
-    }
   };
 
   // 指针落在弧线上的哪个卡：按角度换算，不依赖 DOM 的 enter/leave，抬起时也不会抖动
@@ -14076,24 +14043,6 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     return best;
   };
 
-  const schedulePreview = (item, card, idx) => {
-    if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; }
-    if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = 0; }
-    hoverTimerRef.current = window.setTimeout(() => {
-      hoverRef.current = idx;
-      schedule();
-      window.requestAnimationFrame(() => showPreviewAbove(item, card));
-    }, 180);
-  };
-  const leaveCard = () => {
-    if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = 0; }
-    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = window.setTimeout(() => {
-      hoverRef.current = -1;
-      schedule();
-      setPreview(null);
-    }, 160);
-  };
 
   const confirmDelete = (item) => {
     const topic = item.topic || "未命名课题";
@@ -14102,11 +14051,9 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       : ("删除「" + topic + "」？这条备课记录与已生成的文件（Word / HTML）会一并删除，不可恢复。");
     if (!window.confirm(tip)) return;
     setEditingId("");
-    setPreview(null);
     if (onDelete) onDelete(item);
   };
   const openEdit = (item) => {
-    setPreview(null);
     hoverRef.current = -1;
     schedule();
     setScopeDraft((prev) => ({ ...prev, [item.id]: (item.template_elements || []).slice() }));
@@ -14149,7 +14096,6 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
           if (movedRef.current || editing) return;
           const target = event.target;
           if (target && target.closest && target.closest(".edu-rcf-actions, .edu-rcf-edit-panel")) return;
-          setPreview(null);
           if (onOpen) onOpen(item);
         },
       },
@@ -14163,7 +14109,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
             h("div", { className: "edu-rcf-elrow" }, renderElementChips(item, elements))),
           h("div", { className: "edu-rcf-actions" },
             openable ? h("button", { type: "button", className: "edu-rcf-open", "data-edu-tip": openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, appInfo.icon ? h("img", { src: appInfo.icon, alt: "", "aria-hidden": "true" }) : recentOpenIcon(hasCourseware ? "courseware" : "lesson")) : null,
-            h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), "data-edu-tip": isDraft ? "删除草稿" : "编辑保存状态", "aria-label": isDraft ? "删除草稿" : "编辑保存状态", onClick: (event) => { event.stopPropagation(); setPreview(null); if (isDraft) confirmDelete(item); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
+            h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), "data-edu-tip": isDraft ? "删除草稿" : "编辑保存状态", "aria-label": isDraft ? "删除草稿" : "编辑保存状态", onClick: (event) => { event.stopPropagation(); if (isDraft) confirmDelete(item); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
           editing ? h("div", { className: "edu-rcf-edit-panel", onClick: (event) => event.stopPropagation() },
             h("div", { className: "edu-rcf-edit-title" }, "保存模板元素"),
             RECENT_ELEMENT_COLS.map(([key, label]) => h("label", { key: key, className: "edu-rcf-edit-opt" },
@@ -14172,24 +14118,6 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
             h("div", { className: "edu-rcf-edit-actions" },
               h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", onClick: () => confirmDelete(item) }, "删除"),
               h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setEditingId("") }, "返回"))) : null)));
-  };
-
-  const renderPreviewCard = (item) => {
-    const kind = recentLessonKind(item);
-    const elements = item.template_elements || [];
-    const meta = [item.grade, item.subject, recentLessonTime(item)].filter(Boolean).join(" · ");
-    return h("div", { className: "edu-rcf-preview-card", "data-kind": kind },
-      h("div", { className: "edu-rcf-cover" },
-        h("span", { className: "edu-rcf-cover-mark", "aria-hidden": "true" }, recentLessonGlyph(kind)),
-        h("div", { className: "edu-rcf-cover-tags" }, renderTags(item))),
-      h("div", { className: "edu-rcf-body" },
-        h("div", { className: "edu-rcf-preview-title" }, item.topic || "未命名课题"),
-        h("div", { className: "edu-rcf-preview-meta" }, meta),
-        h("div", { className: "edu-rcf-preview-elrow" }, RECENT_ELEMENT_COLS.map(([key, label]) => {
-          const on = elements.indexOf(key) >= 0;
-          return h("span", { key: key, className: "edu-rcf-el" + (on ? " is-on" : "") }, label + (on ? " 已保存" : " 未保存"));
-        })),
-        h("button", { type: "button", className: "edu-rcf-preview-go", onClick: (event) => { event.stopPropagation(); setPreview(null); if (onOpen) onOpen(item); } }, "继续备课")));
   };
 
   if (!sorted.length) return h("p", { className: "edu-meta edu-rcf-empty" }, "没有符合筛选的文件");
@@ -14205,8 +14133,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onPointerLeave: onPointerLeaveStage },
       sorted.map(renderCard)),
     h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
-    h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }),
-    preview ? h("div", { className: "edu-rcf-preview", style: { left: preview.left + "px", top: preview.top + "px" }, onMouseEnter: () => { if (hideTimerRef.current) { window.clearTimeout(hideTimerRef.current); hideTimerRef.current = 0; } }, onMouseLeave: () => setPreview(null) }, renderPreviewCard(preview.item)) : null);
+    h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }));
 }
 
 function LessonCocreateTab() {
