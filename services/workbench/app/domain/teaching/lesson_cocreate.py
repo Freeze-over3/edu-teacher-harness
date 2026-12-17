@@ -195,6 +195,8 @@ def _preset_summary(state: dict, exclude: tuple[str, ...] = ()) -> str:
         value = str((preset or {}).get("value") or "").strip()
         if key in exclude or not value or value in ("未填写", "待定课题"):
             continue
+        if "本课对应的课标条目与出处" in value or value.startswith("本班学情：待教师补充"):
+            continue
         lines.append("%s：%s" % ((preset or {}).get("label") or key, value))
     return "\n".join(lines) or "（未填写）"
 
@@ -351,7 +353,7 @@ DEFAULT_TEMPLATE_PATH = Path(__file__).resolve().parent / "assets" / "default-le
 DEFAULT_PRESETS = {
     "textbook": "部编版", "unit": "第三单元", "lesson_no": "第 1 课时",
     "unit_element": "通过细节把握人物",
-    "standard": "课标依据：本课对应的课标条目与出处",
+    "standard": "",
     "materials": "课本、学习单", "class_size": "46 人 / 6 组",
     "student_profile": "本班学情：待教师补充",
     "last_experience": "暂无同类课记录",
@@ -1082,33 +1084,34 @@ def _llm_request(settings: Settings, payload: dict, timeout: int) -> dict:
         return json.loads(response.read() or b"{}")
 
 
+def _http_error_message(exc: urllib.error.HTTPError) -> RuntimeError:
+    detail = ""
+    try:
+        detail = exc.read().decode("utf-8", "replace")[:200]
+    except Exception:
+        detail = ""
+    return RuntimeError("模型请求失败（HTTP %s）%s" % (exc.code, ("：" + detail) if detail else ""))
+
+
 def _llm_text(settings: Settings, system: str, prompt: str, max_tokens: int = 1600) -> str:
     if not settings.center_url or not settings.token:
         raise RuntimeError("模型网关未配置")
-    payload = {"max_tokens": max_tokens, "stream": False, "system": system, "messages": [{"role": "user", "content": prompt}]}
+    base_payload = {"max_tokens": max_tokens, "stream": False, "system": system, "messages": [{"role": "user", "content": prompt}]}
     timeout = 240 if int(max_tokens or 0) >= 3000 else 120
+    # 推理模型（如 deepseek-flash）在 Anthropic 兼容端点默认开启思考，思考块会吃掉 max_tokens，
+    # 轻则正文为空、重则正文被截断；这里默认关闭思考，不识别该字段的网关自动退回原请求重试。
+    payload = dict(base_payload)
+    payload["thinking"] = {"type": "disabled"}
     try:
         response_payload = _llm_request(settings, payload, timeout)
     except urllib.error.HTTPError as exc:
-        detail = ""
+        if exc.code not in (400, 422):
+            raise _http_error_message(exc) from None
         try:
-            detail = exc.read().decode("utf-8", "replace")[:200]
-        except Exception:
-            detail = ""
-        raise RuntimeError("模型请求失败（HTTP %s）%s" % (exc.code, ("：" + detail) if detail else "")) from None
+            response_payload = _llm_request(settings, base_payload, timeout)
+        except urllib.error.HTTPError as retry_exc:
+            raise _http_error_message(retry_exc) from None
     text = _extract_llm_text(response_payload)
-    if not text:
-        # 推理模型在 Anthropic 兼容端点可能默认开启思考，思考块占满 max_tokens 后没有正文块；
-        # 显式关闭思考重试一次，避免把 200 的思考空回复当成「连接不到模型」。
-        retry_payload = dict(payload)
-        retry_payload["thinking"] = {"type": "disabled"}
-        try:
-            retry_response = _llm_request(settings, retry_payload, timeout)
-        except urllib.error.HTTPError as exc:
-            if exc.code in (400, 422):
-                raise RuntimeError("模型没有返回内容") from None
-            raise
-        text = _extract_llm_text(retry_response)
     if not text:
         raise RuntimeError("模型没有返回内容")
     return text
@@ -2327,8 +2330,8 @@ def _section_content(state: dict, sid: int) -> list[str]:
         if text and "本课对应的课标条目与出处" not in text and "（待补）" not in text:
             return [text]
         presets = {str(p.get("key") or ""): str(p.get("value") or "").strip() for p in state.get("presets") or []}
-        standard = presets.get("standard") or ""
-        if standard and standard not in ("未填写", "待定课题"):
+        standard = re.sub(r"^课标依据\s*[:：]\s*", "", presets.get("standard") or "").strip()
+        if standard and standard not in ("未填写", "待定课题") and "本课对应的课标条目与出处" not in standard:
             extra = presets.get("unit_element") or ""
             if extra and extra not in ("未填写", "待定课题"):
                 return ["课标依据：%s；单元语文要素：%s。" % (standard, extra)]

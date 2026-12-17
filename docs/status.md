@@ -291,3 +291,10 @@ python scripts\verify_e2e.py
 - `_llm_text()` 在 Anthropic 兼容端点收到 200 但只有 `thinking` 块、没有 `text` 正文时（推理模型思考占满 `max_tokens`，课件 8k 输出常见），自动带 `"thinking": {"type": "disabled"}` 重试一次；仍为空才抛「模型没有返回内容」；HTTP 错误带状态码与原因，不再被统称为连接不到模型。
 - 本机中心配置：补齐 gitignored 的 `services/center/.env`（指向本地 DeepSeek Anthropic 兼容端点），`/api/health` 的 `model_configured` 为 true；工作台重启后使用最新代码。
 - 复测：用 50511 字符的 `_courseware_system()` 在 `max_tokens=40` 下实机调用 `_llm_text()` 返回 OK（思考空回复后重试成功）；本机 `POST /api/lesson-cocreate` 返回 200 并生成 2 个问题，测试备课已删除；新增 `_llm_text` 思考回退与双空报错 2 个单元测试；workbench `pytest -q` 全部通过。
+
+## 2026-12-17 模型调用默认关闭思考；课标依据占位清理
+
+- `_llm_text()` 默认请求体带 `"thinking": {"type": "disabled"}`，网关返回 400/422 时自动退回不带该字段的请求；解决 DeepSeek 思考块占满 `max_tokens` 导致空正文和半句截断。
+- 清理课标依据占位默认值：`DEFAULT_PRESETS["standard"]` 置空，`_preset_summary`/`_section_content` 忽略含「本课对应的课标条目与出处」的占位值并去掉重复「课标依据：」前缀。
+- 桌面端实测：在本机桌面客户端（备课中心）以《秋天的怀念》七年级语文新授完成 7 节问答与初稿，生成 `《秋天的怀念》教案.docx`（约 2.4 K 字）与 `《秋天的怀念》课件.html`（12 页、10 种版式、讲稿均值 67 字）+ `《秋天的怀念》课件.pptx`（1.2 MB，preset=paper、kind=lesson、stage=high）；文件在 `dist/teacher/data/documents/lesson-cocreate/`。技能加载：教案 `_lesson_draft_system()` 42537 字符（13 个 references），课件 `_courseware_system()` 50511 字符（9 个 references + 范例节选）。
+- 验证：`pytest -q`（services/workbench）506 个用例全部通过；桌面端 8800/8811/3080 在线。

@@ -278,7 +278,7 @@ def test_normalize_courseware_durations_keeps_sum_in_kind_range():
     assert sum(durations_short) == 12
 
 
-def test_llm_text_retries_with_thinking_disabled_when_only_thinking(monkeypatch):
+def test_llm_text_disables_thinking_by_default(monkeypatch):
     from types import SimpleNamespace
 
     calls = []
@@ -299,19 +299,51 @@ def test_llm_text_retries_with_thinking_disabled_when_only_thinking(monkeypatch)
     def fake_urlopen(request, timeout=0):
         payload = json.loads(request.data.decode("utf-8"))
         calls.append(payload)
-        if "thinking" not in payload:
-            return FakeResponse({"content": [{"type": "thinking", "thinking": "思考占满"}]})
         return FakeResponse({"content": [{"type": "text", "text": "正文内容"}]})
 
     monkeypatch.setattr(lesson_cocreate.urllib.request, "urlopen", fake_urlopen)
     settings = SimpleNamespace(center_url="http://center.invalid", token="tok")
     assert lesson_cocreate._llm_text(settings, "sys", "prompt", 8000) == "正文内容"
+    assert len(calls) == 1
+    assert calls[0]["thinking"] == {"type": "disabled"}
+    assert calls[0]["max_tokens"] == 8000
+
+
+def test_llm_text_falls_back_when_gateway_rejects_thinking_field(monkeypatch):
+    import urllib.error
+    from types import SimpleNamespace
+
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.buf = io.BytesIO(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+        def read(self, *args):
+            return self.buf.read(*args)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(request, timeout=0):
+        payload = json.loads(request.data.decode("utf-8"))
+        calls.append(payload)
+        if "thinking" in payload:
+            raise urllib.error.HTTPError(request.full_url, 422, "Unprocessable", None, io.BytesIO(b'{"error":"unknown field thinking"}'))
+        return FakeResponse({"content": [{"type": "text", "text": "回退成功"}]})
+
+    monkeypatch.setattr(lesson_cocreate.urllib.request, "urlopen", fake_urlopen)
+    settings = SimpleNamespace(center_url="http://center.invalid", token="tok")
+    assert lesson_cocreate._llm_text(settings, "sys", "prompt", 900) == "回退成功"
     assert len(calls) == 2
-    assert calls[1]["thinking"] == {"type": "disabled"}
-    assert calls[1]["max_tokens"] == 8000
+    assert calls[0]["thinking"] == {"type": "disabled"}
+    assert "thinking" not in calls[1]
 
 
-def test_llm_text_reports_error_when_thinking_retry_also_empty(monkeypatch):
+def test_llm_text_reports_error_when_only_thinking_blocks(monkeypatch):
     from types import SimpleNamespace
 
     class FakeResponse:
@@ -332,6 +364,16 @@ def test_llm_text_reports_error_when_thinking_retry_also_empty(monkeypatch):
     with pytest.raises(RuntimeError) as caught:
         lesson_cocreate._llm_text(settings, "sys", "prompt", 8000)
     assert "模型没有返回内容" in str(caught.value)
+
+
+def test_placeholder_standard_preset_is_ignored():
+    state = _state_with_sections()
+    standard = next(item for item in state["presets"] if item["key"] == "standard")
+    standard["value"] = "课标依据：本课对应的课标条目与出处"
+    content = "\n".join(lesson_cocreate._section_content(state, 2))
+    assert "本课对应的课标条目与出处" not in content
+    assert "相应要求确定" in content
+    assert "本课对应的课标条目与出处" not in lesson_cocreate._preset_summary(state)
 
 
 def test_fill_missing_does_not_overwrite_existing_blocks(monkeypatch):
