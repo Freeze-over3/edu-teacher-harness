@@ -82,10 +82,13 @@ def archived_options(db: Database = Depends(get_db)) -> dict:
 
 
 @router.get("/lesson-cocreate/options")
-def lesson_options(subject: str = "语文") -> dict:
+def lesson_options(subject: str = "语文", grade: str = "") -> dict:
+    stage = lesson_cocreate._lesson_stage({}, grade)
     return {
         "lesson_types": lesson_cocreate.lesson_types_for_subject(subject),
-        "course_types": list(lesson_cocreate.COURSE_TYPES),
+        "course_types": list(lesson_cocreate._course_type_options(stage)),
+        "stage": stage,
+        "lesson_skill": lesson_cocreate._lesson_skill_name(stage=stage),
     }
 
 

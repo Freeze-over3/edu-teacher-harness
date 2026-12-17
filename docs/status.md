@@ -305,3 +305,13 @@ python scripts\verify_e2e.py
 - 重导出桌面端教案《秋天的怀念》：docx 无段落（paragraphs 为空）、正文第一个元素是模板表格（1 张表），去掉了「《秋天的怀念》教学设计」大标题及横线。
 - 测试更新：`test_generated_lesson_plan_keeps_template_without_added_title` 断言正文以表格开头且无 Title 段落；用户模板自带标题时仍替换为《新课》教学设计（原模板替换用例保留）。`pytest -q` 全过。
 - 技能适用范围核对：`lesson-plan-coach` 面向初中语文（其他学段学科走 `subject-adapters.md` 适配层），`primary-html-courseware` 面向小学全学科 HTML 课件；`courseware-coach` 是初中语文 .pptx 课件技能但当前未接入运行链路。
+
+## 2026-12-17 小学学段教案链路（按备课参数自动切换）
+
+- 新增独立技能 `primary-lesson-plan-coach`（`packages/composition/skills/primary-lesson-plan-coach/`，`SKILL.md` + 14 个 `references/*.md`，约 9.3 千字符；`scripts/check-skills.mjs` 的 `SKILLS` 登记，走七小节校验）：面向小学 1–6 年级全学科，按低（1–2）/中（3–4）/高（5–6）年级给分轮问答与目标/评价/过程/板书/作业要求；一二年级不布置书面作业、三至六年级作业≤20 分钟；Word 输出延续「模板无标题段时不新增标题」。
+- 工作台按备课参数自动选链路（`lesson_cocreate.py`）：`_lesson_stage()` 由年级/班级名判定学段（一~二年级 primary_low、三~四年级 primary_mid、五~六年级 primary_high、七八九年级 junior、高中 senior，未注明默认 junior）；`_lesson_skill_name()` 小学返回 `primary-lesson-plan-coach`，其余返回 `lesson-plan-coach`；`_create_lesson` 把 `stage` 与 `lesson_skill` 写入 meta；`_lesson_draft_system()` / `_fill_missing_drafts` / `_ai_draft` / `_ai_process_blocks` 按学段取技能，小学技能目录缺失时自动回退 `lesson-plan-coach`；`_lesson_skill_reference_files()` 只加载实际存在的 references。
+- 小学课型与问答：`PRIMARY_COURSE_TYPES`（拼音、识字写字、字词积累、古诗词、文言文启蒙、阅读、习作与写话、口语交际、整本书阅读、综合性学习、单元复习、试卷讲评）及各自底线/关键词；`_guess_course_type` / `_detect_course_type` 增加小学分支；`_question_generation_prompt` 带学段标签、学段要求与小学课型底线，`OBSERVABLE` 增加认读/拼读/书写/背诵/指出/标出/圈画/描红/书空/读准；`check_lesson` C8 按学段使用对应关键词与底线。
+- 接口：`GET /api/lesson-cocreate/options?grade=` 返回按学段计算的 `course_types` 与 `stage`、`lesson_skill`；不传 `grade` 保持原初中列表。
+- 学段识别边界：班级年级是教师自由输入，`_lesson_stage()` 补识别「3年级」「三」「三（2）班」「小学3年级（2）班」等写法，初/高中前缀优先（「初三年级」「高三年级」「初一年级」不落到小学）；`create_lesson` 在 grade 为空且班级为小学时从班级名推导年级（不再写死八年级）。新增对应参数化用例与建课用例。
+- 验证：新增 `services/workbench/tests/test_primary_lesson_skill.py`；`pytest -q`（services/workbench）530 个用例全部通过；`node scripts/check-skills.mjs` 通过（11/11 技能）；`docs/skills.md` 同步补充小学链路与学段自动选择说明。
+- 实机验证（8811 工作台 + 8800 中心真实模型，三年级语文《秋天的雨》，40 分钟）：建课自动得到 `stage=primary_mid`、`lesson_skill=primary-lesson-plan-coach`、`course_type=阅读`（自动判定）；7 节问答与初稿 AI 全部成功（教学过程 6 个环节合计 40 分钟）；`check_lesson` 的 M1–M4 均通过，C1–C4、C7、C8、C9 通过（C5/C6/C10 未过是脚本回答没写「不教什么」「三套预案」与未填课标依据预设，不影响导出）；非强制导出《秋天的雨》教案.docx（32474 bytes，1 张表格，无标题段，模板版式保持）。验证后已通过接口删除该测试备课及产物。

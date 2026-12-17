@@ -22,7 +22,7 @@ const skillsRoot = join(repoRoot, 'packages', 'composition', 'skills')
 const toolsFile = join(repoRoot, 'packages', 'composition', 'tools', 'index.js')
 
 // 技能目录名即技能名；新增技能时在这里加一行（docs/skills.md 有完整步骤）。
-const SKILLS = ['lesson-plan-coach', 'courseware-coach', 'homework-review', 'class-education', 'meeting-notes', 'k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis', 'parent-communication', 'primary-html-courseware']
+const SKILLS = ['lesson-plan-coach', 'primary-lesson-plan-coach', 'courseware-coach', 'homework-review', 'class-education', 'meeting-notes', 'k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis', 'parent-communication', 'primary-html-courseware']
 
 // 外部提供的技能包保留其原有章节结构，只校验 frontmatter 与工具引用。
 const EXTERNAL_SKILLS = new Set(['k12-lesson-plan-generator', 'k12-student-analysis', 'score-diagnosis', 'primary-html-courseware', 'lesson-plan-coach', 'courseware-coach'])

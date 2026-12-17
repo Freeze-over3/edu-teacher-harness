@@ -121,7 +121,7 @@ COURSE_TYPE_BOTTOM_LINES = {
     "试卷讲评": "错因细到明天能改的那一步",
     "写字书法": "每人留一个字的前后对照",
 }
-OBSERVABLE = ("圈出", "勾画", "画出", "写出", "说出", "标注", "复述", "比较", "归纳", "解释", "仿写", "修改", "朗读", "找出", "列举", "完成", "设计", "评价", "推断", "说明")
+OBSERVABLE = ("圈出", "勾画", "画出", "写出", "说出", "标注", "复述", "比较", "归纳", "解释", "仿写", "修改", "朗读", "找出", "列举", "完成", "设计", "评价", "推断", "说明", "认读", "拼读", "书写", "背诵", "指出", "标出", "圈画", "描红", "书空", "读准")
 INDEPENDENT = ("独处", "独立", "自己", "默读", "圈画", "练习", "静思", "自学", "当堂写")
 
 
@@ -135,6 +135,138 @@ COURSE_TYPE_KEYWORDS = {
     "写字书法": ("结构", "对照", "合格"),
 }
 
+PRIMARY_COURSE_TYPES = (
+    "拼音", "识字写字", "字词积累", "古诗词", "文言文启蒙", "阅读", "习作与写话",
+    "口语交际", "整本书阅读", "综合性学习", "单元复习", "试卷讲评",
+)
+PRIMARY_COURSE_TYPE_BOTTOM_LINES = {
+    "拼音": "每个学生当堂开口拼读，能听辨易混音",
+    "识字写字": "当堂书空/描红/书写，能说出识记方法",
+    "字词积累": "当堂用词说话或写句，改错 ≥1 处",
+    "古诗词": "朗读节奏 + 说出诗句画面或关键词",
+    "文言文启蒙": "借助注释或插图说出大意，不逐字硬译",
+    "阅读": "至少一次回到原句说依据",
+    "习作与写话": "当堂产出文字 + 修改前后对照",
+    "口语交际": "当堂互评或展示，说清哪句最有效",
+    "整本书阅读": "观点落到书中一处具体情节",
+    "综合性学习": "产出指向真实对象，有分工与成果",
+    "单元复习": "必须处理一次分类分歧或易错点",
+    "试卷讲评": "错因具体到可改正的一步，配变式题",
+}
+PRIMARY_COURSE_TYPE_KEYWORDS = {
+    "拼音": ("拼读", "声母", "韵母", "声调", "音节"),
+    "识字写字": ("生字", "笔顺", "偏旁", "书写", "田字格", "认读"),
+    "字词积累": ("词语", "改错", "组词", "造句"),
+    "古诗词": ("诗句", "朗读", "节奏", "画面"),
+    "文言文启蒙": ("注释", "大意", "寓言", "文言"),
+    "阅读": ("依据", "哪一句", "关键句", "圈画", "批注", "复述"),
+    "习作与写话": ("写话", "习作", "当堂", "修改", "对照"),
+    "口语交际": ("互评", "倾听", "表达", "情境对话"),
+    "整本书阅读": ("情节", "人物", "整本书", "阅读计划"),
+    "综合性学习": ("方案", "调查", "分工", "成果"),
+    "单元复习": ("分类", "易错", "梳理", "巩固"),
+    "试卷讲评": ("错因", "变式", "订正", "改正"),
+}
+STAGE_LABELS = {
+    "primary_low": "小学低年级（1–2 年级）",
+    "primary_mid": "小学中年级（3–4 年级）",
+    "primary_high": "小学高年级（5–6 年级）",
+    "junior": "初中（7–9 年级）",
+    "senior": "高中",
+}
+STAGE_QUESTION_HINTS = {
+    "primary_low": "面向小学低年级：问题要短，贴近图片、生活和课堂动作（认读、朗读、圈出、说出），不要抽象术语。",
+    "primary_mid": "面向小学中年级：问题围绕圈画、复述、说出依据、仿写等具体动作。",
+    "primary_high": "面向小学高年级：问题围绕阅读方法、比较、推断、表达方法，但仍要落到具体动作与依据。",
+    "junior": "面向初中：问题围绕文本依据、写法、取舍判断。",
+    "senior": "面向高中：问题围绕论证、迁移与表达。",
+}
+
+
+_PRIMARY_GRADE_NUMBERS = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6}
+
+
+def _primary_grade_number(text: str) -> int:
+    """从「三年级 / 3年级 / 三 / 小学三」里取出小学年级数字；取不到返回 0。"""
+    value = re.sub(r"\s+", "", str(text or ""))
+    match = re.search(r"([一二三四五六1-6])年级", value)
+    if not match:
+        match = re.fullmatch(r"(?:小学)?([一二三四五六1-6])(?:年级)?", value)
+    if not match:
+        match = re.match(r"^(?:小学)?([一二三四五六])(?:[（(]|班)", value)
+    return _PRIMARY_GRADE_NUMBERS.get(match.group(1), 0) if match else 0
+
+
+def _stage_for_grade_number(number: int) -> str:
+    if number <= 2:
+        return "primary_low"
+    if number <= 4:
+        return "primary_mid"
+    return "primary_high"
+
+
+def _lesson_stage(meta: dict | None = None, grade: str = "") -> str:
+    """按年级/班级判断学段：小学 1–6 年级优先识别，初高中前缀不落到小学，其余默认初中。"""
+    meta = meta or {}
+    grade_text = str(grade or meta.get("grade") or "").strip()
+    raw = " ".join(str(meta.get(key) or "") for key in ("class_name", "stage", "school_stage")) + " " + grade_text
+    text = re.sub(r"\s+", "", raw)
+    lower = text.lower()
+    # 初/高中前缀优先于「X 年级」：「初三年级」「高三年级」不能当成小学三年级。
+    if re.search(r"初[一二三1-3]|初中|junior", text, re.I) or re.search(r"[七八九7-9]年级", text):
+        return "junior"
+    if re.search(r"高[一二三1-3]|高中|senior", text, re.I) or re.search(r"(?:十[一二]?|1[0-2])年级", text):
+        return "senior"
+    for key in ("primary_low", "primary_mid", "primary_high"):
+        if key in lower:
+            return key
+    number = _primary_grade_number(grade_text)
+    if not number:
+        match = re.search(r"([一二三四五六1-6])年级", text)
+        number = _PRIMARY_GRADE_NUMBERS.get(match.group(1), 0) if match else 0
+    if not number:
+        match = re.match(r"^(?:小学)?([一二三四五六])(?:[（(]|班)", text)
+        number = _PRIMARY_GRADE_NUMBERS.get(match.group(1), 0) if match else 0
+    if number:
+        return _stage_for_grade_number(number)
+    if "低年级" in text or "小学低" in text:
+        return "primary_low"
+    if "高年级" in text or "小学高" in text:
+        return "primary_high"
+    if "小学" in text or "中年级" in text or "primary" in lower:
+        return "primary_mid"
+    return "junior"
+
+
+def _is_primary(stage: object) -> bool:
+    return str(stage or "").startswith("primary")
+
+
+def _stage_label(stage: object) -> str:
+    return STAGE_LABELS.get(str(stage or ""), "学段未注明")
+
+
+def _course_type_options(stage: object) -> tuple[str, ...]:
+    return PRIMARY_COURSE_TYPES if _is_primary(stage) else COURSE_TYPES
+
+
+def _course_type_bottom_line(stage: object, course_type: object) -> str:
+    key = str(course_type or "").strip()
+    table = PRIMARY_COURSE_TYPE_BOTTOM_LINES if _is_primary(stage) else COURSE_TYPE_BOTTOM_LINES
+    return table.get(key, "按课型常规底线提问")
+
+
+def _course_type_keywords(stage: object, course_type: object) -> tuple[str, ...]:
+    key = str(course_type or "").strip()
+    table = PRIMARY_COURSE_TYPE_KEYWORDS if _is_primary(stage) else COURSE_TYPE_KEYWORDS
+    return table.get(key, ())
+
+
+def _lesson_skill_name(meta: dict | None = None, stage: str | None = None) -> str:
+    current = stage or _lesson_stage(meta or {})
+    return "primary-lesson-plan-coach" if _is_primary(current) else "lesson-plan-coach"
+
+
 QUESTION_PROMPT_SYSTEM = (
     "你是备课共创的提问助手。你只围绕当前这一节课提问：只允许使用给出的本课课题、"
     "课文原文或摘录，以及教师已答内容；不得出现其他课文的人物、情节、地点、诗句、专有名词；"
@@ -144,9 +276,33 @@ QUESTION_PROMPT_SYSTEM = (
 NO_EXCERPT_NOTE = "未检索到原文，只依据课题与学科，不得出现任何具体人物/情节/诗句/专有名词。"
 
 
-def _guess_course_type(subject: str, topic: str) -> str:
-    """关键词启发式判定文章类型（文体），仅在模型不可用时兜底。"""
+def _guess_course_type(subject: str, topic: str, stage: str = "junior") -> str:
+    """关键词启发式判定文章类型/小学课型，仅在模型不可用时兜底。"""
     text = str(topic or "")
+    if _is_primary(stage):
+        if any(word in text for word in ("拼音", "声母", "韵母", "声调", "拼读", "音节")):
+            return "拼音"
+        if any(word in text for word in ("诗", "词", "曲", "歌", "吟", "颂")):
+            return "古诗词"
+        if any(word in text for word in ("文言", "古文", "寓言", "小古文")):
+            return "文言文启蒙"
+        if any(word in text for word in ("识字", "写字", "生字", "笔顺", "偏旁", "书法")):
+            return "识字写字"
+        if any(word in text for word in ("写话", "习作", "作文", "练笔")):
+            return "习作与写话"
+        if any(word in text for word in ("口语", "交际", "演讲", "讲故事")):
+            return "口语交际"
+        if any(word in text for word in ("整本书", "名著", "课外阅读")):
+            return "整本书阅读"
+        if any(word in text for word in ("综合性学习", "活动", "调查")):
+            return "综合性学习"
+        if any(word in text for word in ("复习", "单元整理", "梳理")):
+            return "单元复习"
+        if any(word in text for word in ("试卷", "讲评", "错题")):
+            return "试卷讲评"
+        if any(word in text for word in ("词语", "字词", "组词", "造句")):
+            return "字词积累"
+        return "阅读"
     if any(word in text for word in ("诗", "词", "曲", "歌", "行", "吟", "赋", "令", "谣", "颂")):
         return "古诗词"
     if any(word in text for word in ("文言", "古文", "铭", "说", "表", "序", "传", "记")):
@@ -168,23 +324,26 @@ def _guess_course_type(subject: str, topic: str) -> str:
     return "叙事类现代文"
 
 
-def _detect_course_type(settings: Settings | None, subject: str, grade: str, topic: str) -> str:
-    """按学科 + 年级 + 课题判定文章类型；模型失败回退关键词启发式。"""
+def _detect_course_type(settings: Settings | None, subject: str, grade: str, topic: str, stage: str | None = None) -> str:
+    """按学科 + 年级 + 学段 + 课题判定文章类型/小学课型；模型失败回退关键词启发式。"""
+    current_stage = stage or _lesson_stage({}, grade)
+    options_tuple = _course_type_options(current_stage)
     if settings is not None:
         try:
-            options = "、".join(COURSE_TYPES)
+            options = "、".join(options_tuple)
+            label = "小学课型" if _is_primary(current_stage) else "文章类型（文体）"
             prompt = (
-                "学科：%s\n年级：%s\n课题：%s\n"
-                "请从下列文章类型（文体）中选择最贴近本课课题的一项：%s。\n"
+                "学科：%s\n学段：%s\n年级：%s\n课题：%s\n"
+                "请从下列%s中选择最贴近本课课题的一项：%s。\n"
                 "只输出该类型名称本身，不要标点，不要解释。"
-            ) % (subject, grade, topic, options)
-            text = _llm_text(settings, "你是学科教研助手，只判断课题所属的文章类型（文体）。", prompt, 60)
-            for item in COURSE_TYPES:
+            ) % (subject, _stage_label(current_stage), grade, topic, label, options)
+            text = _llm_text(settings, "你是学科教研助手，只判断课题所属的文章类型或小学课型。", prompt, 60)
+            for item in options_tuple:
                 if item in text:
                     return item
         except Exception:
             pass
-    return _guess_course_type(subject, topic)
+    return _guess_course_type(subject, topic, current_stage)
 
 
 def _preset_summary(state: dict, exclude: tuple[str, ...] = ()) -> str:
@@ -224,11 +383,15 @@ def _question_generation_prompt(state: dict, section: dict, material: str, count
         str(question["answer"]["text"]) for question in section.get("questions") or [] if question.get("answer")
     ) or "（尚未回答）"
     material_text = material or ("（%s）" % NO_EXCERPT_NOTE)
-    course_type = str(meta.get("course_type") or "叙事类现代文")
-    bottom_line = COURSE_TYPE_BOTTOM_LINES.get(course_type, "按课型常规底线提问")
+    stage = meta.get("stage") or _lesson_stage(meta)
+    default_type = "阅读" if _is_primary(stage) else "叙事类现代文"
+    course_type = str(meta.get("course_type") or default_type)
+    bottom_line = _course_type_bottom_line(stage, course_type)
+    type_label = "小学课型" if _is_primary(stage) else "文章类型（文体）"
+    stage_hint = STAGE_QUESTION_HINTS.get(stage, STAGE_QUESTION_HINTS["junior"])
     return (
-        "学科：%s\n年级：%s\n课题：《%s》\n教材版本：%s\n课型：%s\n文章类型（文体）：%s\n课时：%s 分钟\n"
-        "课前预设：\n%s\n当前环节：%s（第 %s 节）\n环节目的：%s\n"
+        "学科：%s\n学段：%s\n年级：%s\n课题：《%s》\n教材版本：%s\n课型：%s\n%s：%s\n课时：%s 分钟\n"
+        "学段要求：%s\n课前预设：\n%s\n当前环节：%s（第 %s 节）\n环节目的：%s\n"
         "教师已答内容：%s\n本课课文原文或摘录：\n%s\n"
         "课型专属底线：%s\n\n"
         "请只围绕本课《%s》与上述材料，生成 %d 个备课问题，其中至少 1 个落到本课型专属底线或学生具体动作。硬约束：\n"
@@ -238,8 +401,8 @@ def _question_generation_prompt(state: dict, section: dict, material: str, count
         "4. 问题要短、可判断、落到学生课堂动作或取舍判断，不要出通用模板题。\n"
         "只输出 JSON 数组：[{\"text\":\"...\",\"options\":[\"...\",\"...\"]}]，options 2–3 个。"
     ) % (
-        meta.get("subject") or "", meta.get("grade") or "", meta.get("topic") or "", meta.get("textbook") or "",
-        meta.get("lesson_type") or "新授", course_type, meta.get("duration_min") or 45, _preset_summary(state),
+        meta.get("subject") or "", _stage_label(stage), meta.get("grade") or "", meta.get("topic") or "", meta.get("textbook") or "",
+        meta.get("lesson_type") or "新授", type_label, course_type, meta.get("duration_min") or 45, stage_hint, _preset_summary(state),
         section.get("name") or "", section.get("id"), section.get("purpose") or "按本环节常规目标提问",
         answers, material_text, bottom_line, meta.get("topic") or "", count,
     )
@@ -503,7 +666,16 @@ def _section(sid: int, status: str) -> dict:
 def create_lesson(db: Database, payload: dict, settings: Settings | None = None) -> dict:
     topic = _text(payload.get("topic"), 120) or "待定课题"
     subject = _text(payload.get("subject"), 30) or "语文"
-    grade = _text(payload.get("grade"), 30) or "八年级"
+    raw_grade = _text(payload.get("grade"), 30)
+    class_name = _text(payload.get("class_name"))
+    stage = _lesson_stage({"grade": raw_grade, "class_name": class_name})
+    if raw_grade:
+        grade = raw_grade
+    elif _is_primary(stage):
+        number = _primary_grade_number(class_name) or 3
+        grade = "一二三四五六"[number - 1] + "年级"
+    else:
+        grade = "八年级"
     allowed_lesson_types = lesson_types_for_subject(subject)
     lesson_type = _text(payload.get("lesson_type"), 30)
     if lesson_type and lesson_type not in allowed_lesson_types:
@@ -519,7 +691,7 @@ def create_lesson(db: Database, payload: dict, settings: Settings | None = None)
     # 文章类型（文体）由模型按学科 + 年级 + 课题判定，不作为教师必填参数。
     provided_course_type = _text(payload.get("course_type"), 40)
     course_type_auto = not bool(provided_course_type)
-    course_type = provided_course_type or _detect_course_type(settings, subject, grade, topic)
+    course_type = provided_course_type or _detect_course_type(settings, subject, grade, topic, stage)
     stored = get_lesson_settings(db)
     layer = int(payload.get("layer") or stored.get("default_layer") or 2)
     if layer not in (1, 2, 3, 4):
@@ -589,7 +761,7 @@ def create_lesson(db: Database, payload: dict, settings: Settings | None = None)
             "id": lesson_id, "topic": topic, "subject": subject, "grade": grade,
             "class_id": _text(payload.get("class_id"), 80), "class_name": _text(payload.get("class_name")),
             "duration_min": presets["duration_min"], "lesson_type": lesson_type, "file_type": file_type,
-            "course_type": course_type, "course_type_auto": course_type_auto, "mode": ("public" if (_text(payload.get("mode")) or stored.get("default_mode") or "normal") in ("public", "open") else "normal"),
+            "course_type": course_type, "course_type_auto": course_type_auto, "stage": stage, "lesson_skill": _lesson_skill_name(stage=stage), "mode": ("public" if (_text(payload.get("mode")) or stored.get("default_mode") or "normal") in ("public", "open") else "normal"),
             "courseware_pages": 8 if (_text(payload.get("mode")) or stored.get("default_mode") or "normal") in ("public", "open") else 5,
             "layer": layer, "textbook": _text(payload.get("textbook")) or stored.get("default_textbook") or "",
             "teaching_style_tags": stored.get("teaching_style_tags") or [],
@@ -1145,19 +1317,22 @@ LESSON_SKILL_REFERENCES = (
     "references/knowledge-base.md",
     "references/style-profile.md",
     "references/sample-kongyiji.md",
+    "references/primary-grades.md",
+    "references/sample-primary.md",
     "references/subject-adapters.md",
 )
 
 
-def _lesson_skill_reference_files() -> tuple[str, ...]:
-    """返回 lesson-plan-coach 的全部参考文件：优先表在前，其余 .md 按文件名补上。"""
-    names = list(LESSON_SKILL_REFERENCES)
-    root = _lesson_skill_dir("lesson-plan-coach")
-    if root is not None:
-        for path in sorted((root / "references").glob("*.md")):
-            rel = "references/" + path.name
-            if rel not in names:
-                names.append(rel)
+def _lesson_skill_reference_files(skill: str = "lesson-plan-coach") -> tuple[str, ...]:
+    """返回指定教案技能的全部参考文件：优先表里实际存在的在前，其余 .md 按文件名补上。"""
+    root = _lesson_skill_dir(skill)
+    if root is None:
+        return ()
+    names = [rel for rel in LESSON_SKILL_REFERENCES if (root / rel).is_file()]
+    for path in sorted((root / "references").glob("*.md")):
+        rel = "references/" + path.name
+        if rel not in names:
+            names.append(rel)
     return tuple(names)
 
 
@@ -1191,11 +1366,15 @@ def _lesson_skill_disabled() -> bool:
     return os.environ.get("EDU_LESSON_SKILL", "").strip().lower() in ("legacy", "off", "0")
 
 
-def _lesson_draft_system() -> str:
-    """教案初稿的系统提示：完整加载 lesson-plan-coach 正文与全部 references，缺失时返回空串走内置提示。"""
+def _lesson_draft_system(state: dict | None = None) -> str:
+    """教案初稿的系统提示：按学段自动选择小学/初中教案技能，完整加载正文与全部 references。"""
     if _lesson_skill_disabled():
         return ""
-    return _skill_text("lesson-plan-coach", _lesson_skill_reference_files())
+    meta = (state or {}).get("meta") or {}
+    skill = _lesson_skill_name(meta)
+    if skill != "lesson-plan-coach" and _lesson_skill_dir(skill) is None:
+        skill = "lesson-plan-coach"
+    return _skill_text(skill, _lesson_skill_reference_files(skill))
 
 
 COURSEWARE_PRESETS = ("candy", "chalk", "nature", "paper", "picturebook", "craft", "editorial", "studio", "noir", "bloom")
@@ -1345,7 +1524,7 @@ def _fill_missing_drafts(settings: Settings, state: dict, db: Database | None = 
                   topic, meta.get("grade"), meta.get("subject"),
                   meta.get("lesson_type") or "新授", meta.get("duration_min") or 45,
                   _preset_summary(state), material)
-    system = "你是备课共创助手。只输出 JSON 对象，不要代码围栏与解释。\n\n" + _lesson_draft_system()
+    system = "你是备课共创助手。只输出 JSON 对象，不要代码围栏与解释。\n\n" + _lesson_draft_system(state)
     filled = 0
     for start in range(0, len(missing), 4):
         chunk = missing[start:start + 4]
@@ -1397,7 +1576,7 @@ def _ai_draft(settings: Settings, state: dict, section: dict, db: Database | Non
         "只输出本节可以直接放进正式教案的正文，不要标题、不要 Markdown（不要 **、#、列表符号、代码围栏）、不要解释写作过程，"
         "不要出现「待核对」「待补」「待时间表定稿」「请以你手中的教材原文为准」这类过程提示或对教师说的话。"
     )
-    coach = _lesson_draft_system()
+    coach = _lesson_draft_system(state)
     system = (coach + chr(10) + chr(10) + base_system) if coach else base_system
     material = _question_material(db, str(meta.get("topic") or ""))
     material_text = material or ("（%s）" % NO_EXCERPT_NOTE)
@@ -1459,7 +1638,7 @@ def _ai_process_blocks(settings: Settings, state: dict, section: dict, db: Datab
     answers = "\n".join(q["answer"]["text"] for q in section.get("questions", []) if q.get("answer"))
     base_system = ("你是备课共创助手。只输出 JSON 数组，不要代码围栏、Markdown 或解释。"
                    "每项固定字段 name（环节名）、minutes（整数分钟）、activity（这一环节学生做什么、教师做什么、怎么评价，完整 1–2 句）。")
-    coach = _lesson_draft_system()
+    coach = _lesson_draft_system(state)
     system = (coach + "\n\n" + base_system) if coach else base_system
     prompt = (
         "课题：《%s》；学段年级：%s；学科：%s；课型：%s；课时：%s 分钟。\n"
@@ -1968,8 +2147,9 @@ def check_lesson(state: dict) -> list[dict]:
     duration = int(state["meta"].get("duration_min") or 45)
     timeline_total = _timeline_total(state)
     c7 = timeline_total == duration
-    course_type = state["meta"].get("course_type") or "叙事类现代文"
-    keywords = COURSE_TYPE_KEYWORDS.get(course_type, ())
+    stage = state["meta"].get("stage") or _lesson_stage(state["meta"])
+    course_type = state["meta"].get("course_type") or ("阅读" if _is_primary(stage) else "叙事类现代文")
+    keywords = _course_type_keywords(stage, course_type)
     c8 = any(word in text6 + text7 + _section_text(state, 9) for word in keywords)
     text11 = "\n".join(_section_content(state, 11))
     c9 = ("出处" in text11) or ("KB" in text11) or ("参考来源" in text11)
@@ -1989,7 +2169,7 @@ def check_lesson(state: dict) -> list[dict]:
         ("C5", "每课至少砍一项", c5, "建议写清这节课不教什么", "建议删掉一段教师逐句讲解，保留学生圈画"),
         ("C6", "三套预案齐全", c6, "建议补齐时间紧/学生秒会/全班卡住三条", "建议时间紧删对话；秒会换同类片段；卡住退到圈一处"),
         ("C7", "时间合计 = 课时", c7, "建议按课时重排，当前合计 %d 分钟，课时 %d 分钟" % (timeline_total, duration), "建议 3+5+3+10+10+5+9=45"),
-        ("C8", "课型专属底线", c8, "建议补上「%s」的课型底线" % COURSE_TYPE_BOTTOM_LINES.get(course_type, "课型底线"), "建议按课型加一条可检查的追问或动作"),
+        ("C8", "课型专属底线", c8, "建议补上「%s」的课型底线" % _course_type_bottom_line(stage, course_type), "建议按课型加一条可检查的追问或动作"),
         ("C9", "引用有出处", c9, "建议给课标/课文引用补出处标记", "建议在参考来源里写出课标原文与课文的出处"),
         ("C10", "课标依据有具体内容", c10, "建议先在课前预设「课标依据」里填写本课对应条目", "建议写出课标条目或依据来源，不留占位句"),
     ]
