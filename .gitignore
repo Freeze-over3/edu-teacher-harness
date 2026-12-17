@@ -27,3 +27,7 @@ services/workbench/tmp_*.py
 一些内容的记录/钉钉测试群机器人webhook.txt
 一些内容的记录/钉钉测试应用.txt
 一些内容的记录/企业微信测试应用.txt
+
+# 通用题库数据单独从 GitHub Releases 下载
+通用题库.sqlite*
+general-bank-*.zip

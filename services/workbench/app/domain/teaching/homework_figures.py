@@ -47,12 +47,16 @@ def put(db, account, png_bytes):
 
 
 def get_local(db, account, fig_id):
-    return db.scalar("SELECT png FROM homework_question_figures WHERE school=? AND owner=? AND id=?", (*account, fig_id))
+    from .homework_general import figure
+    return db.scalar("SELECT png FROM homework_question_figures WHERE school=? AND owner=? AND id=?", (*account, fig_id)) or figure(fig_id)
 
 
 def published_png(db, figure_id):
     """仅供调用方已验证该学生凭证且所选题目确实引用此图时使用。"""
     png = db.scalar("SELECT png FROM homework_question_figures WHERE id=? LIMIT 1", (figure_id,))
+    if png is None:
+        from .homework_general import figure
+        png = figure(figure_id)
     if png is None:
         raise NotFound("题图")
     return png
