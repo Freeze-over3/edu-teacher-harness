@@ -394,7 +394,7 @@ def _question_generation_prompt(state: dict, section: dict, material: str, count
         "学段要求：%s\n课前预设：\n%s\n当前环节：%s（第 %s 节）\n环节目的：%s\n"
         "教师已答内容：%s\n本课课文原文或摘录：\n%s\n"
         "课型专属底线：%s\n\n"
-        "请只围绕本课《%s》与上述材料，生成 %d 个备课问题，其中至少 1 个落到本课型专属底线或学生具体动作。硬约束：\n"
+        "请只围绕本课《%s》与上述材料，生成 %d 个备课问题，其中至少 1 个落到本课型专属底线或学生具体动作；同一课型底线只问一次，不要在每个问题里重复同一措辞。硬约束：\n"
         "1. 只允许围绕本课课题与课文；\n"
         "2. 不得出现其他课文的人物、情节、地点、诗句、专有名词；\n"
         "3. 禁止编造原文句子；\n"
@@ -514,12 +514,12 @@ DEFAULT_TEMPLATE_PATH = Path(__file__).resolve().parent / "assets" / "default-le
 
 
 DEFAULT_PRESETS = {
-    "textbook": "部编版", "unit": "第三单元", "lesson_no": "第 1 课时",
-    "unit_element": "通过细节把握人物",
+    "textbook": "部编版", "unit": "", "lesson_no": "第 1 课时",
+    "unit_element": "",
     "standard": "",
-    "materials": "课本、学习单", "class_size": "46 人 / 6 组",
+    "materials": "", "class_size": "",
     "student_profile": "本班学情：待教师补充",
-    "last_experience": "暂无同类课记录",
+    "last_experience": "",
     "text_source": "课本原文",
 }
 

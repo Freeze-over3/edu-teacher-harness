@@ -89,6 +89,11 @@ def test_primary_lesson_create_selects_skill_course_type_and_question_prompt(cli
     assert "小学课型：阅读" in qprompt
     assert "课型专属底线：至少一次回到原句说依据" in qprompt
     assert "面向小学中年级" in qprompt
+    assert "通过细节把握人物" not in qprompt
+    presets = {item["key"]: item["value"] for item in state["presets"]}
+    assert presets["unit_element"] in ("", "未填写")
+    assert presets["class_size"] in ("", "未填写")
+    assert presets["unit"] in ("", "未填写")
     section = next(item for item in state["sections"] if item["id"] == 3)
     answered = client.post("/api/lesson-cocreate/" + state["id"] + "/answers", json={
         "question_id": section["questions"][0]["id"], "answer": "学生先圈出生字再朗读。",
