@@ -14272,6 +14272,7 @@ function LessonCocreateTab() {
 					stateRef.current = next;
 					setState(next);
 					setSelected(Math.max(3, Number(next.meta && next.meta.current_section) || 3));
+					setQuestionCursor({});
 					setAnalysis(null);
 				} catch (failure) { notify(failure.message || "读取备课记录失败", "error"); }
 				finally { endTask("load"); }
@@ -14305,6 +14306,7 @@ function LessonCocreateTab() {
 					stateRef.current = next;
 					setState(next);
 					setSelected(Math.max(3, Number(next.meta && next.meta.current_section) || 3));
+					setQuestionCursor({});
 					setBoardTab("board");
 					refreshRecent();
 				} catch (failure) { notify(failure.message || "创建备课失败", "error"); }
@@ -14380,6 +14382,19 @@ function LessonCocreateTab() {
 						/** 一来一回：一次只显示一题，回答后自动进入下一题；旁边给出「几/几」进度（会议意见）。 */
 			const [questionCursor, setQuestionCursor] = React.useState({});
 			const setQuestionCursorAt = (sectionId, index) => setQuestionCursor((current) => ({ ...current, [sectionId]: Math.max(0, index) }));
+			/** 进入某一节时清掉该节残留的题号，避免沿用上一节课或上一次访问落在第二题。 */
+			const resetQuestionCursor = (sectionId) => setQuestionCursor((current) => {
+				if (sectionId === undefined || sectionId === null) return {};
+				if (!Object.prototype.hasOwnProperty.call(current, sectionId)) return current;
+				const copy = { ...current };
+				delete copy[sectionId];
+				return copy;
+			});
+			const selectSection = (sectionId) => {
+				const id = Number(sectionId);
+				if (id !== Number(selected)) resetQuestionCursor(id);
+				setSelected(id);
+			};
 			const renderSectionQuestions = (section) => {
 				const questions = (section.questions || []).filter((question) => question.status !== "skipped");
 				if (!questions.length) return h("p", { className: "edu-meta" }, section.status === "locked" ? "这一节还没进入；先完成并进入上一节。" : "这一节没有待回答问题。");
@@ -14394,16 +14409,16 @@ function LessonCocreateTab() {
 					h("div", { key: question.id, className: "edu-cocreate-question" },
 						h("div", null, question.text),
 						question.answer ? h("div", { className: "edu-cocreate-answer" }, "答：" + question.answer.text) : h("div", null,
-							h("div", { className: "edu-row", style: { marginTop: "6px" } }, (question.options || []).filter((option) => !["我来说", "自己填写", "其他（自己写）"].includes(option.text)).map((option) => h("button", { key: option.id, className: "edu-btn edu-btn-sm edu-cocreate-option", onClick: () => answer(question.id, option.text) }, option.text))),
+							h("div", { className: "edu-row", style: { marginTop: "6px" } }, (question.options || []).filter((option) => !["我来说", "自己填写", "其他（自己写）"].includes(option.text)).map((option) => h("button", { key: option.id, className: "edu-btn edu-btn-sm edu-cocreate-option", onClick: () => answer(section.id, question.id, option.text) }, option.text))),
 							h("div", { className: "edu-row", style: { marginTop: "6px" } },
 								h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "或者写自己的判断", value: answerDrafts[question.id] || "", onChange: (event) => setAnswerDrafts({ ...answerDrafts, [question.id]: event.target.value }) }),
-								h("button", { className: "edu-btn edu-btn-sm", onClick: () => answer(question.id, answerDrafts[question.id] || "") }, "提交回答")))));
+								h("button", { className: "edu-btn edu-btn-sm", onClick: () => answer(section.id, question.id, answerDrafts[question.id] || "") }, "提交回答")))));
 			};
-const answer = async (questionId, text) => {
+const answer = async (sectionId, questionId, text) => {
 				const value = String(text || "").trim();
 				if (!value) { notify("先写一个回答，或点一个选项", "error"); return; }
 				const next = await call("POST", "/answers", { question_id: questionId, answer: value });
-				if (next) { setAnswerDrafts((current) => { const copy = { ...current }; delete copy[questionId]; return copy; }); setQuestionCursor((current) => ({ ...current, [selected]: (Number(current[selected]) || 0) + 1 })); setAnalysis(null); }
+				if (next) { setAnswerDrafts((current) => { const copy = { ...current }; delete copy[questionId]; return copy; }); setQuestionCursor((current) => ({ ...current, [sectionId]: (Number(current[sectionId]) || 0) + 1 })); setAnalysis(null); }
 			};
 			const draft = async () => { if (state) await call("POST", "/sections/" + selected + "/draft", { use_ai: true }); };
 			const savePreset = async (key) => {
@@ -14426,11 +14441,11 @@ const answer = async (questionId, text) => {
 				const next = await call("POST", "/sections/" + selected + "/skip", { reason: skipReason || "教师选择跳过" });
 				if (!next) return;
 				const advanced = await call("POST", "/advance", { section_id: Number(selected) });
-				if (advanced && advanced.meta) setSelected(Number(advanced.meta.current_section) || Number(selected));
+				if (advanced && advanced.meta) selectSection(Number(advanced.meta.current_section) || Number(selected));
 			};
 			const advance = async () => {
 				const next = await call("POST", "/advance", { section_id: Number(selected) });
-				if (next) setSelected(Number(next.meta.current_section) || selected);
+				if (next) selectSection(Number(next.meta.current_section) || selected);
 			};
 			const goFinalGenerate = async () => {
 				const finalSection = (state.sections || []).filter((item) => ![10, 11].includes(Number(item.id))).slice(-1)[0];
@@ -14446,7 +14461,7 @@ const answer = async (questionId, text) => {
 				if (next) {
 					setCustomOpen(false); setCustomName(""); setCustomPurpose("");
 					const custom = (next.sections || []).filter((item) => item.custom).slice(-1)[0];
-					if (custom && custom.status !== "locked") setSelected(Number(custom.id));
+					if (custom && custom.status !== "locked") selectSection(Number(custom.id));
 				}
 			};
 			const reorderSections = async (fromId, toId) => {
@@ -15020,8 +15035,8 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 							return h("div", {
 								key: item.id, role: "button", tabIndex: 0, "data-section-id": item.id,
 								className: "edu-cocreate-section" + (Number(item.id) === Number(selected) ? " on" : "") + (item.status === "confirmed" ? " done" : "") + (draggingSection === Number(item.id) ? " is-dragging" : "") + (dragOverSection === Number(item.id) && draggingSection !== null ? " is-drag-over" : "") + (isLoop ? " is-sortable" : ""),
-								onClick: () => { if (suppressSectionClickRef.current) return; setSelected(Number(item.id)); },
-								onKeyDown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(Number(item.id)); } },
+								onClick: () => { if (suppressSectionClickRef.current) return; selectSection(Number(item.id)); },
+								onKeyDown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectSection(Number(item.id)); } },
 								onPointerDown: (event) => startSectionPress(event, item),
 								onDragStart: (event) => event.preventDefault(),
 								title: isLoop ? "按住拖动调整环节顺序" : undefined,

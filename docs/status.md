@@ -316,3 +316,10 @@ python scripts\verify_e2e.py
 - 默认预设清理：`DEFAULT_PRESETS` 去掉初中化的具体猜测值（`unit_element`「通过细节把握人物」、`unit`「第三单元」、`class_size`「46 人 / 6 组」、`materials`「课本、学习单」），不再把错误单元要素/班额写进问答与初稿；问答提示补充「同一课型底线只问一次」，避免每题重复同一措辞；补回归断言。
 - 验证：新增 `services/workbench/tests/test_primary_lesson_skill.py`；`pytest -q`（services/workbench）530 个用例全部通过；`node scripts/check-skills.mjs` 通过（11/11 技能）；`docs/skills.md` 同步补充小学链路与学段自动选择说明。
 - 实机验证（8811 工作台 + 8800 中心真实模型，三年级语文《秋天的雨》，40 分钟）：建课自动得到 `stage=primary_mid`、`lesson_skill=primary-lesson-plan-coach`、`course_type=阅读`（自动判定）；7 节问答与初稿 AI 全部成功（教学过程 6 个环节合计 40 分钟）；`check_lesson` 的 M1–M4 均通过，C1–C4、C7、C8、C9 通过（C5/C6/C10 未过是脚本回答没写「不教什么」「三套预案」与未填课标依据预设，不影响导出）；非强制导出《秋天的雨》教案.docx（32474 bytes，1 张表格，无标题段，模板版式保持）。清预设后重启复验：建课预设 `unit/unit_element/class_size/materials/standard` 均为「未填写」，首节提问不再出现「通过细节把握人物」。验证后已通过接口删除测试备课及产物。
+
+## 2026-12-17 逐节共创进入下一节不再跳到第二题
+
+- 现象：生成初稿后点「进入下一节」，有时直接显示第 2/2 题，需手动点「上一题」才能回到第 1 题。
+- 原因：`questionCursor` 只按环节 id 记录题号，换课、进入下一节或切换环节时都没有清空，上一节课或上次访问留下的题号被带到下一节；同时答题后的自动跳题用 `selected` 闭包作键，存在与当前环节错位的可能。
+- 修复（`packages/client-education/lib/client.js`）：`answer()` 显式传入环节 id 并只推进该节题号；新增 `selectSection()` / `resetQuestionCursor()`，推进、跳过、添加或切换环节时清掉目标环节的残留题号；载入和新建备课时清空全部题号，进入任一节从第 1 题开始显示。
+- 验证：`node --check packages\client-education\lib\client.js` 通过；`scripts\preflight.ps1` 通过（PREFLIGHT OK）。未做桌面端逐题点击复测。
