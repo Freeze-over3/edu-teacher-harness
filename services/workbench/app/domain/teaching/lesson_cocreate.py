@@ -2371,29 +2371,33 @@ def _insert_paragraph_after(paragraph, text: str, style=None):
     return created
 
 
-def _insert_body_title(document, text: str):
-    """教案标题插到正文第一个元素前面。
-
-    模板正文的第一块常常是整份教案的表格，按段落插入会把标题落到文件末尾。
-    """
+def _insert_paragraph_before_body(document, text: str, style=None):
+    """在正文第一个块前插入段落（用于草稿提示；不新增标题）。"""
     from docx.oxml import OxmlElement
     from docx.text.paragraph import Paragraph
 
     for child in document.element.body.iterchildren():
         tag = child.tag.split("}")[-1]
         if tag == "p":
-            return Paragraph(child, document).insert_paragraph_before(text, style="Title")
+            return Paragraph(child, document).insert_paragraph_before(text, style=style)
         if tag == "tbl":
             element = OxmlElement("w:p")
             child.addprevious(element)
             created = Paragraph(element, document)
             created.text = text
-            try:
-                created.style = document.styles["Title"]
-            except KeyError:
-                pass
+            if style is not None:
+                try:
+                    created.style = style
+                except Exception:
+                    pass
             return created
-    return document.add_heading(text, 0)
+    created = document.add_paragraph(text)
+    if style is not None:
+        try:
+            created.style = style
+        except Exception:
+            pass
+    return created
 
 
 def _table_target_cell(paragraph):
@@ -2608,20 +2612,13 @@ def _fill_template_document(template_path: Path, state: dict, failed: list[dict]
             document.add_heading(name if sid == 1 else "%d. %s" % (sid, name), 1)
             for text in content:
                 document.add_paragraph(text)
-    title_exists = any((paragraph.style.name or "").lower().startswith("title") for paragraph in document.paragraphs[:8])
-    if not title_exists:
-        first = document.paragraphs[0] if document.paragraphs else None
-        if first is not None:
-            first.insert_paragraph_before(state["meta"].get("topic") or "教案", style="Title")
-        else:
-            document.add_heading(state["meta"].get("topic") or "教案", 0)
     if failed:
         title = next((paragraph for paragraph in document.paragraphs if (paragraph.style.name or "").lower().startswith("title")), None)
         notice = "草稿导出：以下硬门禁未通过，需教师复核：" + "、".join(item["rule"] for item in failed)
         if title is not None:
             _insert_paragraph_after(title, notice, normal_style)
         else:
-            document.add_paragraph(notice)
+            _insert_paragraph_before_body(document, notice, normal_style)
     return document
 
 
@@ -2781,6 +2778,7 @@ def _fill_one_template_table(table, state: dict, filled: set[int], mapping: dict
 
 
 def _clear_template_body(document, state: dict):
+    """清空模板正文；只沿用模板自身已有的标题段，模板没有标题时绝不凭空新增标题。"""
     title = None
     subtitle = None
     for paragraph in document.paragraphs:
@@ -2793,15 +2791,12 @@ def _clear_template_body(document, state: dict):
         if title is not None and subtitle is None and not (paragraph.style.name or "").lower().startswith("heading"):
             subtitle = paragraph
             break
-    topic = state["meta"].get("topic") or "教案"
-    if title is not None:
-        _set_text_preserve(title, "《%s》教学设计" % topic)
-    else:
-        title = _insert_body_title(document, "《%s》教学设计" % topic)
     meta = state["meta"]
-    subtitle_text = " ".join([str(meta.get("grade") or ""), str(meta.get("subject") or ""), str(meta.get("textbook") or ""), (str(meta.get("duration_min") or "") + "分钟") if meta.get("duration_min") else ""]).strip()
-    if subtitle is not None:
-        _set_text_preserve(subtitle, subtitle_text)
+    if title is not None:
+        _set_text_preserve(title, "《%s》教学设计" % (meta.get("topic") or "教案"))
+        if subtitle is not None:
+            subtitle_text = " ".join([str(meta.get("grade") or ""), str(meta.get("subject") or ""), str(meta.get("textbook") or ""), (str(meta.get("duration_min") or "") + "分钟") if meta.get("duration_min") else ""]).strip()
+            _set_text_preserve(subtitle, subtitle_text)
     title_element = title._p if title is not None else None
     subtitle_element = subtitle._p if subtitle is not None else None
     for paragraph in document.paragraphs:
@@ -2869,7 +2864,7 @@ def _render_template_document(template_path: Path, state: dict, failed: list[dic
         if title is not None:
             _insert_paragraph_after(title, notice, normal)
         else:
-            document.add_paragraph(notice)
+            _insert_paragraph_before_body(document, notice, normal)
     return document
 
 def _template_row_from_state(state: dict):

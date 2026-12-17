@@ -298,3 +298,10 @@ python scripts\verify_e2e.py
 - 清理课标依据占位默认值：`DEFAULT_PRESETS["standard"]` 置空，`_preset_summary`/`_section_content` 忽略含「本课对应的课标条目与出处」的占位值并去掉重复「课标依据：」前缀。
 - 桌面端实测：在本机桌面客户端（备课中心）以《秋天的怀念》七年级语文新授完成 7 节问答与初稿，生成 `《秋天的怀念》教案.docx`（约 2.4 K 字）与 `《秋天的怀念》课件.html`（12 页、10 种版式、讲稿均值 67 字）+ `《秋天的怀念》课件.pptx`（1.2 MB，preset=paper、kind=lesson、stage=high）；文件在 `dist/teacher/data/documents/lesson-cocreate/`。技能加载：教案 `_lesson_draft_system()` 42537 字符（13 个 references），课件 `_courseware_system()` 50511 字符（9 个 references + 范例节选）。
 - 验证：`pytest -q`（services/workbench）506 个用例全部通过；桌面端 8800/8811/3080 在线。
+
+## 2026-12-17 教案导出保持模板版式（不新增标题）
+
+- `word-output-spec.md` 的 Word 版式只有整份教案表格，默认模板 `default-lesson-template.docx` 没有任何段落（无标题段）。原 `_clear_template_body()` 在模板无标题时会凭空插入 `Title` 样式的「《课题》教学设计」段落（Word Title 样式自带下划线横线），与模板不一致；现改为只沿用模板自身已有的标题段，模板没有标题时不新增标题/副标题，强制导出的复核提示改为插入正文最前面。
+- 重导出桌面端教案《秋天的怀念》：docx 无段落（paragraphs 为空）、正文第一个元素是模板表格（1 张表），去掉了「《秋天的怀念》教学设计」大标题及横线。
+- 测试更新：`test_generated_lesson_plan_keeps_template_without_added_title` 断言正文以表格开头且无 Title 段落；用户模板自带标题时仍替换为《新课》教学设计（原模板替换用例保留）。`pytest -q` 全过。
+- 技能适用范围核对：`lesson-plan-coach` 面向初中语文（其他学段学科走 `subject-adapters.md` 适配层），`primary-html-courseware` 面向小学全学科 HTML 课件；`courseware-coach` 是初中语文 .pptx 课件技能但当前未接入运行链路。

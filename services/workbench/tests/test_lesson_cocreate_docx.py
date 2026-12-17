@@ -122,8 +122,8 @@ def _cell_text(table, label):
     return ""
 
 
-def test_generated_lesson_plan_ends_cleanly(client, monkeypatch):
-    """教案文件以表格收尾，标题在最前面，末尾不留重复或占位内容。"""
+def test_generated_lesson_plan_keeps_template_without_added_title(client, monkeypatch):
+    """默认模板没有标题段：不凭空加标题，正文以模板表格开头、表格收尾，末尾不留重复或占位内容。"""
     _install_fake_llm(monkeypatch)
     lesson = _draft_every_section(client, _create(client))
     document = Document(_generate(client, lesson))
@@ -131,19 +131,21 @@ def test_generated_lesson_plan_ends_cleanly(client, monkeypatch):
     items = _body_items(document)
     assert items, "教案正文不能为空"
     kind, first = items[0]
-    assert kind == "p" and first.text.strip() == "《背影》教学设计", "教案标题要排在最前面，不能落到文件末尾"
+    assert kind == "tbl", "默认模板没有标题段，正文应直接以模板表格开头"
+    assert not any((paragraph.style.name or "").lower().startswith("title") for paragraph in document.paragraphs), "模板没有标题段时不要凭空新增 Title 段落"
+    assert not any("《背影》教学设计" in (paragraph.text or "") for paragraph in document.paragraphs), "不要在模板外凭空生成教学设计大标题"
 
-    table_index = next(index for index, (item_kind, _) in enumerate(items) if item_kind == "tbl")
+    table_index = 0
     tail = [item.text.strip() for item_kind, item in items[table_index + 1:] if item_kind == "p" and item.text.strip()]
     assert not tail, "教案表格之后不该再出现正文内容：%s" % tail
 
-    table = items[table_index][1]
+    table = first
     assert _cell_text(table, "教学反思") == "（课后补写）", "教学反思格子里不该留模板的空行"
     assert "（分钟）" not in " ".join(cell.text for row in table.rows for cell in row.cells), "模板的分钟占位符没填掉"
 
 
 def test_draft_notice_stays_away_from_the_end_of_the_file(client, monkeypatch):
-    """强制导出的复核提示写在标题后面，不写进文件末尾。"""
+    """强制导出的复核提示写在正文最前面，不写进文件末尾。"""
     _install_fake_llm(monkeypatch)
     lesson = _create(client)
     document = Document(_generate(client, lesson))
