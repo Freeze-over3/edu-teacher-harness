@@ -46,9 +46,15 @@ def put(db, account, png_bytes):
     raise BadRequest("题图超过保存大小，请缩小所选区域")
 
 
-def get_local(db, account, fig_id):
+def get_local(db, account, fig_id, *, retain=False):
     from .homework_general import figure
-    return db.scalar("SELECT png FROM homework_question_figures WHERE school=? AND owner=? AND id=?", (*account, fig_id)) or figure(fig_id)
+    png = db.scalar("SELECT png FROM homework_question_figures WHERE school=? AND owner=? AND id=?", (*account, fig_id))
+    if png is None:
+        png = figure(fig_id)
+        # 保存题目时保留引用的图片，避免更新通用库后历史作业丢图。
+        if retain and png is not None:
+            _store(db, account, fig_id, png)
+    return png
 
 
 def published_png(db, figure_id):
@@ -62,9 +68,9 @@ def published_png(db, figure_id):
     return png
 
 
-def get(db, account, key, center, token):
+def get(db, account, key, center, token, *, preview=False):
     fields({"figure_id":key})
-    local = get_local(db, account, key)
+    local = get_local(db, account, key, retain=not preview)
     if local is not None:
         return local
     result = center.get(PATH + key, token)

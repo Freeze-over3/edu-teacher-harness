@@ -85,8 +85,9 @@ def draw_questions(items, payload):
         if target and not matches_target(q.get("type"), stem, target):
             continue
         if terms or keyword:
+            tags = q.get("tags") or []
             searchable = " ".join([q["subject"],stem, q.get("knowledge_point") or "", q.get("source") or "", q.get("source_scope") or "",
-                                   *(q.get("tags") or [])]).casefold()
+                                   tags if isinstance(tags, str) else " ".join(tags)]).casefold()
             if terms and not any(term in searchable for term in terms):
                 continue
             if keyword and keyword not in " ".join([searchable, q.get("answer") or "", q.get("explanation") or "", q.get("type") or ""]).casefold():

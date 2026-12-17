@@ -29,7 +29,7 @@ def _skill_root():
 ROOT = _skill_root()
 BANK = ROOT / "assets/免费小题库.json"
 ALIASES = {"信息技术": "信息科技", "生物学": "生物", "政治": "道德与法治", "体育与健康": "体育",
-           "劳动教育": "劳动", "道法": "道德与法治", "自然": "科学"}
+           "劳动教育": "劳动", "道法": "道德与法治", "自然": "科学", "外语": "英语", "语文与阅读": "语文"}
 PLANS = {
     "生物": "选择题 填空题 解答题", "物理": "选择题 填空题 解答题", "化学": "选择题 填空题 解答题",
     "数学": "选择题 填空题 解答题 口述推理 判断题",
@@ -90,10 +90,10 @@ def _grade(value):
     text = str(value).strip()
     if "预备" in text:
         return 6
-    if m := re.search(r"初([一二三123])",text):
+    if m := re.search(r"初(?:中)?([一二三123])(?![0-9])", text):
         return 6 + ("一二三".index(m[1])+1 if not m[1].isdigit() else int(m[1]))
     m = re.search(r"(?<![0-9])([1-9一二三四五六七八九])(?:年级|年|$)", text)
-    if not m or re.search("高中|初[二三]|十一|十二|高[一二三]", text):
+    if not m or re.search("高中|十一|十二|高[一二三123]", text):
         raise BadRequest("作业设计目前支持一至九年级，请确认班级年级。")
     s = m[1]
     return int(s) if s.isdigit() else "一二三四五六七八九".index(s)+1
