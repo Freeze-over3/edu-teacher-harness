@@ -460,6 +460,42 @@ def test_archive_scope_can_remove_template_element(client):
     assert item["reflection_saved"] is True
 
 
+def _answer_first(client, state):
+    question = next(item for item in state["sections"] if item["id"] == 3)["questions"][0]
+    answered = client.post("/api/lesson-cocreate/" + state["id"] + "/answers", json={
+        "question_id": question["id"], "answer": "承接前课的字词梳理，承担第一次方法迁移。", "expected_revision": state["revision"],
+    })
+    assert answered.status_code == 200, answered.text
+    return answered.json()
+
+
+def test_draft_block_can_be_saved_and_polished(client):
+    state = _answer_first(client, _create(client))
+    drafted = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/3/draft", json={"expected_revision": state["revision"]}).json()
+    section = next(item for item in drafted["sections"] if item["id"] == 3)
+    block = section["draft"]["blocks"][0]
+    polished = client.post("/api/lesson-cocreate/" + drafted["id"] + "/sections/3/draft/polish", json={
+        "block_id": block["id"], "text": "学生独处时动脑 我讲多了", "expected_revision": drafted["revision"],
+    })
+    assert polished.status_code == 200, polished.text
+    body = polished.json()
+    assert body["polish"]["applied"] is True
+    changed = next(item for item in body["sections"] if item["id"] == 3)
+    saved = next(item for item in changed["draft"]["blocks"] if item["id"] == block["id"])
+    assert saved["locked"] is True
+    assert saved["text"] == "学生独处时动脑；我讲多了；明天先删一段讲解。"
+
+
+def test_draft_block_polish_requires_existing_block(client):
+    state = _answer_first(client, _create(client))
+    drafted = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/3/draft", json={"expected_revision": state["revision"]}).json()
+    missing = client.post("/api/lesson-cocreate/" + drafted["id"] + "/sections/3/draft/polish", json={
+        "block_id": "b404", "text": "手改一句话", "expected_revision": drafted["revision"],
+    })
+    assert missing.status_code == 400
+    assert missing.json()["error"]["code"] == "block_not_found"
+
+
 def test_reflection_can_be_polished_from_keywords(client):
     state = _create(client)
     polished = client.post("/api/lesson-cocreate/" + state["id"] + "/reflection/polish", json={
@@ -545,6 +581,8 @@ def test_recent_lessons_report_file_types(client):
     listed = client.get("/api/lesson-cocreate").json()["items"]
     item = next(entry for entry in listed if entry["id"] == state["id"])
     assert item["file_types"] == []
+    assert item["output_generated_at"] == ""
+    assert item["created_at"]  # 草稿卡没有文件生成日期时，前端回退显示创建日期
     generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={
         "override": True, "override_reason": "文件类型测试",
     })
@@ -552,6 +590,30 @@ def test_recent_lessons_report_file_types(client):
     listed = client.get("/api/lesson-cocreate").json()["items"]
     item = next(entry for entry in listed if entry["id"] == state["id"])
     assert item["file_types"] == ["教案"]
+    generated_at = item["output_generated_at"]
+    assert generated_at
+    lesson = client.get("/api/lesson-cocreate/" + state["id"]).json()
+    assert lesson["output"]["generated_at"] == generated_at
+    # 其它改动（写反思）不应改变卡牌上的文件生成日期
+    saved = client.post("/api/lesson-cocreate/" + state["id"] + "/reflection", json={
+        "text": "学生独处时动脑；我讲多了；明天先删一段讲解。", "expected_revision": lesson["revision"],
+    })
+    assert saved.status_code == 200, saved.text
+    listed = client.get("/api/lesson-cocreate").json()["items"]
+    item = next(entry for entry in listed if entry["id"] == state["id"])
+    assert item["output_generated_at"] == generated_at
+    # 归档并修改模板元素也不应改变文件生成日期
+    archived = client.post("/api/lesson-cocreate/" + state["id"] + "/archive", json={
+        "scope": "all", "expected_revision": saved.json()["revision"],
+    })
+    assert archived.status_code == 200, archived.text
+    scoped = client.patch("/api/lesson-cocreate/" + state["id"] + "/archive-scope", json={
+        "elements": ["workflow", "format"], "expected_revision": archived.json()["revision"],
+    })
+    assert scoped.status_code == 200, scoped.text
+    listed = client.get("/api/lesson-cocreate").json()["items"]
+    item = next(entry for entry in listed if entry["id"] == state["id"])
+    assert item["output_generated_at"] == generated_at
 
 
 def test_file_type_is_stored_and_validated(client):

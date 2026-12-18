@@ -16,6 +16,7 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from app.core.clock import now, now_iso, parse_iso
@@ -1942,6 +1943,54 @@ def edit_draft(db: Database, lesson_id: str, sid: int, blocks: list[dict], expec
     return _persist(db, state, expected_revision)
 
 
+def save_and_polish_block(db: Database, lesson_id: str, sid: int, block_id: str, text: str, expected_revision: int | None = None, settings: Settings | None = None) -> dict:
+    """教师手改一段后：保存并加锁，再让 AI 只润色这一段；AI 不可用时保留手改原文。"""
+    state = load_lesson(db, lesson_id)
+    _guard_not_generating(state)
+    section = _section_by_id(state, sid)
+    draft = section.get("draft") or {}
+    blocks = draft.get("blocks") or []
+    if not blocks:
+        raise BadRequest("还没有初稿可编辑", code="draft_required")
+    raw = _text(text, 2000)
+    if not raw:
+        raise BadRequest("改动不能为空", code="empty_block")
+    target = next((item for item in blocks if str(item.get("id")) == str(block_id or "")), None)
+    if target is None:
+        raise BadRequest("没有找到要润色的这一段", code="block_not_found")
+    polished = raw
+    applied = False
+    if settings is not None:
+        try:
+            meta = state.get("meta") or {}
+            prompt = (
+                "课题：%s\n学科：%s\n年级：%s\n所在环节：%s\n教师手改后的这一段：\n%s\n"
+                "请只润色上面这一段教案表述：保留教师手改后的全部意思、课堂事实与步骤，不增删内容，不编造；"
+                "让语句更通顺、更适合教案阅读；直接输出润色后的这一段，不要标题、序号、引号或解释。"
+            ) % (
+                str(meta.get("topic") or ""),
+                str(meta.get("subject") or ""),
+                str(meta.get("grade") or ""),
+                str(section.get("name") or ""),
+                raw,
+            )
+            result = _llm_text(settings, "你是教案润色助手，只做通顺化与书面化，保留教师原意和课堂事实，不扩写、不删减、不编造。", prompt, 900).strip()
+            if result:
+                candidate = _text(result, 2000)
+                if candidate:
+                    polished = candidate
+                    applied = polished != raw
+        except Exception:
+            applied = False
+    target["text"] = polished
+    target["locked"] = True
+    section["status"] = "reviewing"
+    _append_chat(state, "teacher", "edit", "教师手改并润色 1 段，已加锁；后续重生成不会覆盖。" if applied else "教师手改 1 段，已加锁；后续重生成不会覆盖。")
+    _append_event(state, "draft_polished" if applied else "draft_edited", {"section_id": sid, "blocks": 1, "polished": applied})
+    saved = _persist(db, state, expected_revision)
+    return {"lesson": saved, "polish": {"applied": applied, "text": polished}}
+
+
 def analyze_feedback(db: Database, lesson_id: str, sid: int, feedback: str, action: str = "revise", expected_revision: int | None = None, settings: Settings | None = None, use_ai: bool = False) -> dict:
     state = load_lesson(db, lesson_id)
     _guard_not_generating(state)
@@ -3380,7 +3429,7 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     state["status"] = "done"
     state["generating"] = False
     state.pop("generating_at", None)
-    state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(blocking and override), "override_reason": _text(override_reason) if blocking else "", "template_used": template_used, "default_template_used": bool(template_used and state["meta"].get("use_default_template"))}
+    state["output"] = {"filename": path.name, "path": str(path), "generated_at": now_iso(), "checks_failed": [item["rule"] for item in failed], "override": bool(blocking and override), "override_reason": _text(override_reason) if blocking else "", "template_used": template_used, "default_template_used": bool(template_used and state["meta"].get("use_default_template"))}
     _append_event(state, "docx_generated", {"file": path.name})
     _persist(db, state)
     return state, path
@@ -3951,14 +4000,14 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
     state["generating"] = False
     state.pop("generating_at", None)
     if pptx_path is not None:
-        state["output"] = {"filename": pptx_path.name, "path": str(pptx_path), "kind": "pptx",
+        state["output"] = {"filename": pptx_path.name, "path": str(pptx_path), "kind": "pptx", "generated_at": now_iso(),
                            "html_filename": path.name, "html_path": str(path),
                            "pptx_filename": pptx_path.name, "pptx_path": str(pptx_path),
                            "pptx_note": "", "preset": preset, "kind_detail": kind, "stage": stage, "bg_source": bg_source,
                            "checks_failed": [], "override": False}
         _append_event(state, "pptx_generated", {"file": pptx_path.name, "html": path.name, "preset": preset})
     else:
-        state["output"] = {"filename": path.name, "path": str(path), "kind": "html",
+        state["output"] = {"filename": path.name, "path": str(path), "kind": "html", "generated_at": now_iso(),
                            "html_filename": path.name, "html_path": str(path),
                            "pptx_filename": "",
                            "pptx_note": pptx_note or "课件以网页交付，用浏览器打开即可放映",
@@ -4175,8 +4224,23 @@ def _file_types(state: dict) -> list[str]:
     return []
 
 
+def _output_generated_at(state: dict) -> str:
+    """卡牌显示的时间：产物文件的生成日期；其他编辑不改它，未生成文件返回空。"""
+    output = state.get("output") or {}
+    generated_at = str(output.get("generated_at") or "")
+    if generated_at:
+        return generated_at
+    path_value = str(output.get("path") or "")
+    if not path_value:
+        return ""
+    try:
+        return datetime.fromtimestamp(Path(path_value).stat().st_mtime, tz=timezone.utc).isoformat(timespec="seconds")
+    except OSError:
+        return ""
+
+
 def list_lessons(db: Database, limit: int = 30) -> list[dict]:
-    rows = db.query("SELECT id, topic, subject, grade, status, revision, updated_at, payload FROM lesson_cocreate ORDER BY updated_at DESC LIMIT ?", (limit,))
+    rows = db.query("SELECT id, topic, subject, grade, status, revision, created_at, updated_at, payload FROM lesson_cocreate ORDER BY updated_at DESC LIMIT ?", (limit,))
     items = []
     for row in rows:
         item = dict(row)
@@ -4188,5 +4252,6 @@ def list_lessons(db: Database, limit: int = 30) -> list[dict]:
         item["template_elements"] = _archive_elements(state) if state.get("status") == "archived" else []
         item["reflection_saved"] = bool((state.get("reflection") or {}).get("written"))
         item["file_types"] = _file_types(state)
+        item["output_generated_at"] = _output_generated_at(state)
         items.append(item)
     return items

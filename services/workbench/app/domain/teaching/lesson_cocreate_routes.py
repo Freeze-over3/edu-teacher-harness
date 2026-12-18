@@ -145,6 +145,16 @@ def edit_draft(lesson_id: str, section_id: int, payload: dict = Body(default_fac
     return lesson_cocreate.edit_draft(db, lesson_id, section_id, payload.get("blocks") or [], _expected(payload))
 
 
+@router.post("/lesson-cocreate/{lesson_id}/sections/{section_id}/draft/polish")
+def polish_draft_block(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    # 模型网关要用「会话里的 token」，不是环境变量里的空值：与作业等模块取法一致
+    session = app_state.session(db, settings)
+    if session.get("token"):
+        settings = replace(settings, token=session["token"])
+    result = lesson_cocreate.save_and_polish_block(db, lesson_id, section_id, str(payload.get("block_id") or ""), str(payload.get("text") or ""), _expected(payload), settings)
+    return {**result["lesson"], "polish": result["polish"]}
+
+
 @router.post("/lesson-cocreate/{lesson_id}/sections/{section_id}/feedback")
 def feedback_section(lesson_id: str, section_id: int, payload: dict = Body(default_factory=dict), db: Database = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     # 模型网关要用「会话里的 token」，不是环境变量里的空值：与作业等模块取法一致
