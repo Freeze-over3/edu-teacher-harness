@@ -13750,7 +13750,7 @@ function recentLessonHasCourseware(item) { return recentLessonTypeList(item).ind
 function recentLessonTime(item) { return String((item && (item.output_generated_at || item.created_at)) || "").replace("T", " ").slice(0, 16); }
 function recentLessonStatusLabel(item) {
   if (recentIsDraft(item.status)) return "未完成草稿";
-  if (item.status === "archived") return "已归档";
+  if (item.status === "archived") return "已生成";
   return CO_CREATE_LESSON_STATUS[item.status] || item.status || "";
 }
 
@@ -13790,7 +13790,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   // 尺寸放在 ref 里：排队的动画帧要用最新尺寸，不能用旧一轮渲染的闭包
   const [size, setSize] = React.useState({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
   sizeRef.current = size;
-  const timeKey = (item) => String(item.updated_at || "");
+  const timeKey = (item) => String((item && (item.output_generated_at || item.created_at)) || "");
   const source = (items || []).slice();
   const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
     .concat(source.filter((item) => !recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a))));
