@@ -2835,6 +2835,17 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 .hw-studio .hw-line-item summary{font-size:12px;cursor:pointer;color:var(--hw-muted);margin:6px 0}
 .hw-studio .hw-remove{background:transparent;border:none;color:var(--hw-muted);font-size:21px;cursor:pointer;line-height:28px}
 .hw-studio .hw-sheet-foot{padding:10px 24px 16px}
+.hw-studio .hw-written-tag{display:inline-flex;flex:none;align-items:center;gap:4px;border-radius:6px;font-size:12px;font-weight:600;line-height:22px;padding:0 7px;margin:4px 3px 4px 0;color:#305da6;background:#eaf2ff}
+.hw-studio .hw-written-line{display:flex;align-items:flex-start;gap:4px;min-width:0;background:repeating-linear-gradient(to bottom,transparent 0 29px,var(--hw-edge) 29px 30px)}
+.hw-studio .hw-written-line .hw-stem{field-sizing:content;min-width:0;max-width:calc(100% - 38px);width:auto;min-height:30px;color:#214b88;font-weight:500;resize:none;background:none;overflow-wrap:anywhere}
+.hw-studio .hw-written-eye{flex:none;display:grid;place-items:center;width:30px;height:28px;padding:0;border:none;border-radius:7px;background:transparent;color:#426aa4;cursor:pointer}
+.hw-studio .hw-written-eye:is(:hover,:focus-visible){color:#153e7e;background:#eaf2ff}
+@media(prefers-reduced-motion:no-preference){.hw-studio .hw-written-line{animation:hw-written-in .85s ease-out}}
+@keyframes hw-written-in{from{background-color:#eaf2ff}to{background-color:transparent}}
+.hw-studio .hw-written-foot{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;border-top:1px solid var(--hw-edge);margin:0 22px;padding:16px 0}
+.hw-studio .hw-written-foot .hw-small{margin-right:auto}
+.edu-hw-shell.hw-studio .hw-written-foot .edu-btn:not(.edu-btn-primary){background:var(--edu-paper,#fff)!important;border-color:var(--hw-edge)!important;color:var(--edu-ink)!important}
+@container homework (max-width:560px){.hw-studio .hw-written-foot .hw-small{flex-basis:100%}}
 .hw-studio .hw-actions{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
 .hw-studio :is(.hw-intakes,.hw-analysis){display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .hw-studio .hw-analysis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -2861,7 +2872,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 .hw-studio .hw-original .hw-small{padding:0 14px}
 .hw-studio .hw-chart-empty{color:var(--hw-muted);margin:12px 0 0;font-size:13px}
 .hw-studio .hw-chart-empty::before{content:"";display:block;height:32px;margin-bottom:12px;border-bottom:1px dashed var(--hw-edge);background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--hw-edge) calc(25% - 1px) 25%)}
-@container homework (max-width:680px){.hw-studio .hw-analysis,.hw-studio .hw-intakes{grid-template-columns:1fr}.hw-studio .hw-fields{grid-template-columns:1fr 1fr}.hw-studio .hw-fields label:first-child{grid-column:1/-1}.hw-studio .hw-pages button{font-size:12px;padding:7px}.hw-studio .hw-pages button svg{display:none}.hw-studio .hw-lines{padding:0 12px}.hw-studio .hw-line-item{gap:6px;grid-template-columns:26px minmax(0,1fr) 22px}.hw-studio .hw-key-fields{grid-template-columns:1fr}}
+@container homework (max-width:680px){.hw-studio .hw-analysis,.hw-studio .hw-intakes{grid-template-columns:1fr}.hw-studio .hw-fields{grid-template-columns:1fr 1fr}.hw-studio .hw-fields label:first-child{grid-column:1/-1}.hw-studio .hw-pages button{font-size:12px;padding:7px}.hw-studio .hw-pages button svg{display:none}.hw-studio .hw-lines{padding:0 12px}.hw-studio .hw-line-item{gap:6px;grid-template-columns:26px minmax(0,1fr) auto}.hw-studio .hw-key-fields{grid-template-columns:1fr}}
 @container homework (max-width:740px){.hw-bank-row{grid-template-columns:minmax(0,1fr)}}
 .hw-studio.edu-hw-shell{--aux:#525254;--tone:#f3f3f5;--line:#e3e3e5;--dark:#1c2021;--soft:#626b70;--radius:15px;--hw-accent:var(--aux);--hw-muted:var(--soft)}
 .hw-studio .hw-scroll{min-height:0!important;scrollbar-width:thin}
@@ -2984,9 +2995,9 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 @media(prefers-reduced-motion:reduce){.hw-studio.edu-hw-shell .hw-content :is(.edu-btn,.hw-destination-entry,.hw-intake,.hw-exam-q):hover:not(:disabled){translate:none}}
 
 @media(hover:hover){
-.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select){transition:translate .18s ease,box-shadow .18s ease,border-color .18s ease!important}
-.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):hover{translate:0 -2px!important;box-shadow:0 5px 12px #17171a20,0 1px 2px #17171a12!important;border-color:#a5a5ab!important}
-.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):active{translate:0 0!important;box-shadow:0 1px 3px #17171a18!important}
+.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select){transition:translate .18s ease,box-shadow .18s ease,border-color .18s ease!important}
+.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):hover{translate:0 -2px!important;box-shadow:0 5px 12px #17171a20,0 1px 2px #17171a12!important;border-color:#a5a5ab!important}
+.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):active{translate:0 0!important;box-shadow:0 1px 3px #17171a18!important}
 }@media(prefers-reduced-motion:reduce){.edu-hw-shell.hw-studio :is(button,a[href],summary,[role="button"],.edu-btn,.edu-input,.edu-select,[role="combobox"]){transition:none!important;translate:none!important}}
 
 /* Keep folding headers steady, including their details card and any hovered parent. */
@@ -3025,7 +3036,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 .edu-hw-shell.hw-studio .hw-answer-list>.hw-grade-card.hw-needs-review[aria-current=true]{box-shadow:inset 4px 0 #cb3035,inset 0 0 0 1px #cb3035!important}
 .edu-hw-shell.hw-studio .hw-grade-card>button:not(.hw-confirm-question){background:transparent!important;box-shadow:none!important;translate:none!important;transform:none!important}
 .edu-hw-shell.hw-studio .hw-grade-card summary{background:transparent!important;box-shadow:none!important;translate:none!important;transform:none!important}
-@media(prefers-reduced-motion:reduce){.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):hover{translate:none!important;transform:none!important}.edu-hw-shell.hw-studio .hw-exam-link:hover{translate:none!important}}
+@media(prefers-reduced-motion:reduce){.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):hover{translate:none!important;transform:none!important}.edu-hw-shell.hw-studio .hw-exam-link:hover{translate:none!important}}
 
 .edu-hw-shell.hw-studio .hw-add-plus{display:inline-block;margin-right:4px}
 .edu-hw-shell.hw-studio summary{background:transparent!important}
@@ -3375,6 +3386,13 @@ html[data-ds-dark-theme] .edu-pick-item:hover{background:#2c2c2e}
 .edu-scene-list > .edu-scene-item{flex:0 0 72px;height:72px;box-sizing:border-box;overflow:hidden;margin:0}
 /* 会议卡与资源行按自身高度吸附，滚动停止时顶部对齐 */
 .edu-meeting-list > .edu-meeting-card,.edu-resource-list.edu-scroll > *{flex:0 0 auto}
+/* 按侧栏之外的实际工作区放大内容，保留桌面壳与导航原有尺寸。 */
+.edu-page{container:edu-workspace / inline-size}
+@container edu-workspace (min-width:1380px){
+	.edu-page>.edu-body{zoom:1.08;zoom:clamp(1,calc(100cqw / 1380px),1.32)}
+	.edu-body .edu-notify-center{max-width:1180px}
+	.edu-body .hw-studio.edu-hw-shell .hw-content{max-width:1280px!important}
+}
 
 `;
 
@@ -3943,7 +3961,7 @@ h("section", { className: "edu-block edu-block-todo", "data-open": todoOpen ? "t
 				window.removeEventListener("scroll", measure, true);
 			};
 		}, [open]);
-			React.useEffect(() => { setText(current ? current.label : ""); setTyped(false); }, [value, signature]);
+			React.useEffect(() => { setText(current ? current.label : ""); setTyped(false); }, [value, signature, current?.label]);
 			const filtered = searchable && typed
 				? list.filter((item) => !text || item.label.includes(text) || String(item.value) === text)
 				: list;
@@ -6882,8 +6900,8 @@ function GeneratedQuestionEditor({question,onSave,onCancel,allowBlankAnswer=fals
 		function schoolSubmission(result){
             return result.submitted?"已提交 "+result.submitted+" 题至校内资料，待学校审核。"+(result.duplicates?"已跳过 "+result.duplicates+" 道重复题。":""):"校内资料中已存在这些题目。";
         }
-		const homeworkPools=[["general","通用题库"],["private","个人题库"],["school","校级共享题库"]];
-		const homeworkPool=value=>value==="general"||value==="school"?value:"private";
+		const homeworkPools=[["all","全部题库"],["general","通用题库"],["private","个人题库"],["school","校级共享题库"]];
+		const homeworkPool=value=>homeworkPools.some(([id])=>id===value)?value:value==="local"?"private":"all";
 		const studioWork=new Map();
 
 		function HomeworkBankSelection({paper,rows,initialType,targetType,onPoolChange,onDone,onClose}) {
@@ -7008,7 +7026,7 @@ function LastHomeworkPdf({entry,label="导出已发布作业 PDF",schoolName}){
 				}};
 		}
 		function hwActivateEditor(ev,fn){
-			if(ev.defaultPrevented||ev.target.closest("button,a,label,summary,details,input,select,textarea,[contenteditable=true]"))return;
+			if(ev.target.closest("button,a,label,summary,details,input,select,textarea,[contenteditable=true]"))return;
 			fn();
 		}
 		function hwFocusStem(node){
@@ -7931,10 +7949,11 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 			const [profile,reloadProfile]=useApi("/edu/api/homework/profile"),[org,reloadClasses]=useApi("/edu/api/org/classes");
 			const [cachedProfile]=useApi("/edu/api/homework/profile?cached=true");
 			const blank=()=>({key:crypto.randomUUID(),stem:"",answer:"",knowledge_point:""});
-			const initial=()=>({title:"",aiScope:"",manualView:"settings",aiGroupOrder:[],aiCustomGroups:[],classId:"",subject:"",rows:Array.from({length:3},blank),saved:null});
+			const emptyWritten=()=>({aiScope:"",aiCount:10,aiDifficulty:"mixed",aiType:"mixed",aiCounts:null,aiWeights:null,aiInstructions:"",aiMethod:"ai",bankPool:"all",bankRatio:50,
+				aiRows:[],aiGroupOrder:[],aiCustomGroups:[],aiRetry:null,aiGenerationKey:null,aiGeneratedGrade:null,aiPickerPool:null,aiSkillNote:""});
+			const initial=()=>({title:"",classId:"",subject:"",rows:Array.from({length:3},blank),saved:null});
 			const resetPublished=(v,lastPublication)=>{
-				const fields=v.mode==="auto"?{aiScope:"",aiCount:10,aiDifficulty:"mixed",aiType:"mixed",aiCounts:null,aiWeights:null,aiInstructions:"",aiMethod:"ai",bankPool:"private",aiRetry:null,bankRatio:50,aiRows:[],aiGroupOrder:[],aiCustomGroups:[],aiSaved:null,aiGenerationKey:null,aiView:"settings"}:{rows:Array.from({length:3},blank),saved:null,manualView:"settings"};
-				return {...v,...fields,title:"",generatedTitle:"",generatedFor:"",lastPublication};
+				return {...initial(),classId:v.classId,subject:v.subject,lastPublication};
 			};
 			const [form,setForm]=useState(()=>{
 				try {
@@ -7943,7 +7962,7 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 						const sent=v.mode==="auto"?v.aiSaved:v.saved;
 						if(sent&&!sent.pendingReceipt&&(sent.testId||sent.parent||sent.screen))return resetPublished(v,{id:sent.testId||sent.id,test:!!sent.testId,title:v.title,screenUrl:sent.screenUrl});
 						const previous=homeworkSpec(v.aiGenerationKey);
-                        if(previous[8]==="local"||previous[8]==="all"){
+                        if(previous[8]==="local"){
                             previous[8]="private";
                             v.aiGenerationKey=JSON.stringify(previous);
                         }
@@ -7990,9 +8009,9 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 			const automatic=form.mode==="auto", rows=automatic?(form.aiRows||[]):form.rows;
 			const groups=homeworkGroups(rows,form.aiGroupOrder,form.aiCustomGroups);
 			const hasDraft=groups.length>0;
-            const showingPaper=automatic?hasDraft&&form.aiView==="preview":form.manualView==="preview"&&rows.some(q=>q.stem.trim());
+            const showingPaper=automatic&&hasDraft&&form.aiView==="preview";
 			const savedKey=automatic?"aiSaved":"saved", receipt=form[savedKey];
-			const filled=rows.filter(q=>q.stem.trim());
+			const filled=rows.filter(q=>q.written||q.stem.trim());
 			const scope=(form.aiScope||"").trim(),difficulty=form.aiDifficulty||"mixed",count=Number(form.aiCount??10);
 			const customTypes=false;
             const typeCounts=customTypes?form.aiCounts:homeworkDistribution(count);
@@ -8013,10 +8032,28 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 			const [editingKey,setEditingKey]=useState(null);
 			const updateSettings=fields=>{setAiMessage("");setErr("");setNotice("");setForm(v=>({...v,...fields}));};
 			const changeHeader=fields=>updateSettings({...fields,[savedKey]:null});
-			const switchMode=mode=>{
-				if(mode===(form.mode||"manual"))return;
-				const header={title:form.title,classId:form.classId,subject:form.subject,aiScope:form.aiScope};
-				updateSettings({[automatic?"autoHeader":"manualHeader"]:header,...(form[mode+"Header"]||header),mode});
+			const writtenIndex=form.writtenKey?form.rows.findIndex(q=>q.key===form.writtenKey):form.rows.findIndex(q=>!q.written&&!q.stem.trim());
+			const writtenNo=(writtenIndex<0?form.rows.length:writtenIndex)+1;
+			const openWritten=row=>{
+				const draft=row?.written||emptyWritten();
+				const spec=homeworkSpec(draft.aiGenerationKey);
+				if(spec.length)spec[10]=effectiveTitle;
+				setFeedbackRow(null);setNewGroup(null);setAiFailed(false);
+				updateSettings({...draft,mode:"auto",writtenKey:row?.key,aiView:row?"preview":"settings",aiSaved:null,
+					aiGenerationKey:spec.length?JSON.stringify(spec):null});
+			};
+			const leaveWritten=fields=>{
+				setNewGroup(null);setFeedbackRow(null);setAiFailed(false);
+				updateSettings({...emptyWritten(),mode:"manual",writtenKey:null,aiView:"settings",aiSaved:null,...fields});
+			};
+			const confirmWritten=()=>{
+				if(!showingPaper||actionsDisabled)return;
+				const written=Object.fromEntries(Object.keys(emptyWritten()).map(key=>[key,form[key]]));
+				const next=form.rows.slice(),row=next[writtenIndex]||blank();
+				const label="完成“"+(scope||effectiveTitle)+"”";
+				const stem=row.written&&row.written.aiScope===form.aiScope&&row.stem.trim()?row.stem:label;
+				next[writtenNo-1]={...blank(),key:row.key,stem,written};
+				leaveWritten({rows:next,saved:null,classId:klass.id,subject});
 			};
 			const writeAiRows=(items,fields={})=>setForm(v=>{
 				const next={...v,aiRows:items,aiSaved:null,aiRetry:null,aiGroupOrder:homeworkGroups(items,v.aiGroupOrder,v.aiCustomGroups),...fields};
@@ -8173,28 +8210,33 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 			};
 
 			const setRow=(key,fields)=>change({rows:form.rows.map(q=>q.key===key?{...q,...fields}:q)});
-			const generatedQuestions=()=>filled.map(q=>({
+			const generatedQuestions=draft=>draft.aiRows.filter(q=>q.stem.trim()).map(q=>({
 				stem:q.stem.trim(),answer:(q.answer||"").trim(),knowledge_point:(q.knowledge_point||"").trim(),kind:q.kind,
-					origin:q.origin||"ai",...(q.custom_type?{custom_type:true}:{}),...(q.submission_mode?{submission_mode:q.submission_mode}:{}),estimated_minutes:homeworkMinutes(q),...(q.figure_id?{figure_id:q.figure_id}:{}),
-				type:q.type||({choice:"选择题",fill:"填空题",short:"解答题"})[questionType],
-				difficulty:q.difficulty||(difficulty==="mixed"?"":difficulty),source:(q.source||scope).slice(0,300)
+				origin:q.origin||"ai",...(q.custom_type?{custom_type:true}:{}),...(q.submission_mode?{submission_mode:q.submission_mode}:{}),estimated_minutes:homeworkMinutes(q),...(q.figure_id?{figure_id:q.figure_id}:{}),
+				type:q.type||({choice:"选择题",fill:"填空题",short:"解答题"})[draft.aiType],explanation:q.explanation,
+				difficulty:q.difficulty||(draft.aiDifficulty==="mixed"?"":draft.aiDifficulty),source:(q.source||draft.aiScope||"").slice(0,300)
 			}));
+			const publishedQuestions=automatic?[]:filled.flatMap(q=>q.written?generatedQuestions(q.written):[{stem:q.stem.trim(),answer:q.answer||"",kind:q.kind||"subjective"}]);
+			const writtenRows=automatic?[]:filled.filter(q=>q.written);
+			const publishedScope=writtenRows.map(q=>q.stem.trim()||q.written.aiScope||effectiveTitle).join("；");
+			const publishError=publishedQuestions.length>60?"每次最多发布 60 题，当前共 "+publishedQuestions.length+" 题，请减少题目后再发布。":
+				publishedScope.length>500?"书面作业说明合计不能超过 500 字，请精简后再发布。":"";
 			const finishPublication=(id,channel,note,screenUrl)=>{
 				const title=effectiveTitle;
-                const snapshot={id,title,scope,document_kind:"homework",school_name:schoolName,class_id:klass.id,className:klass.name,grade:klass.grade||"",subject,questions:automatic?generatedQuestions():filled.map(q=>({...q,stem:q.stem.trim()}))};
+                const snapshot={id,title,scope:publishedScope,document_kind:"homework",school_name:schoolName,class_id:klass.id,className:klass.name,grade:klass.grade||"",subject,questions:publishedQuestions};
                 setForm(v=>({...initial(),mode:"manual",classId:v.classId,subject:v.subject,publishedSnapshot:snapshot,showPublished:true,lastPublication:{id,test:channel==="test",title,screenUrl}}));
 				setFeedbackRow(null);setEditingKey(null);setAiFailed(false);setAiMessage("");setErr("");
 				setNotice("");setActionPage("");onSent(id);
 			};
 			const saveToBank=async pool=>{
                 const snapshot=bankSnapshot,bankRows=snapshot?.questions||filled;
-                const bankTitle=snapshot?.title||effectiveTitle,bankScope=snapshot?.scope||scope,bankSubject=snapshot?.subject||subject;
+                const bankTitle=snapshot?.title||effectiveTitle,bankScope=snapshot?.scope||scope||bankTitle,bankSubject=snapshot?.subject||subject;
                 const bankClass=snapshot?.class_id||klass?.id,bankGrade=snapshot?snapshot.grade||"":klass?.grade||"";
                 if(lock.current||(!snapshot&&(editingKey||stale))||!bankClass||!bankSubject||!bankRows.length)return;
                 if(!bankTitle?.trim()||!bankScope?.trim()){setErr("请填写作业名称和出题范围。");return;}
                 setNotice("");setErr("");lock.current=true;setBusy("bank-"+pool);
                 try{
-                    let questions=snapshot?bankRows.map(q=>({...q,stem:q.stem.trim(),answer:q.answer||""})):automatic?generatedQuestions():filled.map(q=>({stem:q.stem.trim(),answer:q.answer||"",source:form.title.trim()}));
+                    let questions=snapshot?bankRows.map(q=>({...q,stem:q.stem.trim(),answer:q.answer||""})):automatic?generatedQuestions(form):filled.map(q=>({stem:q.stem.trim(),answer:q.answer||"",source:form.title.trim()}));
                     if((snapshot||!automatic)&&questions.some(q=>!q.answer.trim())){
                         const out=await api("POST","/edu/api/homework/reference-answers/prepare",{title:bankTitle,scope:bankScope,class_id:bankClass,subject:bankSubject,questions});questions=out.questions;
                         if(!snapshot){const byStem=new Map(questions.map(q=>[q.stem,q]));setForm(v=>({...v,rows:v.rows.map(q=>{const prepared=byStem.get(q.stem.trim());return prepared?{...q,answer:prepared.answer,kind:prepared.kind}:q;})}));}
@@ -8203,9 +8245,9 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
                     setNotice(pool==="school"?schoolSubmission(result):"个人题库新增 "+result.saved+" 题，已存在 "+result.duplicates+" 题。");setActionPage("");
                 }catch(e){setErr(e.message);}finally{lock.current=false;setBusy("");}
             };
-            const familyFile=filled.some(q=>!!q.figure_id);
+            const familyFile=publishedQuestions.some(q=>!!q.figure_id);
 			const send=async(channel)=>{
-				if(lock.current || editingKey || !klass || !filled.length || stale)return;
+				if(automatic || publishError || lock.current || editingKey || !klass || !filled.length || stale)return;
                 if(headerError){setErr(headerError);return;}
 
 				lock.current=true;setBusy(channel);setNotice("");setErr("");
@@ -8213,9 +8255,8 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 				const remember=patch=>{saved={...saved,...patch};setForm(v=>({...v,[savedKey]:saved}));};
 				try {
 					if(channel==="test"||!saved?.id){
-						const payload={title:effectiveTitle,manual_entry:!automatic,document_kind:"homework",class_id:klass.id,subject,
-							scope,...(automatic?{difficulty,extra_scope:scope}:{}),
-							questions:automatic?generatedQuestions():filled.map(q=>({stem:q.stem.trim(),answer:q.answer||"",kind:q.kind||"subjective"}))};
+						const payload={title:effectiveTitle,manual_entry:filled.some(q=>!q.written),document_kind:"homework",class_id:klass.id,subject,
+							scope:publishedScope,difficulty:writtenRows.length===1?writtenRows[0].written.aiDifficulty:"mixed",questions:publishedQuestions};
 						if(channel==="test"){
 							if(saved?.testId)return;
 							const request_id=saved?.requestId||crypto.randomUUID();
@@ -8259,12 +8300,12 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 				finally{lock.current=false;setBusy("");}
 			};
 			const loadingOptions=org.loading||(!profile.data&&profile.loading);
-			const actionsDisabled=!!busy||!!editingKey||!filled.length||!klass||!subject||stale||!!headerError;
+			const actionsDisabled=!!busy||!!editingKey||!filled.length||!klass||!subject||stale||!!headerError||!!publishError;
 			const actionLabels={publish:"作业发布",bank:"上传题库"};
-			const publishActions=h("div",{className:"hw-actions hw-publish-tools hw-flow-finish"},
-                flowTitle("03","作业发布",!filled.length?(automatic?"生成作业后可发布":"填写内容后可发布"):stale?"请先重新生成":filled.length+" 题"),
-                
-				Object.entries(actionLabels).map(([page,label])=>h("button",{key:page,type:"button","data-destination":page,"aria-label":label,"aria-haspopup":"dialog",className:"hw-destination-entry",disabled:actionsDisabled,onClick:e=>openActions(page,e.currentTarget)},h("strong",null,label))));
+			const writtenActions=h("div",{className:"hw-written-foot"},
+				h("span",{className:"hw-small"},form.writtenKey?"确认后更新第 "+writtenNo+" 条作业内容":"确认后填入第 "+writtenNo+" 条作业内容"),
+				h("button",{type:"button",className:"edu-btn","aria-haspopup":"dialog",disabled:actionsDisabled,onClick:e=>openActions("bank",e.currentTarget)},"上传题库"),
+				h("button",{type:"button",className:"edu-btn edu-btn-primary",disabled:actionsDisabled,onClick:confirmWritten},"确认作业"));
 			let destinationDialog=null;
 			if(actionPage){
 				const publishing=actionPage==="publish";
@@ -8274,7 +8315,7 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 					h("header",{className:"hw-sheet-head hw-cap"},h("h3",null,actionLabels[actionPage]),
 						h("button",{type:"button",className:"edu-btn hw-destination-close","aria-label":"返回作业",title:"返回作业",onClick:()=>setActionPage("")},"×")),
 					h("div",{className:"hw-destination-body"},
-						h("p",{className:"hw-destination-context"},(bankSnapshot?[bankSnapshot.title,bankSnapshot.className||bankSnapshot.class_name,bankSnapshot.subject,bankSnapshot.questions.length+" 题"]:[effectiveTitle,klass?.name,subject,filled.length+" 题"]).filter(Boolean).join(" · ")),
+						h("p",{className:"hw-destination-context"},(bankSnapshot?[bankSnapshot.title,bankSnapshot.className||bankSnapshot.class_name,bankSnapshot.subject,bankSnapshot.questions.length+" 题"]:[effectiveTitle,klass?.name,subject,(publishing?publishedQuestions.length:filled.length)+" 题"]).filter(Boolean).join(" · ")),
 						h("div",{className:"hw-destination-options"},publishing?h(React.Fragment,null,
 							[["parent","发布到家长端"],["screen","发布到班级端"]].map(([id,label])=>h("button",{type:"button",className:"edu-btn",key:id,disabled:actionsDisabled||!!receipt?.[id]||(id==="parent"&&!!receipt?.pendingReceipt),onClick:()=>send(id)},busy===id?"发布中…":receipt?.[id]?(id==="parent"?"已发布到家长端":"已发布到班级端"):id==="parent"&&familyFile?"发布到家长端（带图 Word）":label)),
 							h("button",{type:"button",className:"edu-btn",disabled:actionsDisabled,title:"仅在本机发布，供回收、批改和点评测试",onClick:()=>send("test")},busy==="test"?"正在测试发布…":"测试发布")):
@@ -8284,10 +8325,10 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 			const select=(value,options,action,emptyLabel,ref)=>h("select",{ref,className:"edu-select",value:value||"",disabled:!!busy||!options.length,onChange:e=>action(e.target.value)},options.length?options.map(([v,l])=>h("option",{key:v,value:v},l)):h("option",{value:""},loadingOptions?"正在读取…":emptyLabel));
 			const composeHead=h("div",{className:"hw-sheet-head hw-cap hw-compose-head"},flowTitle("02","作业内容"),
 				h("div",{className:"hw-preview-actions"},
-					!automatic&&filled.length>0&&h("span",{className:"hw-count"},filled.length+" 题"),
+					!automatic&&filled.length>0&&h("span",{className:"hw-count"},filled.length+" 条"),
 					automatic
-						?h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:!!busy||!!editingKey,onClick:()=>switchMode("manual")},"返回")
-						:h("button",{type:"button",className:"edu-btn edu-btn-sm edu-btn-primary",disabled:!!busy||!!editingKey,onClick:()=>switchMode("auto")},"添加书面作业")));
+				?h("button",{type:"button",className:"hw-remove",disabled:!!busy||!!editingKey,"aria-label":form.writtenKey?"取消修改书面作业":"取消添加书面作业",title:form.writtenKey?"取消修改":"取消添加",onClick:()=>leaveWritten()},"×")
+				:h("button",{type:"button",className:"edu-btn edu-btn-sm edu-btn-primary",disabled:!!busy||!!editingKey||filled.length>=60,onClick:()=>openWritten()},"添加书面作业")));
 			const knownMinutes=rows.reduce((sum,q)=>sum+(homeworkMinutes(q)||0),0);
 			if(picker&&automatic)return h(React.Fragment,null,h(HomeworkBankSelection,{paper:{pool:form.aiPickerPool||savedSpec[8]||bankPool,subject:savedSpec[1]||subject,grade:form.aiGeneratedGrade??klass?.grade??"",scope:savedSpec[2]??scope},rows,initialType:picker.type,targetType:picker.type?"":picker.group,onPoolChange:aiPickerPool=>setForm(v=>({...v,aiPickerPool})),onDone:acceptBank,onClose:()=>setPicker(null)}),bankNote&&h("p",{role:"status"},bankNote));
 			const hasGenerated=hasDraft;
@@ -8308,7 +8349,7 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
             const addManual=label=>{setManualDraft({group:label,question:{key:crypto.randomUUID(),type:label,custom_type:form.aiCustomGroups?.includes(label)||false,stem:"",answer:"",origin:"manual"}});setEditingKey("new-manual");};
             const addGroup=()=>{const name=(newGroup||"").trim();if(!name){setErr("请输入作业类型名称。");return;}if(groups.includes(name)){setErr("已有这个作业类型。");return;}setForm(v=>({...v,aiGroupOrder:[...groups,name],aiCustomGroups:[...new Set([...(v.aiCustomGroups||[]),name])],aiView:"preview"}));setNewGroup(null);setErr("");};
             if(generating)return h(HomeworkGenerating,{kind:"homework",onInterrupt:()=>studioWork.get(cacheKey)?.controller.abort(),title:effectiveTitle,subject,className:klass?.name,scope});
-            const manualPdf=!automatic&&filled.length>0&&h(HomeworkPdfButton,{paper:{school_name:schoolName,className:klass?.name,grade:klass?.grade||klass?.name,title:effectiveTitle,subject,scope,questions:filled},disabled:!!busy||!!editingKey||!!headerError});
+
 			return h("div",{onPointerDown:e=>{
 				const button=e.target.closest("button");
 				if(button&&!button.disabled&&e.pointerType==="mouse"&&e.button===0)button.setPointerCapture(e.pointerId);
@@ -8321,7 +8362,7 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
 				(profile.error||org.error)&&h("div",{className:"edu-row"},h("span",{role:"status",className:"hw-small"},org.error?"班级名单读取失败。":klass?"暂时无法同步任教信息，当前显示本机已同步的班级和学科。":"暂时无法读取任教信息。"),h("button",{type:"button",className:"edu-btn edu-btn-sm",onClick:()=>{reloadProfile();reloadClasses();}},"重新读取")),
                 showingPublished?h("section",{className:"edu-card hw-sheet"},h("header",{className:"hw-sheet-head hw-cap"},flowTitle("02","本次作业"),h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:!!busy,onClick:()=>setForm(v=>({...v,showPublished:false}))},"返回")),h("p",{className:"hw-small hw-published-title",style:{padding:"15px 20px"},role:"button",tabIndex:0,title:"双击查看本次作业",onDoubleClick:()=>setPublishedPreview(true),onKeyDown:e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setPublishedPreview(true);}}},h(ICONS.homework,{size:24}),h("span",{className:"hw-published-name"},form.publishedSnapshot.title),h("span",{className:"hw-published-hint"},"双击打开")),h("div",{className:"hw-actions",style:{padding:"0 20px 20px"}},h("button",{type:"button",className:"edu-btn",disabled:!!busy,onClick:cancelPublished},"取消本次作业"))):
 				automatic?h("section",{className:"edu-card hw-sheet"+(showingPaper?" hw-paper-flat":"")},
-					showingPaper?h("div",{className:"hw-sheet-head hw-cap",ref:resultList,tabIndex:-1},h("div",null,h("h3",null,h(ICONS.homework,{size:20}),"作业预览"),h("div",{className:"hw-small"},[effectiveTitle,classes.find(c=>c.id===savedSpec[0])?.name||klass?.name,savedSpec[1]||subject].filter(Boolean).join(" · "))),h("span",{className:"hw-count"},rows.length+" 题 · "+(missing.length?(knownMinutes?"已估 "+knownMinutes+" 分钟 · ":"")+missing.length+" 题待估时":"预计 "+knownMinutes+" 分钟")),h("div",{className:"hw-preview-actions",style:{marginLeft:"auto"}},h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:!!busy||!!editingKey,onClick:()=>switchMode("manual")},"返回"),h(HomeworkPdfButton,{paper:{school_name:schoolName,className:klass?.name,grade:klass?.grade||klass?.name,title:effectiveTitle,scope,subject,questions:rows},disabled:!!busy||!!editingKey||!!headerError||stale}),h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:!!busy||!!editingKey,onClick:()=>updateSettings({aiView:"settings"})},"返回出题设置"))):composeHead,
+					showingPaper?h("div",{className:"hw-sheet-head hw-cap",ref:resultList,tabIndex:-1},h("div",null,h("h3",null,h(ICONS.homework,{size:20}),"作业预览"),h("div",{className:"hw-small"},[effectiveTitle,classes.find(c=>c.id===savedSpec[0])?.name||klass?.name,savedSpec[1]||subject].filter(Boolean).join(" · "))),h("span",{className:"hw-count"},rows.length+" 题 · "+(missing.length?(knownMinutes?"已估 "+knownMinutes+" 分钟 · ":"")+missing.length+" 题待估时":"预计 "+knownMinutes+" 分钟")),h("div",{className:"hw-preview-actions",style:{marginLeft:"auto"}},h(HomeworkPdfButton,{paper:{school_name:schoolName,className:klass?.name,grade:klass?.grade||klass?.name,title:effectiveTitle,scope,subject,questions:rows},disabled:!!busy||!!editingKey||!!headerError||stale}),h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:!!busy||!!editingKey,onClick:()=>updateSettings({aiView:"settings"})},"返回出题设置"))):composeHead,
                     showingPaper&&h("div",{className:"hw-flow-tip"},stale?"出题设置已更改，请返回重新生成。":"长按题目或题型标题拖动排序，双击题干修改。"),
 					showingPaper&&form.aiSkillNote&&h("div",{className:"hw-small",role:"status",style:{padding:"10px 20px"}},form.aiSkillNote,
                             form.aiRetry&&!stale&&h("button",{type:"button",className:"edu-btn edu-btn-sm",style:{marginLeft:12},disabled:!!busy||!!editingKey,onClick:()=>generate(null,"",false,form.aiRetry)},"重试 AI 出题")),showingPaper&&missing.length>0&&timeError&&h("div",{className:"edu-row"},h(ErrorLine,{error:timeError}),h("button",{type:"button",className:"edu-btn edu-btn-sm",onClick:()=>setTimeRetry(v=>v+1)},"重新估时")),
@@ -8336,9 +8377,9 @@ function HomeworkPublish({cacheKey,onSent,onCancelled,onCollect,practice,publish
                         h("label",null,"补充要求",h("input",{className:"edu-input",placeholder:"选填，如：重点练习数轴上的距离",maxLength:300,value:form.aiInstructions||"",disabled:!!busy,onChange:e=>updateSettings({aiInstructions:e.target.value})})))),
                     
 					h("div",{className:"hw-gen-buttons"+(hasGenerated?" has-generated":"")},
-						!hasGenerated&&h("span",{className:"hw-small hw-flow-hint"},"生成后可调整题目，确认后再发布。"),
+						!hasGenerated&&h("span",{className:"hw-small hw-flow-hint"},"生成后可调整题目，确认后填入作业内容。"),
                         hasGenerated&&h("button",{type:"button",className:"edu-btn",disabled:!!busy,onClick:showGenerated},"查看本次作业"),
-                        h("button",{type:"button",className:hasGenerated?"edu-btn":"edu-btn edu-btn-primary",disabled:!!busy||!!editingKey,onClick:()=>generate()},busy==="generate"?"正在生成…":hasGenerated?"重新生成作业":"生成作业"),filled.length>0&&h("button",{type:"button",className:"edu-btn edu-btn-primary",disabled:actionsDisabled,onClick:e=>openActions("publish",e.currentTarget)},"作业发布")),h("p",{role:aiFailed&&aiMessage?"alert":"status",className:aiFailed&&aiMessage?"edu-error":"hw-small"},busy==="generate"?"正在按所选范围生成题目…":(!feedbackRow&&aiMessage)||(stale?"参数已修改，请重新生成整份作业后发布。":""))),
+                        h("button",{type:"button",className:"edu-btn edu-btn-primary",disabled:!!busy||!!editingKey,onClick:()=>generate()},busy==="generate"?"正在生成…":hasGenerated?"重新生成作业":"生成作业")),h("p",{role:aiFailed&&aiMessage?"alert":"status",className:aiFailed&&aiMessage?"edu-error":"hw-small"},busy==="generate"?"正在按所选范围生成题目…":(!feedbackRow&&aiMessage)||(stale?"参数已修改，请重新生成整份作业后确认。":""))),
 					showingPaper&&h(React.Fragment,null,groups.map((label,g)=>{
 						const group=rows.filter(q=>homeworkType(q)===label);
 						const tag=homeworkTypes.find(x=>x[1]===label)?.[0]||"";
@@ -8363,27 +8404,20 @@ h("span",{className:"hw-exam-no"},i+1),
 								h("button",{className:"hw-exam-link",disabled:!!busy||!!editingKey||rows.length>=60,onClick:()=>openPicker(tag,label)},"从题库中选题")));
                     }),
                         h("div",{className:"hw-actions hw-assignment-add hw-type-add"},newGroup===null?h("button",{type:"button",className:"hw-exam-link",disabled:!!busy||!!editingKey,onClick:()=>setNewGroup("")},"添加作业类型"):h(React.Fragment,null,h("input",{className:"edu-input","aria-label":"作业类型名称",maxLength:60,placeholder:"如：朗读作业",value:newGroup,onChange:e=>setNewGroup(e.target.value)}),h("button",{type:"button",className:"edu-btn edu-btn-sm",onClick:addGroup},"添加类型"),h("button",{type:"button",className:"edu-btn edu-btn-sm",onClick:()=>setNewGroup(null)},"取消"))),
-                        (aiMessage||busy)&&h("p",{role:aiFailed?"alert":"status",className:aiFailed?"edu-error":"hw-small"},busy==="generate"?"正在生成题目…":aiMessage))):
+                        ((aiMessage&&aiMessage!==form.aiSkillNote)||busy)&&h("p",{role:aiFailed?"alert":"status",className:aiFailed?"edu-error":"hw-small"},busy==="generate"?"正在生成题目…":aiMessage),writtenActions)):
 
-                h("section",{className:"edu-card hw-sheet"+(showingPaper?" hw-paper-flat":"")},
-                    showingPaper?h("div",{className:"hw-sheet-head hw-cap",ref:resultList,tabIndex:-1},h("div",null,h("h3",null,h(ICONS.homework,{size:20}),"作业预览"),h("div",{className:"hw-small"},[effectiveTitle,klass?.name,subject].filter(Boolean).join(" · "))),h("span",{className:"hw-count"},filled.length+" 题"),h("div",{className:"hw-preview-actions",style:{marginLeft:"auto"}},manualPdf,h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:!!busy||!!editingKey,onClick:()=>change({manualView:"settings"})},"返回出题设置"))):composeHead,
-                    !showingPaper&&h("div",{className:"hw-auto-params",style:{display:"none"}},null),
-                    showingPaper?h("div",{className:"hw-exam-group"},filled.map((q,i)=>h("article",{className:"hw-exam-q hw-assignment-q",key:q.key},h("span",{className:"hw-exam-no"},i+1),
-                        editingKey===q.key?h(GeneratedQuestionEditor,{question:{...q,type:q.type||"作业内容"},allowBlankAnswer:true,onCancel:()=>setEditingKey(null),onSave:edited=>{setRow(q.key,edited);setEditingKey(null);}}):h(React.Fragment,null,
-                            h("div",{className:"hw-exam-stem",...hwEditEvents(!!busy||!!editingKey,()=>setEditingKey(q.key))},questionWithFigure(q,h("p",{className:"hw-preview-text"},h(HomeworkMath,{text:q.stem})))),
-                            q.answer&&h("details",null,h("summary",null,"参考答案"),h("p",{className:"hw-preview-text"},h(HomeworkMath,{text:q.answer}))),
-                            h("div",{className:"hw-preview-actions"},h("button",{type:"button",className:"hw-exam-link",disabled:!!busy||!!editingKey,onClick:()=>change({rows:form.rows.length===1?[blank()]:form.rows.filter(row=>row.key!==q.key),manualView:filled.length===1?"settings":"preview"}),"aria-label":"删除第 "+(i+1)+" 题"},"删除")))))):
+			h("section",{className:"edu-card hw-sheet"},composeHead,
                     h("div",{className:"hw-lines"},form.rows.map((q,i)=>h("div",{className:"hw-line-item",key:q.key},
-                        h("span",{className:"hw-number"},i+1),h("div",null,h("textarea",{className:"hw-stem",rows:1,maxLength:2000,disabled:!!busy,"aria-label":"第 "+(i+1)+" 题题目",placeholder:"输入内容",value:q.stem,onChange:e=>setRow(q.key,{stem:e.target.value,answer:"",knowledge_point:""})})),
-                        h("button",{className:"hw-remove",type:"button",disabled:!!busy,title:"删除此题","aria-label":"删除第 "+(i+1)+" 题",onClick:()=>change({rows:form.rows.length===1?[blank()]:form.rows.filter(row=>row.key!==q.key)})},"×")))),
-                    !showingPaper&&h("div",{className:"hw-sheet-foot",style:{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10}},
+                        h("span",{className:"hw-number"},i+1),h("div",{className:q.written?"hw-written-line":undefined},q.written&&h("span",{className:"hw-written-tag",title:"书面作业"},h("svg",{viewBox:"0 0 16 16",width:13,height:13,fill:"none",stroke:"currentColor",strokeWidth:1.4,strokeLinejoin:"round","aria-hidden":"true"},h("path",{d:"M3 1.5h6L13 5.5v9H3z M9 1.5v4h4 M5.5 8h5 M5.5 11h4"})),"书面"),h("textarea",{className:"hw-stem",rows:1,maxLength:2000,disabled:!!busy,"aria-label":"第 "+(i+1)+" 题题目",placeholder:"输入内容",value:q.stem,onChange:e=>setRow(q.key,{stem:e.target.value,answer:"",knowledge_point:""})}),
+
+							q.written&&h("button",{type:"button",className:"hw-written-eye",disabled:!!busy,title:"查看并编辑书面作业（"+q.written.aiRows.length+" 题）","aria-label":"查看并编辑第 "+(i+1)+" 条书面作业",onClick:()=>openWritten(q)},
+								h("svg",{viewBox:"0 0 24 24",width:18,height:18,fill:"none",stroke:"currentColor",strokeWidth:1.7,"aria-hidden":"true"},h("path",{d:"M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z"}),h("circle",{cx:12,cy:12,r:3})))),
+							h("button",{className:"hw-remove",type:"button",disabled:!!busy,title:"删除此条","aria-label":"删除第 "+(i+1)+" 条",onClick:()=>change({rows:form.rows.length===1?[blank()]:form.rows.filter(row=>row.key!==q.key)})},"×")))),
+				h("div",{className:"hw-sheet-foot",style:{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10}},
                         h("button",{className:"edu-btn edu-btn-sm",disabled:!!busy||form.rows.length>=60,
                             onPointerDown:e=>{if(e.isPrimary&&e.button===0)e.currentTarget.setPointerCapture(e.pointerId);},onClick:()=>change({rows:[...form.rows,blank()]})},"＋ 添加内容"),
-                        filled.length>0&&h("div",{className:"hw-preview-actions",style:{margin:"0 0 0 auto",justifyContent:"flex-end",flexWrap:"wrap"}},
-                            h("button",{type:"button",className:"edu-btn edu-btn-sm",disabled:!!busy||!!headerError,onClick:()=>change({manualView:"preview"})},"查看本次作业"),
-                            manualPdf,
-                            h("button",{type:"button",className:"edu-btn edu-btn-sm edu-btn-primary",disabled:actionsDisabled,"aria-haspopup":"dialog",onClick:e=>openActions("publish",e.currentTarget)},"发布作业")))),
-                !showingPublished&&showingPaper&&publishActions,
+					publishError&&h("span",{className:"edu-error",role:"alert"},publishError),
+					h("button",{type:"button",className:"edu-btn edu-btn-sm edu-btn-primary",style:{marginLeft:"auto"},disabled:actionsDisabled,"aria-haspopup":"dialog",onClick:e=>openActions("publish",e.currentTarget)},"发布作业"))),
                 publishedPreview&&form.publishedSnapshot&&h(ExamHistoryPreview,{selected:{...form.publishedSnapshot,scope:form.publishedSnapshot.title,source_kind:"set"},onClose:()=>setPublishedPreview(false),onBank:(trigger,questions)=>openActions("bank",trigger,{...form.publishedSnapshot,questions})}),
 				!showingPaper&&h(HistorySection,{kind:"homework",classId:klass?.id,subject,publishVersion}),
 				destinationDialog,
@@ -8616,7 +8650,7 @@ function HomeworkCharts({paper,report,roster,demo,missing,error,loading,onReload
 const homeworkStatsStyle=`
 .hw-studio .hw-report.hw-stats-D{grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:16px;align-items:start}
 .hw-stats-D>.edu-btn{grid-column:1/-1;justify-self:start}.hw-stats-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
-.hw-stats-metric{cursor:pointer;border:1px solid var(--hw-edge);background:var(--edu-paper);border-radius:12px;padding:14px 16px;text-align:left;color:var(--edu-ink);display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:6px;font:inherit}.hw-stats-metric span{grid-column:1/-1;font-size:12px;color:var(--hw-muted)}.hw-stats-metric strong{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}.hw-stats-metric small{font-size:11px;color:var(--hw-muted)}.hw-stats-metric:hover,.hw-stats-metric:focus-visible{background:var(--hw-tint);border-color:#8ca796}
+.hw-stats-metric{cursor:pointer;border:1px solid var(--hw-edge);background:var(--edu-paper);border-radius:12px;padding:14px 16px;text-align:left;color:var(--edu-ink);display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:6px;font:inherit}.hw-stats-metric span{grid-column:1/-1;font-size:12px;color:var(--hw-muted)}.hw-stats-metric strong{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}.hw-stats-metric small{font-size:11px;color:var(--hw-muted)}.hw-stats-metric:focus-visible{outline:2px solid var(--edu-ink);outline-offset:2px}
 .hw-stats-ring-layout{display:flex;align-items:center;justify-content:center;gap:18px;margin:17px 0 8px}.hw-stats-ring{flex:0 1 176px;min-width:120px;max-width:176px;padding:0;border:0;background:none;cursor:pointer;color:var(--edu-ink)}.hw-stats-ring svg{display:block;width:100%;height:auto}.hw-stats-ring-number{font-size:25px;font-weight:650;fill:var(--edu-ink)}.hw-stats-ring-caption{font-size:11px;fill:var(--hw-muted)}.hw-stats-legend{display:grid;gap:9px;flex:1;max-width:235px}.hw-stats-legend-item{border:0;background:none;cursor:pointer;padding:6px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font:inherit;font-size:12px;text-align:left;color:var(--hw-muted)}.hw-stats-legend-item span{display:flex;align-items:center;gap:6px}.hw-stats-legend-item i{display:inline-block;width:9px;height:9px;border-radius:50%}.hw-stats-legend-item b{color:var(--edu-ink);font-size:13px;white-space:nowrap}
 .hw-stats-missing,.hw-stats-knowledge,.hw-stats-exam-summary{border-top:1px solid var(--hw-edge);padding-top:15px;margin-top:14px}.hw-stats-people{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.hw-stats-person,.hw-stats-pill{border:1px solid var(--hw-edge);background:var(--hw-tint);color:var(--edu-ink);font-size:12px;border-radius:6px;padding:5px 9px;cursor:pointer}.hw-stats-roster{border:0;border-top:1px solid var(--hw-edge);margin-top:16px;padding:14px 0 0;text-align:left;background:none;color:var(--edu-ink);font:inherit;font-size:13px;cursor:pointer}
 .hw-stats-score-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.hw-stats-score{border:1px solid var(--hw-edge);background:none;border-radius:9px;padding:12px;display:grid;gap:6px;color:var(--edu-ink);text-align:left;font:inherit;cursor:pointer}.hw-stats-score span,.hw-stats-score small{font-size:11px;color:var(--hw-muted)}.hw-stats-score strong{font-size:21px}.hw-stats-score:hover{background:var(--hw-tint)}
@@ -9155,7 +9189,7 @@ h("button",{type:"button",className:"edu-btn edu-btn-sm"+(file?" edu-btn-primary
 					apply,destinations));
 		}
 
-		function ExamBankBrowser({setView,initialPool="private"}) {
+		function ExamBankBrowser({setView,initialPool="all"}) {
 			const [pool, setPool] = useState(initialPool);
 			return h("section", {className:"edu-card hw-sheet hw-paper-flat hw-bank-browser"},
 				h("header", {className:"hw-sheet-head hw-cap"},
@@ -9163,7 +9197,7 @@ h("button",{type:"button",className:"edu-btn edu-btn-sm"+(file?" edu-btn-primary
 					h("button", {type:"button", className:"edu-btn edu-btn-sm", onClick:()=>setView("home")}, "返回试卷生成")),
 				h("div", {className:"hw-bank-body"},
 					h("label", null, "题库来源", h("select", {className:"edu-select", "aria-label":"题库来源", value:pool, onChange:e=>setPool(e.target.value)},
-						h("option",{value:"general"},"通用题库"),h("option",{value:"private"},"个人题库"), h("option",{value:"school"},"校级共享题库"))),
+					homeworkPools.map(([v,l])=>h("option",{key:v,value:v},l)))),
 					h(ExamBankResults,{key:pool,pool})));
 		}
 
@@ -9235,13 +9269,13 @@ h("button",{type:"button",className:"edu-btn edu-btn-sm"+(file?" edu-btn-primary
 
 		function ExamGroupPicker({paper,type,label,rows,onAdd,onClose}){
 			const dialog=React.useRef(null);
-			const [pool,setPool]=useState(paper.pool);
+			const [pool,setPool]=useState(homeworkPool(paper.pool));
 			useEffect(()=>{const d=dialog.current;if(!d.open)d.showModal();},[]);
 			return h("dialog",{ref:dialog,className:"hw-exam-picker","aria-label":"从题库中选取"+label,onClose},
 				h("header",null,h("div",null,h("h3",null,"从题库中选题"),h("p",{className:"hw-small"},paper.subject+" · "+label)),
 					h("button",{className:"edu-btn edu-btn-sm",type:"button",onClick:onClose},"关闭")),
 				h("label",{className:"hw-picker-pool"},"题库来源",h("select",{className:"edu-select","aria-label":"选题题库",value:pool,onChange:e=>setPool(e.target.value)},
-					h("option",{value:"general"},"通用题库"),h("option",{value:"private"},"个人题库"),h("option",{value:"school"},"校级共享题库"))),
+					homeworkPools.map(([v,l])=>h("option",{key:v,value:v},l)))),
 				h(ExamPickerPage,{key:pool,pool,paper,type,label:blueprintTypes.find(([k])=>k===type)?.[1]||label,rows,onAdd}));
 		}
 
@@ -9254,7 +9288,7 @@ function ExamPickerPage({pool,paper,type,targetType,label,rows,onAdd,homework=fa
 			const [selected,setSelected]=useState([]),[answer,setAnswer]=useState({}),[tick,setTick]=useState(0);
 			useEffect(()=>{setPage(1);},[pool,type]);
 			const saved=new Set(rows.flatMap(q=>[q.stem,q.bankStem||q.stem])),capacity=60-rows.length;
-			const key=new URLSearchParams({pool,subject:paper.subject,question_type:type,...(targetType?{target_type:targetType}:{}),scope,keyword,...(homework||guided||pool==="general"?{grade:paper.grade||""}:{}),page:String(page)}).toString();
+			const key=new URLSearchParams({pool,subject:paper.subject,question_type:type,...(targetType?{target_type:targetType}:{}),scope,keyword,...(homework||guided||pool==="general"||pool==="all"?{grade:paper.grade||""}:{}),page:String(page)}).toString();
 			useEffect(()=>{
 				let active=true;
 				const timer=setTimeout(async()=>{
@@ -9769,7 +9803,7 @@ function PaperPublish({cacheKey,onSent,onCancelled,onCollect,publishVersion,acti
 			const teacher=profile.data||cached.data||{};
 			const subjectsFor=name=>homeworkSubjectsFor(teacher,name);
 			const classes=(org.data?.items||[]).filter(c=>subjectsFor(c.name).length);
-			const fresh={title:"",scope:"",difficulty:"mixed",pool:"private",counts:examQuota(16),paper:null,blueprint:null,bpMethod:"bank"};
+			const fresh={title:"",scope:"",difficulty:"mixed",pool:"all",counts:examQuota(16),paper:null,blueprint:null,bpMethod:"bank"};
 			const [form,setForm]=useState(()=>{
 				try{
 					const v=JSON.parse(sessionStorage.getItem(cacheKey));
@@ -9777,7 +9811,7 @@ function PaperPublish({cacheKey,onSent,onCancelled,onCollect,publishVersion,acti
 						const p=v.paper;
 						if(isImportedExam(p))p.scope=p.sourceName?.trim()||p.title;
 						if(p&&!p.pending&&(p.testId||p.parent||p.screen))return {...v,...fresh,lastPublication:{id:p.testId||p.id,title:p.title,test:!!p.testId,screenUrl:p.screenUrl}};
-						return v;
+						return {...v,pool:homeworkPool(v.pool)};
 					}
 				}catch{}
 				return {classId:"",subject:"",...fresh};
@@ -10075,7 +10109,7 @@ const countsFor=questions=>Object.fromEntries(blueprintTypes.map(([k,label])=>[k
 					showingPublished?h("label",null,"学科",h("input",{className:"edu-input",value:form.publishedSnapshot.subject,readOnly:true,disabled:true})):choice("学科",subject,subjects.map(s=>[s,s]),subject=>patch({subject,blueprint:null})))),
 				view==="home"&&(org.error||profile.error)&&h("div",{className:"hw-actions"},h("span",{className:"hw-small"},classes.length?"正在使用已同步的任教信息。":"暂时无法读取任教信息。"),btn("重新读取",()=>{reloadProfile();reloadOrg();})),
 
-				view.startsWith("bank-")&&h(ExamBankBrowser,{key:view,setView:go,initialPool:view==="bank-school"?"school":view==="bank-private"?"private":"general"}),
+				view.startsWith("bank-")&&h(ExamBankBrowser,{key:view,setView:go,initialPool:homeworkPool(view.slice(5))}),
             publishDialog,showingPublished&&publishedPreview&&h(ExamHistoryPreview,{selected:{...form.publishedSnapshot,scope:form.publishedSnapshot.title,source_kind:"set"},onClose:()=>setPublishedPreview(false)}),bpEditor&&h(BlueprintEditor,{initial:bpEditor.t,info:bpEditor.info,onClose:()=>setBpEditor(null),onUse:t=>useBp({...t,pool:"private",title:t.title==="默认模板"?"本次调整":t.title}),onSave:saveBp}),h(ExamIntake,{cacheKey,onTemplate:extractBp,bankImport,onStage,draftActions,publishEntry:null,view,setView:go,intent,onImport:importRows,currentRows:rows,mode,sourceDisabled:!klass||!subject||!!paper?.pending||!!busy,renderComposer:sourcePanel=>showingPublished?publishedCard:h("section",{ref:composer,className:"edu-card hw-sheet"},h("header",{className:"hw-sheet-head hw-cap"},flowTitle("02","生成试卷"),h("div",{className:"hw-preview-actions"},btn("查看题库",()=>go("bank-"+form.pool),staged))),
                 h("div",{className:"hw-auto-params"},
                     h("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:10}},
@@ -10108,7 +10142,7 @@ const countsFor=questions=>Object.fromEntries(blueprintTypes.map(([k,label])=>[k
 				view==="preview"&&paper&&h("section",{className:"edu-card hw-sheet hw-paper-flat",onPointerDownCapture:finishGroupBeforeClick,
 					onClickCapture:e=>{if(pendingGroupClick.current?.contains(e.target)){pendingGroupClick.current=null;e.preventDefault();e.stopPropagation();}}},
 					summary(paper.title,rows.length+" 题 · "+(paper.blueprint?.layout?.cap&&paper.blueprint.layout.cap<sum(rows)?"满分 "+paper.blueprint.layout.cap+" 分（含选做共 "+sum(rows)+" 分）":sum(rows)+" 分")+(paper.blueprint?" · "+paper.blueprint.duration+" 分钟":"")),
-					h("div",{className:"hw-exam-bar"},h("span",{className:"hw-small"},paper.className+" · "+paper.subject+" · "+(paper.sourceName||(paper.pool==="general"?"题库选题":paper.pool==="school"?"校级共享题库":"个人题库"))),h("div",{className:"hw-actions"},h(HomeworkPdfButton,{paper:{...paper,school_name:paper.school_name||schoolName,document_kind:"exam"},disabled:!!edit||!!busy||!!publishHint}),btn("返回生成设置",()=>go("home"),!!edit))),
+					h("div",{className:"hw-exam-bar"},h("span",{className:"hw-small"},paper.className+" · "+paper.subject+" · "+(paper.sourceName||(paper.pool==="general"?"题库选题":paper.pool==="all"?"全部题库":paper.pool==="school"?"校级共享题库":"个人题库"))),h("div",{className:"hw-actions"},h(HomeworkPdfButton,{paper:{...paper,school_name:paper.school_name||schoolName,document_kind:"exam"},disabled:!!edit||!!busy||!!publishHint}),btn("返回生成设置",()=>go("home"),!!edit))),
                     shortfall>0&&h("p",{role:"status",className:"hw-small",style:{padding:"0 18px"}},"缺 "+shortfall+" 题。"),
                     rows.some(q=>!q.answer?.trim()||q.score_status==="unconfirmed")&&h("p",{className:"hw-small",style:{padding:"0 18px"}},"请核对标记为待确认的分值，并在发布前补齐参考答案。"),
                     labels.map((label,g)=>{

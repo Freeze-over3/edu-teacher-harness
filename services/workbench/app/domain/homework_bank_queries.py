@@ -72,7 +72,13 @@ def contents(row):
     return {**json.loads(row["question"]), "subject": row["subject"], "grade": row["grade"]}
 
 
-def browse_page(db, table, access, params, *, subject, grade, scope, keyword, page, question_type="", page_size=8, target_type=""):
+def scope_topics(scope, subject):
+    if subject.strip() != "数学" or "《" in scope:
+        return [scope]
+    return re.split(r"(?<=[\u4e00-\u9fff]{2})\s*与\s*(?=[\u4e00-\u9fff]{2})", scope)
+
+
+def browse_query(db, table, access, params, *, subject, grade, scope, keyword, question_type="", target_type=""):
     # table、access 仅由服务路由固定传入；教师输入一律作为绑定参数。
     grades = "CASE WHEN trim(grade) IN ('','未知','未标注') THEN '未标注年级' ELSE trim(grade) END"
     base = f" FROM {table} WHERE {access}"
@@ -95,24 +101,38 @@ def browse_page(db, table, access, params, *, subject, grade, scope, keyword, pa
     if grade.strip():
         base += f" AND {grades}=?"
         values.append(grade.strip())
-    for query, fields in ((scope, ("source_scope", "knowledge_point", "source", "tags", "stem")),
-                          (keyword, ("stem", "answer", "explanation", "knowledge_point", "type", "source", "source_scope", "tags"))):
-        if query.strip():
+    for terms, fields in (
+        (scope_topics(scope.strip(), subject), ("source_scope", "knowledge_point", "source", "tags", "stem")),
+        ([keyword.strip()], ("stem", "answer", "explanation", "knowledge_point", "type", "source", "source_scope", "tags")),
+    ):
+        if terms[0]:
             columns = ["subject", *(f"COALESCE(json_extract(question,'$.{field}'),'')" for field in fields)]
-            base += " AND instr(lower(" + " || ' ' || ".join(columns) + "),lower(?))>0"
-            values.append(query.strip())
+            match = "instr(lower(" + " || ' ' || ".join(columns) + "),lower(?))>0"
+            base += " AND (" + " OR ".join([match] * len(terms)) + ")"
+            values.extend(terms)
+    return subjects, grade_options, base, values
+
+
+def browse_item(row, question_type, target_type):
+    item = contents(row)
+    if target_type:
+        return as_target(item, target_type)
+    if question_type:
+        item["type"] = TYPES[question_type]
+    return item
+
+
+def browse_page(db, table, access, params, *, subject, grade, scope, keyword, page, question_type="", page_size=8, target_type=""):
+    subjects, grade_options, base, values = browse_query(
+        db, table, access, params, subject=subject, grade=grade, scope=scope, keyword=keyword,
+        question_type=question_type, target_type=target_type)
     total = db.scalar("SELECT COUNT(*)" + base, values)
     size = page_size
     pages = (total + size - 1) // size
     page = min(max(1, page), max(1, pages))
     rows = db.query("SELECT subject,grade,question" + base + " ORDER BY subject,grade,stem,answer,rowid LIMIT ? OFFSET ?",
                     [*values,size,(page-1)*size])
-    items = [contents(r) for r in rows]
-    if target_type:
-        items = [as_target(q, target_type) for q in items]
-    elif question_type:
-        for q in items:
-            q["type"] = TYPES[question_type]
+    items = [browse_item(r, question_type, target_type) for r in rows]
     return {"items": items, "question_type":question_type, **({"target_type":target_type} if target_type else {}),
             "total": total, "page": page, "pages": pages,
             "page_size": size, "subjects": subjects, "grades": grade_options}
