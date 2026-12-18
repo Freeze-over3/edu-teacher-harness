@@ -155,7 +155,7 @@ def _deck_sections(count: int) -> str:
     for index in range(count):
         layout = layouts[index % len(layouts)]
         parts.append(
-            '<section class="sl" data-layout="%s" data-title="第%d页" data-duration="1" data-notes="这是第%d页的讲稿，做什么追问什么，约一分钟。">'
+            '<section class="sl" data-layout="%s" data-title="第%d页" data-duration="1" data-notes="这是第%d页的讲稿，写清楚要做什么、追问什么，大约用时一分钟，老师可以照着念。">'
             '<header class="hd"><h2>结论%d</h2></header><div class="bd %s"><p>内容</p></div></section>'
             % (layout, index + 1, index + 1, index + 1, layout)
         )
@@ -202,7 +202,7 @@ def test_build_courseware_retries_with_build_feedback(tmp_path, monkeypatch):
     assert assets is not None
     state = {"meta": {"topic": "背影", "grade": "八年级", "subject": "语文", "lesson_type": "新授", "duration_min": 45, "course_type": "叙事类现代文"}, "presets": [], "sections": []}
     calls = {"llm": 0, "script": []}
-    deck8 = _deck_sections(8)
+    deck8 = _interactive_deck_sections(8)
 
     def fake_llm(settings, system, prompt, max_tokens=1600):
         calls["llm"] += 1
@@ -409,3 +409,58 @@ def test_ai_process_blocks_parses_json_segments(monkeypatch):
     assert sum(block["duration_min"] for block in blocks) == 15
     assert "只输出 JSON 数组" in captured[0]["system"]
     assert "保留教师回答里出现的每个环节名称和分钟数" in captured[0]["prompt"]
+
+
+def _interactive_deck_sections(count: int) -> str:
+    """合规互动演示片段：前四页分别放揭示、选择、计时、点名，其余页无互动。"""
+    deck = _deck_sections(count)
+    extras = [
+        '<button class="btn sm" data-toggle="a1">看答案</button><p id="a1" hidden>答案</p>',
+        '<button class="btn sm pick" data-pick data-fb="再想一想">选项</button>',
+        '<div class="timer">2:00</div><button class="btn sm" data-timer-btn>开始计时</button>',
+        '<button class="btn sm" data-roll-call>点名</button>',
+    ]
+    sections = deck.split("\n")
+    for index in range(min(len(extras), len(sections))):
+        sections[index] = sections[index].replace("</section>", extras[index] + "</section>")
+    for index in range(4, min(6, len(sections))):
+        sections[index] = sections[index].replace('<div class="bd ', '<div data-timeline="2" class="bd ', 1)
+        sections[index] = sections[index].replace("</section>", '<p class="tl-step">0 / 2</p></section>')
+    return "\n".join(sections)
+
+
+def test_courseware_interaction_gate_requires_density_variety_and_answer_reveal():
+    sparse = _deck_sections(12)
+    reason = lesson_cocreate._courseware_interaction_issues(sparse, "lesson", "high")
+    assert "互动页不足" in reason
+    timer_only = _deck_sections(12)
+    for index in range(0, 12, 3):
+        parts = timer_only.split("\n")
+        parts[index] = parts[index].replace("</section>", '<button class="btn sm" data-timer-btn>开始计时</button></section>')
+        timer_only = "\n".join(parts)
+    assert "类型单一" in lesson_cocreate._courseware_interaction_issues(timer_only, "lesson", "high")
+    no_reveal = _deck_sections(12)
+    sections = no_reveal.split("\n")
+    for index in range(4):
+        sections[index] = sections[index].replace("</section>", ('<button class="btn sm" data-timer-btn>开始计时</button>' if index % 2 == 0 else '<button class="btn sm" data-roll-call>点名</button>') + "</section>")
+    reason = lesson_cocreate._courseware_interaction_issues("\n".join(sections), "lesson", "high")
+    assert "缺少可揭示" in reason
+    assert lesson_cocreate._courseware_interaction_issues(_interactive_deck_sections(12), "lesson", "high") == ""
+
+
+def test_courseware_preset_choices_respect_stage_and_subject():
+    low_chinese = lesson_cocreate._courseware_preset_choices({"grade": "二年级", "subject": "语文", "course_type": "阅读"})
+    assert "editorial" not in low_chinese and "noir" not in low_chinese and low_chinese
+    high_chinese = lesson_cocreate._courseware_preset_choices({"grade": "八年级", "subject": "语文", "course_type": "叙事类现代文"})
+    assert high_chinese[0] == "editorial" and "paper" in high_chinese
+    high_art = lesson_cocreate._courseware_preset_choices({"grade": "八年级", "subject": "美术", "course_type": "阅读"})
+    assert "bloom" not in high_art and high_art
+    assert "editorial" in lesson_cocreate._courseware_preset_choices({"grade": "九年级", "subject": "历史", "course_type": "阅读"})
+
+
+def test_courseware_prompt_spells_out_interaction_and_meaningful_props():
+    state = {"meta": {"topic": "秋天的怀念", "grade": "七年级", "subject": "语文", "lesson_type": "新授", "duration_min": 45, "course_type": "叙事类现代文"}, "presets": [], "sections": []}
+    prompt = lesson_cocreate._courseware_prompt(state)
+    assert "至少用两种" in prompt and "不能整课只有计时器" in prompt
+    assert "禁止用无文字说明的渐变圆" in prompt and "data-timeline" in prompt
+    assert "PRESET: <editorial、" in prompt

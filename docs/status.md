@@ -323,3 +323,29 @@ python scripts\verify_e2e.py
 - 原因：`questionCursor` 只按环节 id 记录题号，换课、进入下一节或切换环节时都没有清空，上一节课或上次访问留下的题号被带到下一节；同时答题后的自动跳题用 `selected` 闭包作键，存在与当前环节错位的可能。
 - 修复（`packages/client-education/lib/client.js`）：`answer()` 显式传入环节 id 并只推进该节题号；新增 `selectSection()` / `resetQuestionCursor()`，推进、跳过、添加或切换环节时清掉目标环节的残留题号；载入和新建备课时清空全部题号，进入任一节从第 1 题开始显示。
 - 验证：`node --check packages\client-education\lib\client.js` 通过；`scripts\preflight.ps1` 通过（PREFLIGHT OK）。未做桌面端逐题点击复测。
+
+## 2026-12-18 教案核心素养/评价关注点与课件图示互动修复
+
+### 归因（技能本身 vs 工作台链路）
+
+- 「对应核心素养」空白：技能 `word-output-spec` 有该行与「☑ 文字」格式，但没写维度来源；工作台 `_TEMPLATE_SECTION_ALIASES` 无「核心素养」别名、`_value_for_basic_label` 无该分支，且 `_clean_formal_text` 的 emoji 清理会误删 ☑/□，导致导出必空白。判为工作台链路缺陷为主，技能规则不够明确为辅。
+- 多个环节「评价关注点」空白 / 单元格被拉长：技能要求每个教学环节有简洁评价关注点；工作台把独立的「评价设计」两段按行号整段塞进教学过程前两行，后面行空白，且长文把窄列撑高。判为工作台链路缺陷。
+- 课件背景/图示与互动：技能已明确规定互动五件套、互动频率（每 2–3 页 1 次）和「图示必须服务内容、禁止装饰性色块」；但工作台提示只要求「至少 2 页带课堂动作」且鼓励 `.obj` 充当视觉锚点，`_slides_valid` 不校验互动，`qa_deck` 仅 WARN 不阻断，导致 12 页课件只有 1 页计时器互动、封面/情境页用无文字渐变圆冒充「菊花/秋天」。判为工作台链路缺陷。
+
+### 修复
+
+- 教案（`lesson_cocreate.py`）：
+  - 核心素养：新增学科核心素养维度表（语文为文化自信/语言运用/思维能力/审美创造）与 `_core_literacy_from_llm` / `_normalize_core_literacy` / `_core_literacy_fallback`（模型优先，失败按目标关键词兜底），导出按技能格式写「☑ 维度　□ 维度」；`_clean_formal_text` 清理 emoji 时保留 ☑/☐/□/✓/✔。
+  - 评价关注点：`_ai_process_blocks` 增加 `evaluation` 字段（每环节 1 句、≤24 字）；旧文字里的「评价方式为…」「评价：…」由 `_split_activity_evaluation` 拆出且不吞掉「时间紧/全班卡住」等预案；`_short_eval_focus` 按引号外句读/连接词压缩，`_exit_focus` 把出口题压短并入最后一行；`_process_segments` 携带 `evaluation` 写入第三列，不再按行号灌入整段评价设计。
+- 课件（`lesson_cocreate.py`）：
+  - 风格包：新增 `_courseware_preset_choices` 按技能 design-systems 与学段给适用列表（低年级不用 editorial/noir，高年级不用 bloom；语文现代文 editorial/paper、写作 picturebook、数学 studio、科学 nature 等），模型只能从列表内选，否则用默认。
+  - 输出要求重写为逐条硬约束：页数、每页属性、唯一 `.bd` 版式与 data-layout 一致、相邻版式不同、正文按学段上限、讲稿 40–120 字、data-timeline 数量、互动页数与至少两种含 data-pick/data-toggle、图示必须服务内容、禁止无文字渐变圆/.obj 冒充景物、先列页面清单核对。
+  - 校验：新增 `_courseware_interaction_issues`（互动页密度按每 4 页至少 1 页兜底、至少 2 种互动、必须有 toggle/pick）与 `_courseware_precheck_issues`（把字数/标题/讲稿/版式/过程演示/互动等常见构建错误合并为一次反馈）；构建重试 6 次，只附最新失败原因与修正提示，失败信息保留最近 3 次历史。
+- 技能文档补充（未改七小节结构）：`primary-lesson-plan-coach` 的 `word-output-spec.md` / `formal-lesson-plan.md` 补对应核心素养勾选规则与每环节一句评价关注点；`lesson-plan-coach/references/word-output-spec.md`（外部技能）第 7 条补语文四项勾选与未落实写 □，新增第 8 条评价关注点每行一句。
+
+### 验证
+
+- `pytest -q`（services/workbench）：537 passed；`scripts\preflight.ps1`：PREFLIGHT OK（check-skills 11/11、check-contract 99 条页面调用）。
+- 真实重导《秋天的怀念》教案（lsn_ccb5…）：对应核心素养 = `□ 文化自信　☑ 语言运用　☑ 思维能力　☑ 审美创造`；7 个教学环节的评价关注点均非空、前 6 行 18–28 字、最后一行（含短出口题）39 字；活动列 25–50 字，不再空白或整段撑高。
+- 临时三年级《秋天的雨》课件实跑成功：13–15 页、互动 5 页（toggle/pick）、HTML+PPTX 导出成功、无装饰 `.obj`（验证后已删除测试备课）。
+- 真实重生成《秋天的怀念》课件（lsn_eca4…）：`preset=editorial`、`stage=high`、`kind=lesson`；12 页内容页中互动 4 页（timer/roll_call/pick/toggle 四种），过程演示 2 页，无 `.obj`，HTML+PPTX 导出成功。
