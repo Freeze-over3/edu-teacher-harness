@@ -7,7 +7,7 @@ from app.domain.auth import service as auth_service
 
 def test_login_returns_teacher_and_school(client):
     response = client.post(
-        "/api/auth/login", json={"account": "teacher01", "password": "edu-teacher-2026"}
+        "/api/auth/login", json={"account": "teacher01", "password": "123456"}
     )
     assert response.status_code == 200
     body = response.json()
@@ -18,7 +18,7 @@ def test_login_returns_teacher_and_school(client):
 
 def test_login_is_case_insensitive_on_account(client):
     response = client.post(
-        "/api/auth/login", json={"account": "  Teacher01 ", "password": "edu-teacher-2026"}
+        "/api/auth/login", json={"account": "  Teacher01 ", "password": "123456"}
     )
     assert response.status_code == 200
 
@@ -54,7 +54,7 @@ def test_disabled_teacher_is_rejected_immediately(client, teacher, admin):
     assert response.status_code == 200
     assert client.get("/api/auth/me", headers=teacher["headers"]).status_code == 401
     relogin = client.post(
-        "/api/auth/login", json={"account": "teacher01", "password": "edu-teacher-2026"}
+        "/api/auth/login", json={"account": "teacher01", "password": "123456"}
     )
     assert relogin.status_code == 401
 

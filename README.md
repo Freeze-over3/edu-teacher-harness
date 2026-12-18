@@ -49,7 +49,7 @@ $env:EDU_ADMIN_PASSWORD = "<至少 12 位>"
 .\.venv\Scripts\python -m uvicorn app.asgi:app --port 8800
 ```
 
-种子数据（开发用）：`EDU_SEED_ON_START=1`，账号 `admin01 / edu-admin-2026`、`teacher01 / edu-teacher-2026`。
+种子数据（开发用）：`EDU_SEED_ON_START=1`，账号 `admin01 / edu-admin-2026`、`teacher01 / 123456`（演示账号口令；正式建号仍要求至少 12 位）。
 管理控制台 `http://127.0.0.1:8800/admin`。详见 [services/center/README.md](services/center/README.md)。
 
 ### 2. 本机服务

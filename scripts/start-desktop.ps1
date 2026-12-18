@@ -1,7 +1,7 @@
 param(
   [string]$CenterUrl = 'http://127.0.0.1:8800',
   [string]$Account = 'teacher01',
-  [string]$Password = 'edu-teacher-2026',
+  [string]$Password = '123456',
   # Only open the desktop shell; assume the host is already running.
   [switch]$ShellOnly,
   # Skip re-pointing the packaged profile at the work tree.

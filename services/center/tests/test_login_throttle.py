@@ -11,7 +11,7 @@ def test_locks_account_after_repeated_failures(client):
     for _ in range(5):
         assert _attempt(client, "teacher01", "wrong-pass").status_code == 401
 
-    locked = _attempt(client, "teacher01", "edu-teacher-2026")
+    locked = _attempt(client, "teacher01", "123456")
     assert locked.status_code == 429
     assert locked.json()["error"]["code"] == "too_many_attempts"
 
@@ -25,7 +25,7 @@ def test_lock_also_applies_to_unknown_accounts(client):
 def test_successful_login_clears_failures(client):
     for _ in range(4):
         assert _attempt(client, "teacher01", "wrong-pass").status_code == 401
-    assert _attempt(client, "teacher01", "edu-teacher-2026").status_code == 200
+    assert _attempt(client, "teacher01", "123456").status_code == 200
 
     db = client.app.state.db
     assert db.query_one("SELECT * FROM login_attempts WHERE account_key = 'teacher01'") is None
@@ -39,10 +39,10 @@ def test_successful_login_clears_failures(client):
 def test_lock_expires(client):
     for _ in range(5):
         assert _attempt(client, "teacher01", "wrong-pass").status_code == 401
-    assert _attempt(client, "teacher01", "edu-teacher-2026").status_code == 429
+    assert _attempt(client, "teacher01", "123456").status_code == 429
 
     db = client.app.state.db
     db.execute(
         "UPDATE login_attempts SET locked_until = '2020-01-01T00:00:00+00:00' WHERE account_key = 'teacher01'"
     )
-    assert _attempt(client, "teacher01", "edu-teacher-2026").status_code == 200
+    assert _attempt(client, "teacher01", "123456").status_code == 200

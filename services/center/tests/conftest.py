@@ -11,6 +11,7 @@ from app.main import create_app
 ADMIN_ACCOUNT = "admin01"
 ADMIN_PASSWORD = "edu-admin-2026"
 TEACHER_PASSWORD = "edu-teacher-2026"
+DEMO_TEACHER_PASSWORD = "123456"
 
 
 @pytest.fixture
@@ -53,7 +54,7 @@ def admin(client):
 
 @pytest.fixture
 def teacher(client):
-    return _login(client, "teacher01", TEACHER_PASSWORD)
+    return _login(client, "teacher01", DEMO_TEACHER_PASSWORD)
 
 
 @pytest.fixture

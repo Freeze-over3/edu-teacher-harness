@@ -31,7 +31,7 @@ try {
   if (-not $ready) { throw 'container did not become healthy' }
 
   $login = Invoke-RestMethod -Method Post "$base/api/auth/login" -ContentType 'application/json' `
-    -Body '{"account":"teacher01","password":"edu-teacher-2026","client":"container-verify"}'
+    -Body '{"account":"teacher01","password":"123456","client":"container-verify"}'
   $headers = @{ Authorization = "Bearer $($login.token)" }
 
   $body = '{"document":{"meta":{"grade":"Grade 3","subject":"Math","lesson_title":"Container smoke","duration_total":40},' +

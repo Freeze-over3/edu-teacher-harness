@@ -195,6 +195,7 @@ def create_teacher(
     name: str,
     password: str,
     role: str = "teacher",
+    allow_weak_password: bool = False,
 ) -> str:
     clean_account = (account or "").strip().lower()
     clean_name = (name or "").strip()
@@ -202,7 +203,7 @@ def create_teacher(
         raise BadRequest("账号与姓名不能为空", code="missing_field")
     if role not in ROLES:
         raise BadRequest("角色只能是 teacher 或 school_admin", code="bad_role")
-    if len(password) < MIN_PASSWORD_LENGTH:
+    if not allow_weak_password and len(password) < MIN_PASSWORD_LENGTH:
         raise BadRequest(f"口令至少 {MIN_PASSWORD_LENGTH} 位", code="weak_password")
     if db.query_one("SELECT id FROM teachers WHERE school_id = ? AND lower(account) = ?", (school_id, clean_account)):
         raise Conflict("账号已存在", code="account_exists")
@@ -212,7 +213,7 @@ def create_teacher(
         """INSERT INTO teachers
                (id, school_id, account, name, role, password_hash, status, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)""",
-        (teacher_id, school_id, clean_account, clean_name, role, hash_password(password), stamp, stamp),
+        (teacher_id, school_id, clean_account, clean_name, role, hash_password(password, allow_weak=allow_weak_password), stamp, stamp),
     )
     audit.record(
         db,
@@ -223,6 +224,26 @@ def create_teacher(
         detail={"account": clean_account, "role": role},
     )
     return teacher_id
+
+
+def ensure_demo_password(db: Database, *, school_id: str, account: str, password: str) -> None:
+    """开发/演示种子专用：确保演示账号口令为约定演示口令，并清除该账号的登录锁定。
+
+    正式建号与改密仍走 12 位口令策略；这里仅供 EDU_SEED_ON_START=1 的本地演示/验收环境使用。
+    """
+    clean_account = (account or "").strip().lower()
+    row = db.query_one(
+        "SELECT id, password_hash FROM teachers WHERE school_id = ? AND lower(account) = ?",
+        (school_id, clean_account),
+    )
+    if row is None:
+        return
+    if not verify_password(password, str(row["password_hash"])):
+        db.execute(
+            "UPDATE teachers SET password_hash = ?, updated_at = ? WHERE id = ?",
+            (hash_password(password, allow_weak=True), now_iso(), row["id"]),
+        )
+    db.execute("DELETE FROM login_attempts WHERE account_key = ?", (clean_account,))
 
 
 def list_teachers(db: Database, school_id: str) -> list[dict]:
