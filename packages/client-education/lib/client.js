@@ -6882,8 +6882,8 @@ function GeneratedQuestionEditor({question,onSave,onCancel,allowBlankAnswer=fals
 		function schoolSubmission(result){
             return result.submitted?"已提交 "+result.submitted+" 题至校内资料，待学校审核。"+(result.duplicates?"已跳过 "+result.duplicates+" 道重复题。":""):"校内资料中已存在这些题目。";
         }
-        		const homeworkPools=[["private","个人题库"],["school","校级共享题库"]];
-		const homeworkPool=value=>value==="school"?"school":"private";
+		const homeworkPools=[["general","通用题库"],["private","个人题库"],["school","校级共享题库"]];
+		const homeworkPool=value=>value==="general"||value==="school"?value:"private";
 		const studioWork=new Map();
 
 		function HomeworkBankSelection({paper,rows,initialType,targetType,onPoolChange,onDone,onClose}) {
@@ -8352,7 +8352,7 @@ h("span",{className:"hw-exam-no"},i+1),
 									editingKey===q.key?h(React.Fragment,null,hwBefore(q),h(GeneratedQuestionEditor,{question:q,onCancel:()=>setEditingKey(null),onSave:edited=>{writeAiRows(rows.map(r=>r.key===q.key?edited:r));setEditingKey(null);}})):
 									h(React.Fragment,null,h("div",{className:"hw-exam-stem",...hwEditEvents(blocked,()=>setEditingKey(q.key))},questionWithFigure(q,h("p",{className:"hw-preview-text"},h(HomeworkMath,{text:q.stem}))),
 										h("details",null,h("summary",null,"参考答案与知识点"),h("p",{className:"hw-preview-text"},h(HomeworkMath,{text:q.answer})),q.knowledge_point&&h("p",{className:"hw-small"},q.knowledge_point))),
-										h("div",{className:"hw-preview-actions"},h("span",{className:"hw-count"},q.origin==="bank"?(q.pool==="school"?"校级共享题库":q.pool==="all"||!q.pool?"题库选题":"个人题库"):q.origin==="manual"?"手动添加":"AI 生成"),q.difficulty&&h("span",{className:"hw-count","data-level":q.difficulty},({easy:"易",medium:"中",hard:"难"})[q.difficulty]||q.difficulty),
+										h("div",{className:"hw-preview-actions"},h("span",{className:"hw-count"},q.origin==="bank"?(q.pool==="general"?"题库选题":q.pool==="school"?"校级共享题库":q.pool==="all"||!q.pool?"题库选题":"个人题库"):q.origin==="manual"?"手动添加":"AI 生成"),q.difficulty&&h("span",{className:"hw-count","data-level":q.difficulty},({easy:"易",medium:"中",hard:"难"})[q.difficulty]||q.difficulty),
 											h(HomeworkTimeInput,{minutes:homeworkMinutes(q),no:i+1,disabled:blocked,onCommit:n=>setForm(v=>({...v,aiSaved:null,aiRows:v.aiRows.map(r=>r.key===q.key?{...r,estimated_minutes:n}:r)}))}),
 											h("button",{className:"hw-exam-link",disabled:blocked,onClick:()=>writeAiRows(rows.filter(r=>r.key!==q.key)),"aria-label":"删除第 "+(i+1)+" 题"},"删除"))));}),
 							manualDraft?.group===label&&h(GeneratedQuestionEditor,{key:manualDraft.question.key,question:manualDraft.question,onCancel:()=>{setManualDraft(null);setEditingKey(null);},onSave:q=>{writeAiRows(orderHomework([...rows,{...q,type:label,custom_type:form.aiCustomGroups?.includes(label)||false,origin:"manual"}],groups));setManualDraft(null);setEditingKey(null);}}),
@@ -9163,7 +9163,7 @@ h("button",{type:"button",className:"edu-btn edu-btn-sm"+(file?" edu-btn-primary
 					h("button", {type:"button", className:"edu-btn edu-btn-sm", onClick:()=>setView("home")}, "返回试卷生成")),
 				h("div", {className:"hw-bank-body"},
 					h("label", null, "题库来源", h("select", {className:"edu-select", "aria-label":"题库来源", value:pool, onChange:e=>setPool(e.target.value)},
-						h("option",{value:"private"},"个人题库"), h("option",{value:"school"},"校级共享题库"))),
+						h("option",{value:"general"},"通用题库"),h("option",{value:"private"},"个人题库"), h("option",{value:"school"},"校级共享题库"))),
 					h(ExamBankResults,{key:pool,pool})));
 		}
 
@@ -9241,7 +9241,7 @@ h("button",{type:"button",className:"edu-btn edu-btn-sm"+(file?" edu-btn-primary
 				h("header",null,h("div",null,h("h3",null,"从题库中选题"),h("p",{className:"hw-small"},paper.subject+" · "+label)),
 					h("button",{className:"edu-btn edu-btn-sm",type:"button",onClick:onClose},"关闭")),
 				h("label",{className:"hw-picker-pool"},"题库来源",h("select",{className:"edu-select","aria-label":"选题题库",value:pool,onChange:e=>setPool(e.target.value)},
-					h("option",{value:"private"},"个人题库"),h("option",{value:"school"},"校级共享题库"))),
+					h("option",{value:"general"},"通用题库"),h("option",{value:"private"},"个人题库"),h("option",{value:"school"},"校级共享题库"))),
 				h(ExamPickerPage,{key:pool,pool,paper,type,label:blueprintTypes.find(([k])=>k===type)?.[1]||label,rows,onAdd}));
 		}
 
@@ -9254,7 +9254,7 @@ function ExamPickerPage({pool,paper,type,targetType,label,rows,onAdd,homework=fa
 			const [selected,setSelected]=useState([]),[answer,setAnswer]=useState({}),[tick,setTick]=useState(0);
 			useEffect(()=>{setPage(1);},[pool,type]);
 			const saved=new Set(rows.flatMap(q=>[q.stem,q.bankStem||q.stem])),capacity=60-rows.length;
-			const key=new URLSearchParams({pool,subject:paper.subject,question_type:type,...(targetType?{target_type:targetType}:{}),scope,keyword,...(homework||guided?{grade:paper.grade||""}:{}),page:String(page)}).toString();
+			const key=new URLSearchParams({pool,subject:paper.subject,question_type:type,...(targetType?{target_type:targetType}:{}),scope,keyword,...(homework||guided||pool==="general"?{grade:paper.grade||""}:{}),page:String(page)}).toString();
 			useEffect(()=>{
 				let active=true;
 				const timer=setTimeout(async()=>{
@@ -10075,7 +10075,7 @@ const countsFor=questions=>Object.fromEntries(blueprintTypes.map(([k,label])=>[k
 					showingPublished?h("label",null,"学科",h("input",{className:"edu-input",value:form.publishedSnapshot.subject,readOnly:true,disabled:true})):choice("学科",subject,subjects.map(s=>[s,s]),subject=>patch({subject,blueprint:null})))),
 				view==="home"&&(org.error||profile.error)&&h("div",{className:"hw-actions"},h("span",{className:"hw-small"},classes.length?"正在使用已同步的任教信息。":"暂时无法读取任教信息。"),btn("重新读取",()=>{reloadProfile();reloadOrg();})),
 
-				view.startsWith("bank-")&&h(ExamBankBrowser,{key:view,setView:go,initialPool:view==="bank-school"?"school":"private"}),
+				view.startsWith("bank-")&&h(ExamBankBrowser,{key:view,setView:go,initialPool:view==="bank-school"?"school":view==="bank-private"?"private":"general"}),
             publishDialog,showingPublished&&publishedPreview&&h(ExamHistoryPreview,{selected:{...form.publishedSnapshot,scope:form.publishedSnapshot.title,source_kind:"set"},onClose:()=>setPublishedPreview(false)}),bpEditor&&h(BlueprintEditor,{initial:bpEditor.t,info:bpEditor.info,onClose:()=>setBpEditor(null),onUse:t=>useBp({...t,pool:"private",title:t.title==="默认模板"?"本次调整":t.title}),onSave:saveBp}),h(ExamIntake,{cacheKey,onTemplate:extractBp,bankImport,onStage,draftActions,publishEntry:null,view,setView:go,intent,onImport:importRows,currentRows:rows,mode,sourceDisabled:!klass||!subject||!!paper?.pending||!!busy,renderComposer:sourcePanel=>showingPublished?publishedCard:h("section",{ref:composer,className:"edu-card hw-sheet"},h("header",{className:"hw-sheet-head hw-cap"},flowTitle("02","生成试卷"),h("div",{className:"hw-preview-actions"},btn("查看题库",()=>go("bank-"+form.pool),staged))),
                 h("div",{className:"hw-auto-params"},
                     h("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:10}},
@@ -10086,7 +10086,7 @@ const countsFor=questions=>Object.fromEntries(blueprintTypes.map(([k,label])=>[k
                     mode==="bank"&&h(React.Fragment,null,
                     					h("div",{className:"hw-fields"},
 						input("出题范围","scope",examScopeHint(subject,grade)),
-						choice("题库来源",form.pool,[["private","个人题库"],["school","校级共享题库"]],pool=>patch({pool})),
+						choice("题库来源",form.pool,homeworkPools,pool=>patch({pool})),
 						choice("难度",form.difficulty,[["mixed","混合"],["easy","简单"],["medium","中等"],["hard","较难"]],difficulty=>patch({difficulty}))),
 					h("div",{className:"bp-inline"},
  h("div",{className:"bp-select"},"试卷模板",h(BlueprintChooser,{selected,items:[...baseList,...relevant],disabled:!!busy,onSelect:useBp,onPreview:()=>setBpView(true),onExtract:k=>{setBankImport(false);setMode(k);}})),
@@ -10108,7 +10108,7 @@ const countsFor=questions=>Object.fromEntries(blueprintTypes.map(([k,label])=>[k
 				view==="preview"&&paper&&h("section",{className:"edu-card hw-sheet hw-paper-flat",onPointerDownCapture:finishGroupBeforeClick,
 					onClickCapture:e=>{if(pendingGroupClick.current?.contains(e.target)){pendingGroupClick.current=null;e.preventDefault();e.stopPropagation();}}},
 					summary(paper.title,rows.length+" 题 · "+(paper.blueprint?.layout?.cap&&paper.blueprint.layout.cap<sum(rows)?"满分 "+paper.blueprint.layout.cap+" 分（含选做共 "+sum(rows)+" 分）":sum(rows)+" 分")+(paper.blueprint?" · "+paper.blueprint.duration+" 分钟":"")),
-					h("div",{className:"hw-exam-bar"},h("span",{className:"hw-small"},paper.className+" · "+paper.subject+" · "+(paper.sourceName||(paper.pool==="school"?"校级共享题库":"个人题库"))),h("div",{className:"hw-actions"},h(HomeworkPdfButton,{paper:{...paper,school_name:paper.school_name||schoolName,document_kind:"exam"},disabled:!!edit||!!busy||!!publishHint}),btn("返回生成设置",()=>go("home"),!!edit))),
+					h("div",{className:"hw-exam-bar"},h("span",{className:"hw-small"},paper.className+" · "+paper.subject+" · "+(paper.sourceName||(paper.pool==="general"?"题库选题":paper.pool==="school"?"校级共享题库":"个人题库"))),h("div",{className:"hw-actions"},h(HomeworkPdfButton,{paper:{...paper,school_name:paper.school_name||schoolName,document_kind:"exam"},disabled:!!edit||!!busy||!!publishHint}),btn("返回生成设置",()=>go("home"),!!edit))),
                     shortfall>0&&h("p",{role:"status",className:"hw-small",style:{padding:"0 18px"}},"缺 "+shortfall+" 题。"),
                     rows.some(q=>!q.answer?.trim()||q.score_status==="unconfirmed")&&h("p",{className:"hw-small",style:{padding:"0 18px"}},"请核对标记为待确认的分值，并在发布前补齐参考答案。"),
                     labels.map((label,g)=>{

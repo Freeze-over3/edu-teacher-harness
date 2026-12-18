@@ -99,6 +99,9 @@ def _sample(sections, sources, subject, grade, scope, difficulty, levels, title=
         if difficulty != "mixed" and (row.get("difficulty") or "").lower() not in levels[difficulty]:
             continue
         identity = _key(row["stem"])
+        figure = row.get("figure_id") if row.get("pool")=="general" else None
+        if figure and figure in seen:
+            continue
         if not identity or identity in seen or not (row.get("answer") or "").strip():
             continue
         text = " ".join(str(row.get(k) or "") for k in ("type", "stem", "knowledge_point", "topic", "tags"))
@@ -120,6 +123,8 @@ def _sample(sections, sources, subject, grade, scope, difficulty, levels, title=
             if label == "单项选择" and "多选" in (row.get("type") or ""):
                 continue
             seen.add(identity)
+            if figure:
+                seen.add(figure)
             available[i] += 1
             if len(buckets[i]) < limit:
                 buckets[i].append(row)
@@ -151,7 +156,7 @@ def assemble(payload, request, account, db, settings, levels):
     sections = _sections(payload)
     mode, pool, difficulty = (payload.get(k, default) for k, default in
                               (("method", "bank"), ("pool", "private"), ("difficulty", "mixed")))
-    if mode != "bank" or pool not in ("private", "school", "all") or difficulty not in ("mixed", *levels):
+    if mode != "bank" or pool not in ("private", "school", "all", "general") or difficulty not in ("mixed", *levels):
         raise BadRequest("请检查生成方式、题库来源和难度。")
     subject, cid, scope = payload.get("subject"), payload.get("class_id"), payload.get("scope", "")
     if (not isinstance(subject, str) or not 1 <= len(subject.strip()) <= 32 or not isinstance(cid, str)
@@ -169,6 +174,10 @@ def assemble(payload, request, account, db, settings, levels):
     warnings = []
 
     def sources():
+        if pool=="general":
+            from .homework_general import candidates
+            yield from candidates(subject,grade)
+            return
         if pool != "school":
             yield from _bank_rows("private", subject, account, db, settings, request)
         if pool != "private":

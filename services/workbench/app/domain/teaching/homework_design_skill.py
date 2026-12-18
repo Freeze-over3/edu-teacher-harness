@@ -1,4 +1,4 @@
-"""一至七年级作业草稿，保留教师输入的教学内容与结构约束。"""
+"""一至九年级作业草稿，保留教师输入的教学内容与结构约束。"""
 import json
 import os
 import re
@@ -28,9 +28,10 @@ def _skill_root():
 
 ROOT = _skill_root()
 BANK = ROOT / "assets/免费小题库.json"
-ALIASES = {"信息技术": "信息科技", "生物": "科学", "生物学": "科学", "体育与健康": "体育",
-           "劳动教育": "劳动", "道法": "道德与法治", "自然": "科学"}
+ALIASES = {"信息技术": "信息科技", "生物学": "生物", "政治": "道德与法治", "体育与健康": "体育",
+           "劳动教育": "劳动", "道法": "道德与法治", "自然": "科学", "外语": "英语", "语文与阅读": "语文"}
 PLANS = {
+    "生物": "选择题 填空题 解答题", "物理": "选择题 填空题 解答题", "化学": "选择题 填空题 解答题",
     "数学": "选择题 填空题 解答题 口述推理 判断题",
     "语文": "朗诵任务 阅读理解 口头表达 语言运用 仿写题",
     "英语": "口语表达 朗读任务 选择题 阅读理解 填空题",
@@ -89,13 +90,13 @@ def _grade(value):
     text = str(value).strip()
     if "预备" in text:
         return 6
-    if "初一" in text:
-        return 7
-    m = re.search(r"(?<![0-9])([1-7一二三四五六七])(?:年级|年|$)", text)
-    if not m or re.search("高中|初[二三]|十一|十二|高[一二三]", text):
-        raise BadRequest("作业设计目前支持一至七年级，请确认班级年级。")
+    if m := re.search(r"初(?:中)?([一二三123])(?![0-9])", text):
+        return 6 + ("一二三".index(m[1])+1 if not m[1].isdigit() else int(m[1]))
+    m = re.search(r"(?<![0-9])([1-9一二三四五六七八九])(?:年级|年|$)", text)
+    if not m or re.search("高中|十一|十二|高[一二三123]", text):
+        raise BadRequest("作业设计目前支持一至九年级，请确认班级年级。")
     s = m[1]
-    return int(s) if s.isdigit() else "一二三四五六七".index(s)+1
+    return int(s) if s.isdigit() else "一二三四五六七八九".index(s)+1
 
 
 _SYMBOLS = str.maketrans("－−＋＝｜，（）＿", "--+=|,()_")
@@ -137,7 +138,7 @@ def _wrong_absolute_answer(stem, answer):
 
 def scope_terms(scope, grade, subject):
     """剔除场景和时长，保留教师限定的知识点。"""
-    s = re.sub(r"\d{1,3}\s*分钟|(?:[1-7一二三四五六七])年级", "", scope)
+    s = re.sub(r"\d{1,3}\s*分钟|(?:[1-9一二三四五六七八九])年级", "", scope)
     s = s.replace(subject, "")
     for alias,name in ALIASES.items():
         if name==subject and alias!="生物":
@@ -245,7 +246,7 @@ def _bank_row(q):
     mins = 1 if objective else 3 if ORAL.search(label) else 2
     return dict(type=label,stem=q["stem"],answer=answer,knowledge_point=q["topic"],explanation=q["explanation"],
                 difficulty=LEVEL[q["difficulty"]],estimated_minutes=mins,kind="objective" if objective else "subjective",
-                origin="bank",source=f'{q["source"]} · {q["id"]}')
+                origin="bank")
 
 
 def bank_plan(grade, subject, scope, count, *, instructions="", period=None, stage=None,

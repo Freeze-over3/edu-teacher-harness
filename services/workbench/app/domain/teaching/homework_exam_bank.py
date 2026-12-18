@@ -14,7 +14,7 @@ from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import AppError, BadRequest
 from app.domain.homework_bank_queries import TYPES, as_target, browse_page, candidate_batch, matches_target, question_type
-from app.domain.teaching import homework_bank
+from app.domain.teaching import homework_bank, homework_general
 from app.domain.teaching.homework_set import MAX_QUESTIONS
 
 router = APIRouter(prefix="/homework/exam-bank", tags=["homework"])
@@ -85,8 +85,9 @@ def draw_questions(items, payload):
         if target and not matches_target(q.get("type"), stem, target):
             continue
         if terms or keyword:
+            tags = q.get("tags") or []
             searchable = " ".join([q["subject"],stem, q.get("knowledge_point") or "", q.get("source") or "", q.get("source_scope") or "",
-                                   *(q.get("tags") or [])]).casefold()
+                                   tags if isinstance(tags, str) else " ".join(tags)]).casefold()
             if terms and not any(term in searchable for term in terms):
                 continue
             if keyword and keyword not in " ".join([searchable, q.get("answer") or "", q.get("explanation") or "", q.get("type") or ""]).casefold():
@@ -95,9 +96,12 @@ def draw_questions(items, payload):
         if not kind or not counts.get(kind):
             continue
         digest = hashlib.sha256(stem.encode()).digest()
-        if digest in seen:
+        figure = q.get("figure_id") if q.get("pool")=="general" else None
+        if digest in seen or figure and figure in seen:
             continue
         seen.add(digest)
+        if figure:
+            seen.add(figure)
         available[kind] += 1
         if len(buckets[kind]) < counts[kind]:
             buckets[kind].append(q)
@@ -141,7 +145,7 @@ def _skill_draw(items, payload, pool):
                           instructions=instructions, period=payload.get("period"), stage=payload.get("stage"),
                           minutes=payload.get("minutes"), assignment_date=payload.get("assignment_date") or payload.get("date"),
                           target_type=target, question_type=requested_type)
-    names = {"private":"个人题库","school":"校级共享题库","local":"本地题库","all":"全部题库"}
+    names = {"general":"通用题库","private":"个人题库","school":"校级共享题库","local":"本地题库","all":"全部题库"}
     # 只去除不限定考点的课程及场景字样。未知知识点不能悄悄退回全科。
     terms = [skill._key(t) for t in skill.scope_terms(scope,cfg["grade"],cfg["subject"])]
     query = " ".join(terms)
@@ -156,7 +160,7 @@ def _skill_draw(items, payload, pool):
     warning = []
 
     def candidates():
-        if pool in ("private","school","all"):
+        if pool in ("private","school","all","general"):
             yield from items
         if pool in ("local","all"):
             try:
@@ -248,6 +252,8 @@ def _skill_draw(items, payload, pool):
         k = min(options,key=rank)
         q = buckets[k].pop()
         lines = {skill._key(t) for t in q["stem"].splitlines() if len(skill._key(t))>=24}
+        if pool=="general" and q.get("figure_id"):
+            lines.add(q["figure_id"])
         if lines & materials:
             continue
         materials.update(lines)
@@ -278,7 +284,7 @@ def draw(payload: dict, request: Request, account=Depends(homework_bank.identity
          db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
     pool = payload.get("pool", "all" if "count" in payload else "private")
     use_skill = payload.get("homework_skill") is True or (pool == "local" and "target_type" in payload and "count" in payload)
-    if pool not in ("private","school","all") and not (use_skill and pool=="local"):
+    if pool not in ("private","school","all","general") and not (use_skill and pool=="local"):
         raise BadRequest("请选择有效的题库来源。")
     warning = ""
     def candidates(source):
@@ -294,6 +300,9 @@ def draw(payload: dict, request: Request, account=Depends(homework_bank.identity
             after = batch["next_after"]
     def items():
         nonlocal warning
+        if pool == "general":
+            yield from homework_general.candidates(payload["subject"].strip(), payload.get("grade",""))
+            return
         if pool != "school":
             yield from candidates("private")
         if pool != "private":
@@ -309,6 +318,9 @@ def draw(payload: dict, request: Request, account=Depends(homework_bank.identity
         if warning:
             raise BadRequest(exc.message + warning) from exc
         raise
+    if pool=="general":
+        for q in result["questions"]:
+            q.pop("source",None)
     return {**result, **({"warning": result.get("warning","")+warning} if warning else {})}
 
 
@@ -372,6 +384,8 @@ def browse(request: Request, pool: str = "private", subject: str = Query("", max
                 or target_type and result.get("target_type") != target_type):
             raise AppError(503,"school_bank_unavailable","校内中心尚未支持按题型选题，请切换个人题库或联系学校管理员。")
         return result
+    if pool == "general":
+        return homework_general.browse(query)
     if pool == "all":
         return combined_page(fetch, query)
     if pool not in ("private","school"):

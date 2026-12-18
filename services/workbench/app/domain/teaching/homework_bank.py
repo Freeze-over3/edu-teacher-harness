@@ -122,7 +122,7 @@ def school_call(request, db, settings, payload=None, *, importing=False, query=N
 
 @router.get("/figures/{key}")
 def teacher_figure(key:str, request:Request, account=Depends(identity),db=Depends(get_db),settings=Depends(get_settings)):
-    png=homework_figures.get(db,account,key,request.app.state.center,state.session(db,settings)["token"])
+    png=homework_figures.get(db,account,key,request.app.state.center,state.session(db,settings)["token"],preview=True)
     return Response(png,media_type="image/png")
 
 
