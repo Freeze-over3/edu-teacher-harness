@@ -14452,11 +14452,6 @@ const answer = async (sectionId, questionId, text) => {
 				const next = await call("PATCH", "/presets", { key, value });
 				if (next) setPresetDraft((current) => { const copy = { ...current }; delete copy[key]; return copy; });
 			};
-			const saveBlock = async (blockId) => {
-				if (!editingText.trim()) { notify("改动不能为空", "error"); return; }
-				const next = await call("PATCH", "/sections/" + selected + "/draft", { blocks: [{ id: blockId, text: editingText }] });
-				if (next) { setEditingBlock(""); setEditingText(""); }
-			};
 			const saveAndPolishBlock = async (blockId) => {
 				if (!editingText.trim()) { notify("改动不能为空", "error"); return; }
 				beginTask("block-polish");
@@ -15108,7 +15103,6 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 									h("textarea", { className: "edu-input", style: { width: "100%", minHeight: "64px" }, value: editingText, onChange: (event) => setEditingText(event.target.value) }),
 									h("div", { className: "edu-row", style: { marginTop: "6px" } },
 										h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !editingText.trim(), onClick: () => saveAndPolishBlock(block.id) }, isPending("block-polish") ? "润色中…" : "保存并润色"),
-										h("button", { className: "edu-btn edu-btn-sm", disabled: busy || !editingText.trim(), onClick: () => saveBlock(block.id) }, "保存并加锁"),
 										h("button", { className: "edu-btn edu-btn-sm", onClick: () => { setEditingBlock(""); setEditingText(""); } }, "取消"))) :
 									h("div", { style: { display: "flex", alignItems: "flex-start", gap: "8px" } },
 										h("span", { style: { flex: "1 1 auto" } }, cleanGeneratedText(block.text), block.locked ? h("span", { className: "edu-tag", style: { marginLeft: "6px" } }, "已锁定") : null),
