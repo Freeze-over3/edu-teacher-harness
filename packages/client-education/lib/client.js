@@ -13731,6 +13731,11 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-fade{position:absolute;top:0;bottom:16px;width:52px;pointer-events:none;z-index:5}",
 ".edu-rcf-fade.is-left{left:0;background:linear-gradient(90deg,#fff 12%,rgba(255,255,255,0))}",
 ".edu-rcf-fade.is-right{right:0;background:linear-gradient(270deg,#fff 12%,rgba(255,255,255,0))}",
+".edu-rcf-delete-menu{position:fixed;z-index:120;width:240px;max-width:calc(100vw - 16px);padding:12px;border-radius:14px;border:1px solid #e6e5df;background:#fff;box-shadow:0 18px 40px -20px rgba(20,25,35,.45),0 2px 8px rgba(20,25,35,.08);box-sizing:border-box;cursor:default;font-family:inherit}",
+".edu-rcf-delete-menu-text{margin:0 0 10px;font-size:12px;line-height:1.6;color:#3f3f3c;word-break:break-word}",
+".edu-rcf-delete-menu-actions{display:flex;justify-content:flex-end;gap:6px}",
+".edu-rcf-mini-btn.is-primary{background:#171717;border-color:#171717;color:#fff}",
+".edu-rcf-mini-btn.is-primary:hover{background:#000;border-color:#000;color:#fff}",
 ".edu-rcf-empty{padding:18px 4px}",
 ].join("");
 
@@ -13799,9 +13804,21 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
 
   React.useEffect(() => {
     if (!pendingDelete) return undefined;
+    const isInsideMenu = (target) => !!(target && target.closest && target.closest(".edu-rcf-delete-menu"));
+    const isTrigger = (target) => !!(target && target.closest && target.closest("[data-rcf-delete-trigger]"));
+    const onClickCapture = (event) => {
+      if (isInsideMenu(event.target) || isTrigger(event.target)) return;
+      event.stopPropagation();
+      event.preventDefault();
+      setPendingDelete(null);
+    };
     const onKeyDown = (event) => { if (event.key === "Escape") setPendingDelete(null); };
+    document.addEventListener("click", onClickCapture, true);
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("click", onClickCapture, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [pendingDelete]);
 
   const count = sorted.length;
@@ -14061,10 +14078,19 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
       ? ("删除草稿「" + topic + "」？它的全部内容与产物文件会一并删除，不可恢复。")
       : ("删除「" + topic + "」？这条备课记录与已生成的文件（Word / HTML）会一并删除，不可恢复。");
   };
-  const confirmDelete = (item) => {
+  const confirmDelete = (item, event) => {
     hoverRef.current = -1;
     schedule();
-    setPendingDelete(item);
+    const anchor = event && event.currentTarget && event.currentTarget.getBoundingClientRect ? event.currentTarget.getBoundingClientRect() : null;
+    const width = 240;
+    const height = 148;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    let left = anchor ? anchor.right - width : (vw - width) / 2;
+    let top = anchor ? anchor.bottom + 8 : (vh - height) / 2;
+    left = Math.max(8, Math.min(left, Math.max(8, vw - width - 8)));
+    if (top + height > vh - 8) top = anchor ? Math.max(8, anchor.top - height - 8) : Math.max(8, vh - height - 8);
+    setPendingDelete({ item: item, x: Math.round(left), y: Math.round(top) });
   };
   const reallyDelete = (item) => {
     setPendingDelete(null);
@@ -14127,14 +14153,14 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
             h("div", { className: "edu-rcf-elrow" }, renderElementChips(item, elements))),
           h("div", { className: "edu-rcf-actions" },
             openable ? h("button", { type: "button", className: "edu-rcf-open", "data-edu-tip": openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, appInfo.icon ? h("img", { src: appInfo.icon, alt: "", "aria-hidden": "true" }) : recentOpenIcon(hasCourseware ? "courseware" : "lesson")) : null,
-            h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), "data-edu-tip": isDraft ? "删除草稿" : "编辑保存状态", "aria-label": isDraft ? "删除草稿" : "编辑保存状态", onClick: (event) => { event.stopPropagation(); if (isDraft) confirmDelete(item); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
+            h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), "data-edu-tip": isDraft ? "删除草稿" : "编辑保存状态", "aria-label": isDraft ? "删除草稿" : "编辑保存状态", "data-rcf-delete-trigger": isDraft ? "true" : undefined, onClick: (event) => { event.stopPropagation(); if (isDraft) confirmDelete(item, event); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
           editing ? h("div", { className: "edu-rcf-edit-panel", onClick: (event) => event.stopPropagation() },
             h("div", { className: "edu-rcf-edit-title" }, "保存模板元素"),
             RECENT_ELEMENT_COLS.map(([key, label]) => h("label", { key: key, className: "edu-rcf-edit-opt" },
               h("input", { type: "checkbox", checked: elements.indexOf(key) >= 0, onChange: () => toggleScope(item, key) }),
               label + (elements.indexOf(key) >= 0 ? "（已保存）" : "（未保存）"))),
             h("div", { className: "edu-rcf-edit-actions" },
-              h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", onClick: () => confirmDelete(item) }, "删除"),
+              h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", "data-rcf-delete-trigger": "true", onClick: (event) => confirmDelete(item, event) }, "删除"),
               h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setEditingId("") }, "返回"))) : null)));
   };
 
@@ -14146,14 +14172,12 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     "--rcf-cover": size.cover + "px",
     "--rcf-stage": size.stage + "px",
   };
-  const deleteDialog = pendingDelete ? ReactDOM.createPortal(
-    h("div", { className: "edu-cocreate-modal-backdrop", onClick: () => setPendingDelete(null) },
-      h("div", { className: "edu-card edu-cocreate-modal", role: "dialog", "aria-modal": "true", "aria-label": "删除确认", onClick: (event) => event.stopPropagation() },
-        h("h3", null, recentIsDraft(pendingDelete.status) ? "删除草稿" : "删除备课记录"),
-        h("p", { className: "edu-meta" }, deleteTip(pendingDelete)),
-        h("div", { className: "edu-row", style: { marginTop: "12px", justifyContent: "flex-end" } },
-          h("button", { type: "button", className: "edu-btn edu-btn-sm", onClick: () => setPendingDelete(null) }, "取消"),
-          h("button", { type: "button", className: "edu-btn edu-btn-sm edu-btn-primary", onClick: () => reallyDelete(pendingDelete) }, "确认删除")))),
+  const deleteMenu = pendingDelete ? ReactDOM.createPortal(
+    h("div", { className: "edu-rcf-delete-menu", role: "dialog", "aria-label": "删除确认", style: { left: pendingDelete.x + "px", top: pendingDelete.y + "px" }, onClick: (event) => event.stopPropagation() },
+      h("div", { className: "edu-rcf-delete-menu-text" }, deleteTip(pendingDelete.item)),
+      h("div", { className: "edu-rcf-delete-menu-actions" },
+        h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setPendingDelete(null) }, "取消"),
+        h("button", { type: "button", className: "edu-rcf-mini-btn is-primary", onClick: () => reallyDelete(pendingDelete.item) }, "确认删除"))),
     document.body) : null;
   return h(React.Fragment, null,
     h("div", { className: "edu-rcf", ref: wrapRef, style: wrapStyle },
@@ -14162,7 +14186,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
         sorted.map(renderCard)),
       h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
       h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" })),
-    deleteDialog);
+    deleteMenu);
 }
 
 function LessonCocreateTab() {
