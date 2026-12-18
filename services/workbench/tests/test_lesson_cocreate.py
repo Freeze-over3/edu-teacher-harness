@@ -581,6 +581,7 @@ def test_recent_lessons_report_file_types(client):
     listed = client.get("/api/lesson-cocreate").json()["items"]
     item = next(entry for entry in listed if entry["id"] == state["id"])
     assert item["file_types"] == []
+    assert item["output_generated_at"] == ""
     generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={
         "override": True, "override_reason": "文件类型测试",
     })
@@ -588,6 +589,18 @@ def test_recent_lessons_report_file_types(client):
     listed = client.get("/api/lesson-cocreate").json()["items"]
     item = next(entry for entry in listed if entry["id"] == state["id"])
     assert item["file_types"] == ["教案"]
+    generated_at = item["output_generated_at"]
+    assert generated_at
+    lesson = client.get("/api/lesson-cocreate/" + state["id"]).json()
+    assert lesson["output"]["generated_at"] == generated_at
+    # 其它改动（写反思）不应改变卡牌上的文件生成日期
+    saved = client.post("/api/lesson-cocreate/" + state["id"] + "/reflection", json={
+        "text": "学生独处时动脑；我讲多了；明天先删一段讲解。", "expected_revision": lesson["revision"],
+    })
+    assert saved.status_code == 200, saved.text
+    listed = client.get("/api/lesson-cocreate").json()["items"]
+    item = next(entry for entry in listed if entry["id"] == state["id"])
+    assert item["output_generated_at"] == generated_at
 
 
 def test_file_type_is_stored_and_validated(client):

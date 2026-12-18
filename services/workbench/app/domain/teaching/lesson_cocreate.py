@@ -16,6 +16,7 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from app.core.clock import now, now_iso, parse_iso
@@ -3428,7 +3429,7 @@ def generate_docx(db: Database, settings_documents_dir: Path, lesson_id: str, ov
     state["status"] = "done"
     state["generating"] = False
     state.pop("generating_at", None)
-    state["output"] = {"filename": path.name, "path": str(path), "checks_failed": [item["rule"] for item in failed], "override": bool(blocking and override), "override_reason": _text(override_reason) if blocking else "", "template_used": template_used, "default_template_used": bool(template_used and state["meta"].get("use_default_template"))}
+    state["output"] = {"filename": path.name, "path": str(path), "generated_at": now_iso(), "checks_failed": [item["rule"] for item in failed], "override": bool(blocking and override), "override_reason": _text(override_reason) if blocking else "", "template_used": template_used, "default_template_used": bool(template_used and state["meta"].get("use_default_template"))}
     _append_event(state, "docx_generated", {"file": path.name})
     _persist(db, state)
     return state, path
@@ -3999,14 +4000,14 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
     state["generating"] = False
     state.pop("generating_at", None)
     if pptx_path is not None:
-        state["output"] = {"filename": pptx_path.name, "path": str(pptx_path), "kind": "pptx",
+        state["output"] = {"filename": pptx_path.name, "path": str(pptx_path), "kind": "pptx", "generated_at": now_iso(),
                            "html_filename": path.name, "html_path": str(path),
                            "pptx_filename": pptx_path.name, "pptx_path": str(pptx_path),
                            "pptx_note": "", "preset": preset, "kind_detail": kind, "stage": stage, "bg_source": bg_source,
                            "checks_failed": [], "override": False}
         _append_event(state, "pptx_generated", {"file": pptx_path.name, "html": path.name, "preset": preset})
     else:
-        state["output"] = {"filename": path.name, "path": str(path), "kind": "html",
+        state["output"] = {"filename": path.name, "path": str(path), "kind": "html", "generated_at": now_iso(),
                            "html_filename": path.name, "html_path": str(path),
                            "pptx_filename": "",
                            "pptx_note": pptx_note or "课件以网页交付，用浏览器打开即可放映",
@@ -4223,6 +4224,21 @@ def _file_types(state: dict) -> list[str]:
     return []
 
 
+def _output_generated_at(state: dict) -> str:
+    """卡牌显示的时间：产物文件的生成日期；其他编辑不改它，未生成文件返回空。"""
+    output = state.get("output") or {}
+    generated_at = str(output.get("generated_at") or "")
+    if generated_at:
+        return generated_at
+    path_value = str(output.get("path") or "")
+    if not path_value:
+        return ""
+    try:
+        return datetime.fromtimestamp(Path(path_value).stat().st_mtime, tz=timezone.utc).isoformat(timespec="seconds")
+    except OSError:
+        return ""
+
+
 def list_lessons(db: Database, limit: int = 30) -> list[dict]:
     rows = db.query("SELECT id, topic, subject, grade, status, revision, updated_at, payload FROM lesson_cocreate ORDER BY updated_at DESC LIMIT ?", (limit,))
     items = []
@@ -4236,5 +4252,6 @@ def list_lessons(db: Database, limit: int = 30) -> list[dict]:
         item["template_elements"] = _archive_elements(state) if state.get("status") == "archived" else []
         item["reflection_saved"] = bool((state.get("reflection") or {}).get("written"))
         item["file_types"] = _file_types(state)
+        item["output_generated_at"] = _output_generated_at(state)
         items.append(item)
     return items
