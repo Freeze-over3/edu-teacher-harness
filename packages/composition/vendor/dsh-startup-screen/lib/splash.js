@@ -72,7 +72,7 @@
     enabled: true,
     mode: 'session',            // always | session | daily
     theme: 'light',             // light | dark
-    speed: 1.35,
+    speed: 1,
     requireInteraction: false,   // 第 1、2 步等待用户确认
     allowSkip: true,
     sound: false,                // 界面音效（WebAudio 合成，无音频文件）
@@ -1742,6 +1742,7 @@
 
   function finish() {
     if (finished) return
+    try { if (typeof window.__DSH_STARTUP_ON_DISMISS__ === 'function') window.__DSH_STARTUP_ON_DISMISS__() } catch (e) { /* noop */ }
     finished = true
     holdResolve = null
     try { window.__DSH_STARTUP_HELD__ = false } catch (e) { /* noop */ }

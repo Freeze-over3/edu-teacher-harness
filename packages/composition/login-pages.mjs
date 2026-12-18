@@ -24,6 +24,7 @@ export function readStartupSplashConfig(home) {
     enabled: true,
     mode: 'always',
     requireInteraction: false,
+    speed: 1,
     accent: '#18181b',
     glitchA: '#18181b'
   })
@@ -50,6 +51,8 @@ const SHELL_CSS = [
   '.lp-gate-inner{display:flex;flex-direction:column;align-items:center;gap:16px;width:280px;max-width:100%;text-align:center}',
   '.lp-gate-brand{font-family:"MFDisplay","Bahnschrift","Arial Narrow",sans-serif;font-size:22px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;color:var(--lp-ink)}',
   '.lp-gate-brand .tag{font-size:9px;letter-spacing:.16em;background:#18181b;color:#fff;padding:4px 8px;border-radius:999px;font-weight:700}',
+  '.lp-gate-hint{margin:0;font-size:13px;letter-spacing:.02em;color:var(--lp-muted)}',
+  'body.lp-connecting .card{display:none}',
   '.lp-gate-line{position:relative;width:100%;height:2px;border-radius:999px;background:rgba(60,60,67,.12);overflow:hidden}',
   '.lp-gate-line::after{content:"";position:absolute;top:0;left:-40%;width:40%;height:100%;border-radius:999px;background:#18181b;animation:lp-gate-slide 1.25s ease-in-out infinite}',
   '@keyframes lp-gate-slide{0%{left:-40%}100%{left:100%}}',
@@ -103,6 +106,7 @@ function gateHtml(hidden) {
     '<div class="lp-board"><div class="lp-gate-inner">' +
     '<div class="lp-gate-brand">meansfuture <span class="tag">HARNESS</span></div>' +
     '<div class="lp-gate-line"></div>' +
+    '<p class="lp-gate-hint">正在连接中…</p>' +
     '</div></div></div>'
 }
 
@@ -158,6 +162,7 @@ function clientScript(mode, clearPrefs) {
     removeSplashRoot();
     disarmLock();
     showGate(false);
+    if (document.body) document.body.classList.remove('lp-connecting');
     busy = false;
     if (submitBtn) submitBtn.disabled = false;
     showError(message || '登录失败，请重试。');
@@ -178,6 +183,7 @@ function clientScript(mode, clearPrefs) {
     location.replace(entryUrl());
   }
   window.__DSH_STARTUP_HOLD__ = function(){ return !state.ready; };
+  window.__DSH_STARTUP_ON_DISMISS__ = function(){ if (!state.ready) showGate(true); };
 
   function poll() {
     if (!polling) return;
@@ -191,9 +197,10 @@ function clientScript(mode, clearPrefs) {
         failLogin(info.error || '本机工作台未能启动，请重新登录。');
         return;
       }
-      if (info && info.url && !state.url) {
+      if (info && info.url && !state.url && !awaitingLogin) {
         state.url = info.url;
         state.ready = true;
+        if (MODE === 'boot') showGate(false);
         try {
           var cur = window.__DSH_STARTUP_API__;
           if (cur && typeof cur.release === 'function') cur.release();
@@ -294,6 +301,7 @@ function clientScript(mode, clearPrefs) {
     state.failed = false;
     state.navigating = false;
     showGate(false);
+    if (MODE === 'login' && document.body) document.body.classList.add('lp-connecting');
     var cur = window.__DSH_STARTUP_API__;
     if (cur && typeof cur.replay === 'function') {
       try { cur.replay(); return; } catch (e) {}
@@ -312,7 +320,6 @@ function clientScript(mode, clearPrefs) {
       showError('');
       if (submitBtn) submitBtn.disabled = true;
       startSplash();
-      startPolling();
       var body = new URLSearchParams();
       body.set('account', account ? account.value : '');
       body.set('password', password ? password.value : '');
@@ -334,6 +341,7 @@ function clientScript(mode, clearPrefs) {
           nextPrefs.remember = true;
         }
         writePrefs(nextPrefs);
+        startPolling();
       }).catch(function(){
         awaitingLogin = false;
         failLogin('无法连接本机登录服务，请重新提交。');
