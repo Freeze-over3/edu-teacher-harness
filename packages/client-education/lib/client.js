@@ -13784,6 +13784,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   const [editingId, setEditingId] = React.useState("");
   const [pendingDelete, setPendingDelete] = React.useState(null);
   const [scopeDraft, setScopeDraft] = React.useState({});
+  const [scopeSaving, setScopeSaving] = React.useState(false);
   const [defaultApps, setDefaultApps] = React.useState({});
   const sizeRef = React.useRef({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
   // 尺寸放在 ref 里：排队的动画帧要用最新尺寸，不能用旧一轮渲染的闭包
@@ -14103,13 +14104,22 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     setScopeDraft((prev) => ({ ...prev, [item.id]: (item.template_elements || []).slice() }));
     setEditingId(item.id);
   };
-  const toggleScope = async (item, key) => {
+  const toggleScope = (item, key) => {
     const current = scopeDraft[item.id] || (item.template_elements || []);
     const next = current.indexOf(key) >= 0 ? current.filter((k) => k !== key) : current.concat([key]);
     setScopeDraft((prev) => ({ ...prev, [item.id]: next }));
-    if (!onScopeChange) return;
-    const ok = await onScopeChange(item, next);
-    if (!ok) setScopeDraft((prev) => ({ ...prev, [item.id]: current }));
+  };
+  const confirmScope = async (item) => {
+    if (scopeSaving) return;
+    setScopeSaving(true);
+    try {
+      const elements = scopeDraft[item.id] || (item.template_elements || []);
+      if (onScopeChange) {
+        const ok = await onScopeChange(item, elements);
+        if (!ok) return;
+      }
+      setEditingId("");
+    } finally { setScopeSaving(false); }
   };
 
   const renderTags = (item) => {
@@ -14158,10 +14168,10 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
             h("div", { className: "edu-rcf-edit-title" }, "保存模板元素"),
             RECENT_ELEMENT_COLS.map(([key, label]) => h("label", { key: key, className: "edu-rcf-edit-opt" },
               h("input", { type: "checkbox", checked: elements.indexOf(key) >= 0, onChange: () => toggleScope(item, key) }),
-              label + (elements.indexOf(key) >= 0 ? "（已保存）" : "（未保存）"))),
+              label)),
             h("div", { className: "edu-rcf-edit-actions" },
               h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", "data-rcf-delete-trigger": "true", onClick: (event) => confirmDelete(item, event) }, "删除"),
-              h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setEditingId("") }, "返回"))) : null)));
+              h("button", { type: "button", className: "edu-rcf-mini-btn is-primary", disabled: scopeSaving, onClick: () => confirmScope(item) }, scopeSaving ? "保存中…" : "确认"))) : null)));
   };
 
   if (!sorted.length) return h("p", { className: "edu-meta edu-rcf-empty" }, "没有符合筛选的文件");
