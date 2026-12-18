@@ -13765,6 +13765,11 @@ const RECENT_CARDS_CSS = [
 ".edu-rcf-fade{position:absolute;top:0;bottom:16px;width:52px;pointer-events:none;z-index:5}",
 ".edu-rcf-fade.is-left{left:0;background:linear-gradient(90deg,#fff 12%,rgba(255,255,255,0))}",
 ".edu-rcf-fade.is-right{right:0;background:linear-gradient(270deg,#fff 12%,rgba(255,255,255,0))}",
+".edu-rcf-delete-menu{position:fixed;z-index:120;width:240px;max-width:calc(100vw - 16px);padding:12px;border-radius:14px;border:1px solid #e6e5df;background:#fff;box-shadow:0 18px 40px -20px rgba(20,25,35,.45),0 2px 8px rgba(20,25,35,.08);box-sizing:border-box;cursor:default;font-family:inherit}",
+".edu-rcf-delete-menu-text{margin:0 0 10px;font-size:12px;line-height:1.6;color:#3f3f3c;word-break:break-word}",
+".edu-rcf-delete-menu-actions{display:flex;justify-content:flex-end;gap:6px}",
+".edu-rcf-mini-btn.is-primary{background:#171717;border-color:#171717;color:#fff}",
+".edu-rcf-mini-btn.is-primary:hover{background:#000;border-color:#000;color:#fff}",
 ".edu-rcf-empty{padding:18px 4px}",
 ].join("");
 
@@ -13776,10 +13781,10 @@ function recentLessonKind(item) {
 }
 function recentLessonGlyph(kind) { return kind === "courseware" ? "课" : kind === "draft" ? "稿" : "案"; }
 function recentLessonHasCourseware(item) { return recentLessonTypeList(item).indexOf("课件") >= 0; }
-function recentLessonTime(item) { return String((item && item.updated_at) || "").replace("T", " ").slice(0, 16); }
+function recentLessonTime(item) { return String((item && (item.output_generated_at || item.created_at)) || "").slice(0, 10); }
 function recentLessonStatusLabel(item) {
   if (recentIsDraft(item.status)) return "未完成草稿";
-  if (item.status === "archived") return "已归档";
+  if (item.status === "archived") return "已生成";
   return CO_CREATE_LESSON_STATUS[item.status] || item.status || "";
 }
 
@@ -13811,13 +13816,15 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   // 虚拟焦点（可为小数）：卡片沿弧形轨道移动的唯一依据（不做原生平移，避免与弧线位置互相拉扯）
   const focusRef = React.useRef(0);
   const [editingId, setEditingId] = React.useState("");
+  const [pendingDelete, setPendingDelete] = React.useState(null);
   const [scopeDraft, setScopeDraft] = React.useState({});
+  const [scopeSaving, setScopeSaving] = React.useState(false);
   const [defaultApps, setDefaultApps] = React.useState({});
   const sizeRef = React.useRef({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
   // 尺寸放在 ref 里：排队的动画帧要用最新尺寸，不能用旧一轮渲染的闭包
   const [size, setSize] = React.useState({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
   sizeRef.current = size;
-  const timeKey = (item) => String(item.updated_at || "");
+  const timeKey = (item) => String((item && (item.output_generated_at || item.created_at)) || "");
   const source = (items || []).slice();
   const sorted = source.filter((item) => recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a)))
     .concat(source.filter((item) => !recentIsDraft(item.status)).sort((a, b) => timeKey(b).localeCompare(timeKey(a))));
@@ -13829,6 +13836,25 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     api("GET", "/edu/api/default-apps?exts=.docx,.html").then((data) => { if (alive) setDefaultApps(data || {}); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  React.useEffect(() => {
+    if (!pendingDelete) return undefined;
+    const isInsideMenu = (target) => !!(target && target.closest && target.closest(".edu-rcf-delete-menu"));
+    const isTrigger = (target) => !!(target && target.closest && target.closest("[data-rcf-delete-trigger]"));
+    const onClickCapture = (event) => {
+      if (isInsideMenu(event.target) || isTrigger(event.target)) return;
+      event.stopPropagation();
+      event.preventDefault();
+      setPendingDelete(null);
+    };
+    const onKeyDown = (event) => { if (event.key === "Escape") setPendingDelete(null); };
+    document.addEventListener("click", onClickCapture, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("click", onClickCapture, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [pendingDelete]);
 
   const count = sorted.length;
   const clampFocus = (value) => {
@@ -14081,12 +14107,28 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   };
 
 
-  const confirmDelete = (item) => {
+  const deleteTip = (item) => {
     const topic = item.topic || "未命名课题";
-    const tip = recentIsDraft(item.status)
+    return recentIsDraft(item.status)
       ? ("删除草稿「" + topic + "」？它的全部内容与产物文件会一并删除，不可恢复。")
       : ("删除「" + topic + "」？这条备课记录与已生成的文件（Word / HTML）会一并删除，不可恢复。");
-    if (!window.confirm(tip)) return;
+  };
+  const confirmDelete = (item, event) => {
+    hoverRef.current = -1;
+    schedule();
+    const anchor = event && event.currentTarget && event.currentTarget.getBoundingClientRect ? event.currentTarget.getBoundingClientRect() : null;
+    const width = 240;
+    const height = 148;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    let left = anchor ? anchor.right - width : (vw - width) / 2;
+    let top = anchor ? anchor.bottom + 8 : (vh - height) / 2;
+    left = Math.max(8, Math.min(left, Math.max(8, vw - width - 8)));
+    if (top + height > vh - 8) top = anchor ? Math.max(8, anchor.top - height - 8) : Math.max(8, vh - height - 8);
+    setPendingDelete({ item: item, x: Math.round(left), y: Math.round(top) });
+  };
+  const reallyDelete = (item) => {
+    setPendingDelete(null);
     setEditingId("");
     if (onDelete) onDelete(item);
   };
@@ -14096,13 +14138,22 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     setScopeDraft((prev) => ({ ...prev, [item.id]: (item.template_elements || []).slice() }));
     setEditingId(item.id);
   };
-  const toggleScope = async (item, key) => {
+  const toggleScope = (item, key) => {
     const current = scopeDraft[item.id] || (item.template_elements || []);
     const next = current.indexOf(key) >= 0 ? current.filter((k) => k !== key) : current.concat([key]);
     setScopeDraft((prev) => ({ ...prev, [item.id]: next }));
-    if (!onScopeChange) return;
-    const ok = await onScopeChange(item, next);
-    if (!ok) setScopeDraft((prev) => ({ ...prev, [item.id]: current }));
+  };
+  const confirmScope = async (item) => {
+    if (scopeSaving) return;
+    setScopeSaving(true);
+    try {
+      const elements = scopeDraft[item.id] || (item.template_elements || []);
+      if (onScopeChange) {
+        const ok = await onScopeChange(item, elements);
+        if (!ok) return;
+      }
+      setEditingId("");
+    } finally { setScopeSaving(false); }
   };
 
   const renderTags = (item) => {
@@ -14146,15 +14197,15 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
             h("div", { className: "edu-rcf-elrow" }, renderElementChips(item, elements))),
           h("div", { className: "edu-rcf-actions" },
             openable ? h("button", { type: "button", className: "edu-rcf-open", "data-edu-tip": openTitle, "aria-label": openTitle, onClick: (event) => { event.stopPropagation(); if (onOpenFile) onOpenFile(item); } }, appInfo.icon ? h("img", { src: appInfo.icon, alt: "", "aria-hidden": "true" }) : recentOpenIcon(hasCourseware ? "courseware" : "lesson")) : null,
-            h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), "data-edu-tip": isDraft ? "删除草稿" : "编辑保存状态", "aria-label": isDraft ? "删除草稿" : "编辑保存状态", onClick: (event) => { event.stopPropagation(); if (isDraft) confirmDelete(item); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
+            h("button", { type: "button", className: "edu-rcf-edit" + (isDraft ? " is-danger" : ""), "data-edu-tip": isDraft ? "删除草稿" : "编辑保存状态", "aria-label": isDraft ? "删除草稿" : "编辑保存状态", "data-rcf-delete-trigger": isDraft ? "true" : undefined, onClick: (event) => { event.stopPropagation(); if (isDraft) confirmDelete(item, event); else openEdit(item); } }, isDraft ? "删除" : "编辑")),
           editing ? h("div", { className: "edu-rcf-edit-panel", onClick: (event) => event.stopPropagation() },
             h("div", { className: "edu-rcf-edit-title" }, "保存模板元素"),
             RECENT_ELEMENT_COLS.map(([key, label]) => h("label", { key: key, className: "edu-rcf-edit-opt" },
               h("input", { type: "checkbox", checked: elements.indexOf(key) >= 0, onChange: () => toggleScope(item, key) }),
-              label + (elements.indexOf(key) >= 0 ? "（已保存）" : "（未保存）"))),
+              label)),
             h("div", { className: "edu-rcf-edit-actions" },
-              h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", onClick: () => confirmDelete(item) }, "删除"),
-              h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setEditingId("") }, "返回"))) : null)));
+              h("button", { type: "button", className: "edu-rcf-mini-btn is-danger", "data-rcf-delete-trigger": "true", onClick: (event) => confirmDelete(item, event) }, "删除"),
+              h("button", { type: "button", className: "edu-rcf-mini-btn is-primary", disabled: scopeSaving, onClick: () => confirmScope(item) }, scopeSaving ? "保存中…" : "确认"))) : null)));
   };
 
   if (!sorted.length) return h("p", { className: "edu-meta edu-rcf-empty" }, "没有符合筛选的文件");
@@ -14165,12 +14216,21 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     "--rcf-cover": size.cover + "px",
     "--rcf-stage": size.stage + "px",
   };
-  return h("div", { className: "edu-rcf", ref: wrapRef, style: wrapStyle },
-    h("style", null, RECENT_CARDS_CSS),
-    h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onPointerLeave: onPointerLeaveStage },
-      sorted.map(renderCard)),
-    h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
-    h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }));
+  const deleteMenu = pendingDelete ? ReactDOM.createPortal(
+    h("div", { className: "edu-rcf-delete-menu", role: "dialog", "aria-label": "删除确认", style: { left: pendingDelete.x + "px", top: pendingDelete.y + "px" }, onClick: (event) => event.stopPropagation() },
+      h("div", { className: "edu-rcf-delete-menu-text" }, deleteTip(pendingDelete.item)),
+      h("div", { className: "edu-rcf-delete-menu-actions" },
+        h("button", { type: "button", className: "edu-rcf-mini-btn", onClick: () => setPendingDelete(null) }, "取消"),
+        h("button", { type: "button", className: "edu-rcf-mini-btn is-primary", onClick: () => reallyDelete(pendingDelete.item) }, "确认删除"))),
+    document.body) : null;
+  return h(React.Fragment, null,
+    h("div", { className: "edu-rcf", ref: wrapRef, style: wrapStyle },
+      h("style", null, RECENT_CARDS_CSS),
+      h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onPointerLeave: onPointerLeaveStage },
+        sorted.map(renderCard)),
+      h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
+      h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" })),
+    deleteMenu);
 }
 
 function LessonCocreateTab() {
@@ -14207,8 +14267,6 @@ function LessonCocreateTab() {
 			const [boardTab, setBoardTab] = React.useState("board");
 			const [selected, setSelected] = React.useState(3);
 			const [answerDrafts, setAnswerDrafts] = React.useState({});
-			const [feedbackText, setFeedbackText] = React.useState("");
-			const [analysis, setAnalysis] = React.useState(null);
 			const [rationale, setRationale] = React.useState("");
 			const [skipReason, setSkipReason] = React.useState("");
 			const [reflection, setReflection] = React.useState("");
@@ -14310,7 +14368,6 @@ function LessonCocreateTab() {
 					setState(next);
 					setSelected(Math.max(3, Number(next.meta && next.meta.current_section) || 3));
 					setQuestionCursor({});
-					setAnalysis(null);
 				} catch (failure) { notify(failure.message || "读取备课记录失败", "error"); }
 				finally { endTask("load"); }
 			};
@@ -14455,7 +14512,7 @@ const answer = async (sectionId, questionId, text) => {
 				const value = String(text || "").trim();
 				if (!value) { notify("先写一个回答，或点一个选项", "error"); return; }
 				const next = await call("POST", "/answers", { question_id: questionId, answer: value });
-				if (next) { setAnswerDrafts((current) => { const copy = { ...current }; delete copy[questionId]; return copy; }); setQuestionCursor((current) => ({ ...current, [sectionId]: (Number(current[sectionId]) || 0) + 1 })); setAnalysis(null); }
+				if (next) { setAnswerDrafts((current) => { const copy = { ...current }; delete copy[questionId]; return copy; }); setQuestionCursor((current) => ({ ...current, [sectionId]: (Number(current[sectionId]) || 0) + 1 })); }
 			};
 			const draft = async () => { if (state) await call("POST", "/sections/" + selected + "/draft", { use_ai: true }); };
 			const savePreset = async (key) => {
@@ -14463,15 +14520,16 @@ const answer = async (sectionId, questionId, text) => {
 				const next = await call("PATCH", "/presets", { key, value });
 				if (next) setPresetDraft((current) => { const copy = { ...current }; delete copy[key]; return copy; });
 			};
-			const saveBlock = async (blockId) => {
+			const saveAndPolishBlock = async (blockId) => {
 				if (!editingText.trim()) { notify("改动不能为空", "error"); return; }
-				const next = await call("PATCH", "/sections/" + selected + "/draft", { blocks: [{ id: blockId, text: editingText }] });
-				if (next) { setEditingBlock(""); setEditingText(""); }
-			};
-			const feedback = async (action = "revise") => {
-				if (!state) return;
-				const result = await call("POST", "/sections/" + selected + "/feedback", { text: feedbackText, action, use_ai: true });
-				if (result) { setAnalysis(result.analysis || null); setFeedbackText(""); }
+				beginTask("block-polish");
+				try {
+					const next = await call("POST", "/sections/" + selected + "/draft/polish", { block_id: blockId, text: editingText });
+					if (!next) return;
+					setEditingBlock(""); setEditingText("");
+					const applied = !!(next.polish && next.polish.applied);
+					notify(applied ? "已保存并润色" : "已保存；AI 润色暂不可用，已保留手改内容", applied ? "info" : "error");
+				} finally { endTask("block-polish"); }
 			};
 			const confirm = async () => { await call("POST", "/sections/" + selected + "/confirm", { rationale }); };
 			const skip = async () => {
@@ -14921,7 +14979,7 @@ notice ? h("div", { className: "edu-notice-toast", role: "status", "data-tone": 
 						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "10px", width: "100%", minHeight: "38px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
 					recent.data && recent.data.items && recent.data.items.length ? h("div", { className: "edu-card", style: { marginTop: "14px" } },
   h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
-    h("h3", { style: { margin: 0 } }, "最近备课"),
+    h("h3", { style: { margin: 0 } }, "备课历史"),
     h("div", { className: "edu-segment edu-file-filter" }, CO_CREATE_FILE_FILTERS.map(([key, label]) =>
       h("button", { key, type: "button", className: fileFilter === key ? "on" : "", onClick: () => setFileFilter(key) }, label)))),
   h(RecentLessonCarousel, {
@@ -15112,21 +15170,12 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 								editingBlock === block.id ? h("div", null,
 									h("textarea", { className: "edu-input", style: { width: "100%", minHeight: "64px" }, value: editingText, onChange: (event) => setEditingText(event.target.value) }),
 									h("div", { className: "edu-row", style: { marginTop: "6px" } },
-										h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", onClick: () => saveBlock(block.id) }, "保存并加锁"),
+										h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !editingText.trim(), onClick: () => saveAndPolishBlock(block.id) }, isPending("block-polish") ? "润色中…" : "保存并润色"),
 										h("button", { className: "edu-btn edu-btn-sm", onClick: () => { setEditingBlock(""); setEditingText(""); } }, "取消"))) :
 									h("div", { style: { display: "flex", alignItems: "flex-start", gap: "8px" } },
-										h("span", { style: { flex: "1 1 auto" } }, cleanGeneratedText(block.text), block.locked ? h("span", { className: "edu-tag", style: { marginLeft: "6px" } }, "已锁定") : null),
+										h("span", { style: { flex: "1 1 auto" } }, cleanGeneratedText(block.text)),
 										sectionDone ? null : h("button", { className: "edu-btn edu-btn-sm", style: { flex: "0 0 auto" }, onClick: () => { setEditingBlock(block.id); setEditingText(block.text || ""); } }, "改这句")),
 								null))) : null,
-						section.draft && !sectionDone ? h("div", { style: { marginTop: "12px" } },
-							h("div", { className: "edu-row" },
-								h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "哪里不对？写一句反馈", value: feedbackText, onChange: (event) => setFeedbackText(event.target.value) }),
-								h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => feedback("revise") }, "提交反馈")),
-							analysis ? h("div", { className: "edu-cocreate-analysis" },
-								h("p", null, analysis.understood),
-								h("p", null, "我认为好的：" + (analysis.good || []).join("；")),
-								h("p", null, "风险：" + (analysis.risk || []).join("；")),
-								h("p", null, "可选改法：" + (analysis.options || []).map((item) => item.text + "（收益：" + item.benefit + "；代价：" + item.cost + "）").join("；"))) : null) : null,
 						(isFinalSection ? (stage === "review" || stage === "done" || isSettled) : (stage === "review" || stage === "done")) ? h("div", { className: "edu-cocreate-advance-row", style: { display: "flex", width: "100%", alignItems: "center", justifyContent: "flex-end", paddingRight: "10px", boxSizing: "border-box" } },
 							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", style: { marginLeft: "auto" }, disabled: busy, onClick: isFinalSection ? goFinalGenerate : advance }, isFinalSection ? (isCourseware ? "去生成课件" : "去生成教案") : "进入下一节")) : null,
 						checks.length && isSettled ? h("details", { className: "edu-cocreate-checks" },
