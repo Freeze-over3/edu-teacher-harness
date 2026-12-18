@@ -13777,6 +13777,7 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   // 虚拟焦点（可为小数）：卡片沿弧形轨道移动的唯一依据（不做原生平移，避免与弧线位置互相拉扯）
   const focusRef = React.useRef(0);
   const [editingId, setEditingId] = React.useState("");
+  const [pendingDelete, setPendingDelete] = React.useState(null);
   const [scopeDraft, setScopeDraft] = React.useState({});
   const [defaultApps, setDefaultApps] = React.useState({});
   const sizeRef = React.useRef({ w: RECENT_MAX_W, h: RECENT_MAX_W * 1.4, slot: RECENT_MAX_W - 34, dip: Math.round(RECENT_MAX_W * RECENT_DIP_RATIO), cover: Math.round(RECENT_MAX_W * 1.4 * 0.42), radius: RECENT_MAX_W * RECENT_ARC_RATIO, stage: RECENT_TOP_PAD + RECENT_MAX_W * 1.4 + Math.round(RECENT_MAX_W * RECENT_DIP_RATIO) + RECENT_BOTTOM_PAD });
@@ -13795,6 +13796,13 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     api("GET", "/edu/api/default-apps?exts=.docx,.html").then((data) => { if (alive) setDefaultApps(data || {}); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  React.useEffect(() => {
+    if (!pendingDelete) return undefined;
+    const onKeyDown = (event) => { if (event.key === "Escape") setPendingDelete(null); };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [pendingDelete]);
 
   const count = sorted.length;
   const clampFocus = (value) => {
@@ -14047,12 +14055,19 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
   };
 
 
-  const confirmDelete = (item) => {
+  const deleteTip = (item) => {
     const topic = item.topic || "未命名课题";
-    const tip = recentIsDraft(item.status)
+    return recentIsDraft(item.status)
       ? ("删除草稿「" + topic + "」？它的全部内容与产物文件会一并删除，不可恢复。")
       : ("删除「" + topic + "」？这条备课记录与已生成的文件（Word / HTML）会一并删除，不可恢复。");
-    if (!window.confirm(tip)) return;
+  };
+  const confirmDelete = (item) => {
+    hoverRef.current = -1;
+    schedule();
+    setPendingDelete(item);
+  };
+  const reallyDelete = (item) => {
+    setPendingDelete(null);
     setEditingId("");
     if (onDelete) onDelete(item);
   };
@@ -14131,12 +14146,23 @@ function RecentLessonCarousel({ items, onOpen, onOpenFile, onScopeChange, onDele
     "--rcf-cover": size.cover + "px",
     "--rcf-stage": size.stage + "px",
   };
-  return h("div", { className: "edu-rcf", ref: wrapRef, style: wrapStyle },
-    h("style", null, RECENT_CARDS_CSS),
-    h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onPointerLeave: onPointerLeaveStage },
-      sorted.map(renderCard)),
-    h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
-    h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" }));
+  const deleteDialog = pendingDelete ? ReactDOM.createPortal(
+    h("div", { className: "edu-cocreate-modal-backdrop", onClick: () => setPendingDelete(null) },
+      h("div", { className: "edu-card edu-cocreate-modal", role: "dialog", "aria-modal": "true", "aria-label": "删除确认", onClick: (event) => event.stopPropagation() },
+        h("h3", null, recentIsDraft(pendingDelete.status) ? "删除草稿" : "删除备课记录"),
+        h("p", { className: "edu-meta" }, deleteTip(pendingDelete)),
+        h("div", { className: "edu-row", style: { marginTop: "12px", justifyContent: "flex-end" } },
+          h("button", { type: "button", className: "edu-btn edu-btn-sm", onClick: () => setPendingDelete(null) }, "取消"),
+          h("button", { type: "button", className: "edu-btn edu-btn-sm edu-btn-primary", onClick: () => reallyDelete(pendingDelete) }, "确认删除")))),
+    document.body) : null;
+  return h(React.Fragment, null,
+    h("div", { className: "edu-rcf", ref: wrapRef, style: wrapStyle },
+      h("style", null, RECENT_CARDS_CSS),
+      h("div", { className: "edu-rcf-stage", ref: stageRef, onPointerDown: onPointerDown, onPointerMove: onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onPointerLeave: onPointerLeaveStage },
+        sorted.map(renderCard)),
+      h("div", { className: "edu-rcf-fade is-left", "aria-hidden": "true" }),
+      h("div", { className: "edu-rcf-fade is-right", "aria-hidden": "true" })),
+    deleteDialog);
 }
 
 function LessonCocreateTab() {
@@ -14173,8 +14199,6 @@ function LessonCocreateTab() {
 			const [boardTab, setBoardTab] = React.useState("board");
 			const [selected, setSelected] = React.useState(3);
 			const [answerDrafts, setAnswerDrafts] = React.useState({});
-			const [feedbackText, setFeedbackText] = React.useState("");
-			const [analysis, setAnalysis] = React.useState(null);
 			const [rationale, setRationale] = React.useState("");
 			const [skipReason, setSkipReason] = React.useState("");
 			const [reflection, setReflection] = React.useState("");
@@ -14276,7 +14300,6 @@ function LessonCocreateTab() {
 					setState(next);
 					setSelected(Math.max(3, Number(next.meta && next.meta.current_section) || 3));
 					setQuestionCursor({});
-					setAnalysis(null);
 				} catch (failure) { notify(failure.message || "读取备课记录失败", "error"); }
 				finally { endTask("load"); }
 			};
@@ -14421,7 +14444,7 @@ const answer = async (sectionId, questionId, text) => {
 				const value = String(text || "").trim();
 				if (!value) { notify("先写一个回答，或点一个选项", "error"); return; }
 				const next = await call("POST", "/answers", { question_id: questionId, answer: value });
-				if (next) { setAnswerDrafts((current) => { const copy = { ...current }; delete copy[questionId]; return copy; }); setQuestionCursor((current) => ({ ...current, [sectionId]: (Number(current[sectionId]) || 0) + 1 })); setAnalysis(null); }
+				if (next) { setAnswerDrafts((current) => { const copy = { ...current }; delete copy[questionId]; return copy; }); setQuestionCursor((current) => ({ ...current, [sectionId]: (Number(current[sectionId]) || 0) + 1 })); }
 			};
 			const draft = async () => { if (state) await call("POST", "/sections/" + selected + "/draft", { use_ai: true }); };
 			const savePreset = async (key) => {
@@ -14434,10 +14457,16 @@ const answer = async (sectionId, questionId, text) => {
 				const next = await call("PATCH", "/sections/" + selected + "/draft", { blocks: [{ id: blockId, text: editingText }] });
 				if (next) { setEditingBlock(""); setEditingText(""); }
 			};
-			const feedback = async (action = "revise") => {
-				if (!state) return;
-				const result = await call("POST", "/sections/" + selected + "/feedback", { text: feedbackText, action, use_ai: true });
-				if (result) { setAnalysis(result.analysis || null); setFeedbackText(""); }
+			const saveAndPolishBlock = async (blockId) => {
+				if (!editingText.trim()) { notify("改动不能为空", "error"); return; }
+				beginTask("block-polish");
+				try {
+					const next = await call("POST", "/sections/" + selected + "/draft/polish", { block_id: blockId, text: editingText });
+					if (!next) return;
+					setEditingBlock(""); setEditingText("");
+					const applied = !!(next.polish && next.polish.applied);
+					notify(applied ? "已保存并润色" : "已保存；AI 润色暂不可用，已保留手改内容", applied ? "info" : "error");
+				} finally { endTask("block-polish"); }
 			};
 			const confirm = async () => { await call("POST", "/sections/" + selected + "/confirm", { rationale }); };
 			const skip = async () => {
@@ -14887,7 +14916,7 @@ notice ? h("div", { className: "edu-notice-toast", role: "status", "data-tone": 
 						h("button", { className: "edu-btn edu-btn-primary", style: { marginTop: "10px", width: "100%", minHeight: "38px" }, disabled: busy || !setup.topic.trim() || !setup.class_id, onClick: create }, busy ? "创建中…" : !setup.topic.trim() ? "先填课题" : "开始备课")),
 					recent.data && recent.data.items && recent.data.items.length ? h("div", { className: "edu-card", style: { marginTop: "14px" } },
   h("div", { className: "edu-row", style: { justifyContent: "space-between", alignItems: "center" } },
-    h("h3", { style: { margin: 0 } }, "最近备课"),
+    h("h3", { style: { margin: 0 } }, "备课历史"),
     h("div", { className: "edu-segment edu-file-filter" }, CO_CREATE_FILE_FILTERS.map(([key, label]) =>
       h("button", { key, type: "button", className: fileFilter === key ? "on" : "", onClick: () => setFileFilter(key) }, label)))),
   h(RecentLessonCarousel, {
@@ -15078,21 +15107,13 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 								editingBlock === block.id ? h("div", null,
 									h("textarea", { className: "edu-input", style: { width: "100%", minHeight: "64px" }, value: editingText, onChange: (event) => setEditingText(event.target.value) }),
 									h("div", { className: "edu-row", style: { marginTop: "6px" } },
-										h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", onClick: () => saveBlock(block.id) }, "保存并加锁"),
+										h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !editingText.trim(), onClick: () => saveAndPolishBlock(block.id) }, isPending("block-polish") ? "润色中…" : "保存并润色"),
+										h("button", { className: "edu-btn edu-btn-sm", disabled: busy || !editingText.trim(), onClick: () => saveBlock(block.id) }, "保存并加锁"),
 										h("button", { className: "edu-btn edu-btn-sm", onClick: () => { setEditingBlock(""); setEditingText(""); } }, "取消"))) :
 									h("div", { style: { display: "flex", alignItems: "flex-start", gap: "8px" } },
 										h("span", { style: { flex: "1 1 auto" } }, cleanGeneratedText(block.text), block.locked ? h("span", { className: "edu-tag", style: { marginLeft: "6px" } }, "已锁定") : null),
 										sectionDone ? null : h("button", { className: "edu-btn edu-btn-sm", style: { flex: "0 0 auto" }, onClick: () => { setEditingBlock(block.id); setEditingText(block.text || ""); } }, "改这句")),
 								null))) : null,
-						section.draft && !sectionDone ? h("div", { style: { marginTop: "12px" } },
-							h("div", { className: "edu-row" },
-								h("input", { className: "edu-input", style: { flex: "1 1 220px" }, placeholder: "哪里不对？写一句反馈", value: feedbackText, onChange: (event) => setFeedbackText(event.target.value) }),
-								h("button", { className: "edu-btn edu-btn-sm", disabled: busy, onClick: () => feedback("revise") }, "提交反馈")),
-							analysis ? h("div", { className: "edu-cocreate-analysis" },
-								h("p", null, analysis.understood),
-								h("p", null, "我认为好的：" + (analysis.good || []).join("；")),
-								h("p", null, "风险：" + (analysis.risk || []).join("；")),
-								h("p", null, "可选改法：" + (analysis.options || []).map((item) => item.text + "（收益：" + item.benefit + "；代价：" + item.cost + "）").join("；"))) : null) : null,
 						(isFinalSection ? (stage === "review" || stage === "done" || isSettled) : (stage === "review" || stage === "done")) ? h("div", { className: "edu-cocreate-advance-row", style: { display: "flex", width: "100%", alignItems: "center", justifyContent: "flex-end", paddingRight: "10px", boxSizing: "border-box" } },
 							h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", style: { marginLeft: "auto" }, disabled: busy, onClick: isFinalSection ? goFinalGenerate : advance }, isFinalSection ? (isCourseware ? "去生成课件" : "去生成教案") : "进入下一节")) : null,
 						checks.length && isSettled ? h("details", { className: "edu-cocreate-checks" },

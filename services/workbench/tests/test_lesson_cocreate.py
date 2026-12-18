@@ -460,6 +460,42 @@ def test_archive_scope_can_remove_template_element(client):
     assert item["reflection_saved"] is True
 
 
+def _answer_first(client, state):
+    question = next(item for item in state["sections"] if item["id"] == 3)["questions"][0]
+    answered = client.post("/api/lesson-cocreate/" + state["id"] + "/answers", json={
+        "question_id": question["id"], "answer": "承接前课的字词梳理，承担第一次方法迁移。", "expected_revision": state["revision"],
+    })
+    assert answered.status_code == 200, answered.text
+    return answered.json()
+
+
+def test_draft_block_can_be_saved_and_polished(client):
+    state = _answer_first(client, _create(client))
+    drafted = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/3/draft", json={"expected_revision": state["revision"]}).json()
+    section = next(item for item in drafted["sections"] if item["id"] == 3)
+    block = section["draft"]["blocks"][0]
+    polished = client.post("/api/lesson-cocreate/" + drafted["id"] + "/sections/3/draft/polish", json={
+        "block_id": block["id"], "text": "学生独处时动脑 我讲多了", "expected_revision": drafted["revision"],
+    })
+    assert polished.status_code == 200, polished.text
+    body = polished.json()
+    assert body["polish"]["applied"] is True
+    changed = next(item for item in body["sections"] if item["id"] == 3)
+    saved = next(item for item in changed["draft"]["blocks"] if item["id"] == block["id"])
+    assert saved["locked"] is True
+    assert saved["text"] == "学生独处时动脑；我讲多了；明天先删一段讲解。"
+
+
+def test_draft_block_polish_requires_existing_block(client):
+    state = _answer_first(client, _create(client))
+    drafted = client.post("/api/lesson-cocreate/" + state["id"] + "/sections/3/draft", json={"expected_revision": state["revision"]}).json()
+    missing = client.post("/api/lesson-cocreate/" + drafted["id"] + "/sections/3/draft/polish", json={
+        "block_id": "b404", "text": "手改一句话", "expected_revision": drafted["revision"],
+    })
+    assert missing.status_code == 400
+    assert missing.json()["error"]["code"] == "block_not_found"
+
+
 def test_reflection_can_be_polished_from_keywords(client):
     state = _create(client)
     polished = client.post("/api/lesson-cocreate/" + state["id"] + "/reflection/polish", json={

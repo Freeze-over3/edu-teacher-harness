@@ -1942,6 +1942,54 @@ def edit_draft(db: Database, lesson_id: str, sid: int, blocks: list[dict], expec
     return _persist(db, state, expected_revision)
 
 
+def save_and_polish_block(db: Database, lesson_id: str, sid: int, block_id: str, text: str, expected_revision: int | None = None, settings: Settings | None = None) -> dict:
+    """教师手改一段后：保存并加锁，再让 AI 只润色这一段；AI 不可用时保留手改原文。"""
+    state = load_lesson(db, lesson_id)
+    _guard_not_generating(state)
+    section = _section_by_id(state, sid)
+    draft = section.get("draft") or {}
+    blocks = draft.get("blocks") or []
+    if not blocks:
+        raise BadRequest("还没有初稿可编辑", code="draft_required")
+    raw = _text(text, 2000)
+    if not raw:
+        raise BadRequest("改动不能为空", code="empty_block")
+    target = next((item for item in blocks if str(item.get("id")) == str(block_id or "")), None)
+    if target is None:
+        raise BadRequest("没有找到要润色的这一段", code="block_not_found")
+    polished = raw
+    applied = False
+    if settings is not None:
+        try:
+            meta = state.get("meta") or {}
+            prompt = (
+                "课题：%s\n学科：%s\n年级：%s\n所在环节：%s\n教师手改后的这一段：\n%s\n"
+                "请只润色上面这一段教案表述：保留教师手改后的全部意思、课堂事实与步骤，不增删内容，不编造；"
+                "让语句更通顺、更适合教案阅读；直接输出润色后的这一段，不要标题、序号、引号或解释。"
+            ) % (
+                str(meta.get("topic") or ""),
+                str(meta.get("subject") or ""),
+                str(meta.get("grade") or ""),
+                str(section.get("name") or ""),
+                raw,
+            )
+            result = _llm_text(settings, "你是教案润色助手，只做通顺化与书面化，保留教师原意和课堂事实，不扩写、不删减、不编造。", prompt, 900).strip()
+            if result:
+                candidate = _text(result, 2000)
+                if candidate:
+                    polished = candidate
+                    applied = polished != raw
+        except Exception:
+            applied = False
+    target["text"] = polished
+    target["locked"] = True
+    section["status"] = "reviewing"
+    _append_chat(state, "teacher", "edit", "教师手改并润色 1 段，已加锁；后续重生成不会覆盖。" if applied else "教师手改 1 段，已加锁；后续重生成不会覆盖。")
+    _append_event(state, "draft_polished" if applied else "draft_edited", {"section_id": sid, "blocks": 1, "polished": applied})
+    saved = _persist(db, state, expected_revision)
+    return {"lesson": saved, "polish": {"applied": applied, "text": polished}}
+
+
 def analyze_feedback(db: Database, lesson_id: str, sid: int, feedback: str, action: str = "revise", expected_revision: int | None = None, settings: Settings | None = None, use_ai: bool = False) -> dict:
     state = load_lesson(db, lesson_id)
     _guard_not_generating(state)
