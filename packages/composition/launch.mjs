@@ -320,6 +320,7 @@ async function uiSignIn(resume = false) {
       }
       submitting = true
       loginError = ''
+      webUrl = ''
       const chunks = []
       try {
         for await (const chunk of req) chunks.push(chunk)

@@ -39,7 +39,7 @@ const DEFAULTS = {
   enabled: true,
   mode: 'session',            // always | session | daily
   theme: 'light',             // light | dark
-  speed: 1.35,
+  speed: 1,
   requireInteraction: false,
   allowSkip: true,
   sound: false,                // 界面音效（WebAudio 合成，无音频文件）

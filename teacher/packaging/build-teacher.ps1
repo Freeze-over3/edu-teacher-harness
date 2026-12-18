@@ -24,7 +24,8 @@
 
 [CmdletBinding()]
 param(
-    [string]$CenterUrl = 'http://47.103.32.230:8800'
+    [string]$CenterUrl = 'http://47.103.32.230:8800',
+    [switch]$SyncOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -401,6 +402,17 @@ function New-VersionFile {
     Write-Utf8NoBom -Path $Path -Content (($lines -join "`n") + "`n")
 }
 
+if ($SyncOnly) {
+    Write-Step '同步源代码到 dist\teacher'
+    if (-not (Test-Path -LiteralPath $dist)) {
+        Fail 'dist\teacher 不存在，请先执行完整打包：powershell -NoProfile -File teacher\packaging\build-teacher.ps1'
+    }
+    & node (Join-Path $root 'scripts\sync-dist.mjs')
+    if ($LASTEXITCODE -ne 0) { Fail '同步 dist\teacher 失败。' }
+    Write-Host '同步完成。' -ForegroundColor Green
+    exit 0
+}
+
 try {
     Write-Step '检查构建输入'
     $composition = Join-Path $root 'packages\composition'
@@ -589,6 +601,10 @@ if ($LASTEXITCODE -ne 0) { Fail 'scripts\patch-branding.mjs 失败' }
             Fail "产物缺少文件：$relative"
         }
     }
+
+    Write-Step '校验 dist\teacher 与源码同步'
+    & node (Join-Path $root 'scripts\sync-dist.mjs') --check
+    if ($LASTEXITCODE -ne 0) { Fail 'dist\teacher 与源码不一致，请检查同步结果。' }
 
     # 教师端不开放创造模式：移除上游 cordis Agent 预设层。
 $cordisPreset = Join-Path $dist 'packages\composition\node_modules\@deepseek-ai\dsh-web-app\presets\cordis.patch.yml'
