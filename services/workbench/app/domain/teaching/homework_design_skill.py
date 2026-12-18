@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.core.errors import AppError, BadRequest
+from app.domain.homework_bank_queries import scope_topics
 from .homework_submission_mode import submission_mode
 
 
@@ -145,7 +146,7 @@ def scope_terms(scope, grade, subject):
             s=s.replace(alias,"")
     s = re.sub(r"本周末|周末|寒假|暑假|假期|放学后|课后|随堂|课内|课堂|工作日|单元复习|错题订正|实践拓展|新授巩固|新授|预习|本次|今天|今日", "", s)
     s = re.sub(r"(?:基础|日常|本周|单元|综合|巩固|复习|练习|作业|训练|检测|拓展)+$", "", s.strip())
-    return [t for t in re.split(r"[\s,，、;；·：:]+",s) if t]
+    return [t for topic in scope_topics(s, subject) for t in re.split(r"[\s,，、;；·：:]+",topic) if t]
 
 
 def content_terms(text, grade, subject, *, title=False):

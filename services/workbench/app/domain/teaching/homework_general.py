@@ -6,7 +6,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from app.core.errors import BadRequest
-from app.domain.homework_bank_queries import browse_page
+from app.domain.homework_bank_queries import browse_item, browse_page, browse_query
 from .homework_design_skill import _grade, ALIASES
 
 PATH = Path(__file__).resolve().parents[5] / "题库" / "通用题库.sqlite"
@@ -20,12 +20,20 @@ def connect():
         with closing(sqlite3.connect(PATH.as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
             conn.row_factory = sqlite3.Row
             yield conn
-    except sqlite3.DatabaseError as exc:
+    except (sqlite3.DatabaseError, json.JSONDecodeError) as exc:
         raise BadRequest("通用题库无法读取，请核对数据库版本或重新安装。") from exc
 
 
 def grade_label(value):
     return "一二三四五六七八九"[_grade(value) - 1] + "年级" if value else ""
+
+
+def _public_item(item, subject):
+    item["pool"] = "general"
+    item.pop("source", None)
+    if subject:
+        item["subject"] = subject
+    return item
 
 
 def candidates(subject, grade):
@@ -38,7 +46,7 @@ def candidates(subject, grade):
         values.append(label)
     with connect() as db:
         for row in db.execute(sql + " ORDER BY random()", values):
-            yield {**json.loads(row["question"]), "subject":subject, "grade":grade or row["grade"]}
+            yield _public_item({**json.loads(row["question"]), "grade": grade or row["grade"]}, subject)
 
 
 class Reader:
@@ -62,10 +70,27 @@ def browse(query):
     with connect() as conn:
         page = browse_page(Reader(conn), "questions", "1=1", (), **params)
     page["grades"].sort(key=_grade)
-    if subject:
-        for item in page["items"]:
-            item["subject"] = subject
+    page["items"] = [_public_item(q, subject) for q in page["items"]]
     return page
+
+
+def combined_rows(query, seen, size):
+    """一次筛选通用库。只存匹配键和行号，目标页最多解析 size 道题。"""
+    subject = query["subject"].strip()
+    filters = {**query, "grade": grade_label(query["grade"]), "subject": ALIASES.get(subject, subject)}
+    target = filters.pop("page")
+    with connect() as conn:
+        subjects, grades, base, params = browse_query(Reader(conn), "questions", "1=1", (), **filters)
+        conn.execute("CREATE TEMP TABLE matches(subject TEXT,stem TEXT,qid INTEGER,UNIQUE(subject,stem))")
+        conn.executemany("INSERT INTO matches(subject,stem) VALUES(?,?)", seen.execute("SELECT subject,stem FROM seen"))
+        conn.execute("INSERT OR IGNORE INTO matches SELECT COALESCE(NULLIF(?,''),subject),trim(stem),rowid" +
+                     base + " ORDER BY subject,grade,stem,answer,rowid", [subject, *params])
+        total = conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+        page = max(1, min(target, (total + size - 1) // size))
+        rows = conn.execute("SELECT q.subject,q.grade,q.question FROM matches m JOIN questions q ON q.rowid=m.qid "
+                            "WHERE m.rowid BETWEEN ? AND ? ORDER BY m.rowid", ((page-1)*size+1, page*size))
+        items = [_public_item(browse_item(r, query["question_type"], query.get("target_type")), subject) for r in rows]
+    return total, subjects, grades, items
 
 
 def figure(key):

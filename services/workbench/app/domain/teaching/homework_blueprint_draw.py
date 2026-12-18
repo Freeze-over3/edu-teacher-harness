@@ -4,8 +4,9 @@ import re
 import unicodedata
 
 from app.core.errors import AppError, BadRequest
-from app.domain.homework_bank_queries import TYPES, candidate_batch, question_type
-from . import homework_bank, homework_set
+from app.domain.homework_bank_queries import TYPES, question_type
+from . import homework_set
+from .homework_exam_bank import bank_candidates
 
 _GENERAL = {"choice": {"选择题", "选择", "字词与语用", "单项选择", "基础知识"}, "solution": {"解答", "解答题"},
             "fill": {"填空", "填空题", "积累与默写", "词汇运用", "基础知识", "科学概念", "地理常识",
@@ -71,19 +72,6 @@ def _sections(payload):
     if sum(len(row[2]) for row in result) > homework_set.MAX_QUESTIONS:
         raise BadRequest(f"整卷最多 {homework_set.MAX_QUESTIONS} 题。")
     return result
-
-
-def _bank_rows(source, subject, account, db, settings, request):
-    after = 0
-    while after is not None:
-        if source == "private":
-            page = candidate_batch(db, "homework_private_questions", "school=? AND owner=?", account, subject, after)
-        else:
-            page = homework_bank.school_call(request, db, settings, query={"subject": subject, "after": after},
-                                             suffix="/candidates")
-        for item in page["items"]:
-            yield {**item, "pool": source}
-        after = page["next_after"]
 
 
 def _sample(sections, sources, subject, grade, scope, difficulty, levels, title=""):
@@ -173,22 +161,8 @@ def assemble(payload, request, account, db, settings, levels):
     grade = (klass["grade"] or "").strip()
     warnings = []
 
-    def sources():
-        if pool=="general":
-            from .homework_general import candidates
-            yield from candidates(subject,grade)
-            return
-        if pool != "school":
-            yield from _bank_rows("private", subject, account, db, settings, request)
-        if pool != "private":
-            try:
-                yield from _bank_rows("school", subject, account, db, settings, request)
-            except AppError as exc:
-                if pool == "school" or exc.status in (401, 403):
-                    raise
-                warnings.append("校级题库未能完整读取，仅使用已读取的题目。")
-
-    picked = _sample(sections, sources(), subject, grade, scope, difficulty, levels, payload["title"])
+    sources = bank_candidates(pool, subject, grade, request, account, db, settings, warnings, blueprint=True)
+    picked = _sample(sections, sources, subject, grade, scope, difficulty, levels, payload["title"])
     output = []
     for i, (kind, _, scores, _) in enumerate(sections):
         for q, score in zip(picked[i], scores):
@@ -200,4 +174,3 @@ def assemble(payload, request, account, db, settings, levels):
     if not output:
         raise BadRequest("".join(warnings))
     return {"questions": output, "warning": "".join(warnings)}
-

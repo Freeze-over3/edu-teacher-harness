@@ -1,4 +1,4 @@
-"""从教师所选的个人或校级题库抽取完整试题；同一份试卷中题干互异。"""
+"""从教师所选的通用、个人或校级题库抽取完整试题；同一份试卷中题干互异。"""
 import hashlib
 import random
 import re
@@ -13,7 +13,7 @@ from app.api.deps import get_db, get_settings
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.errors import AppError, BadRequest
-from app.domain.homework_bank_queries import TYPES, as_target, browse_page, candidate_batch, matches_target, question_type
+from app.domain.homework_bank_queries import TYPES, as_target, browse_page, candidate_batch, matches_target, question_type, scope_topics
 from app.domain.teaching import homework_bank, homework_general
 from app.domain.teaching.homework_set import MAX_QUESTIONS
 
@@ -58,7 +58,8 @@ def draw_questions(items, payload):
             or not isinstance(keyword, str) or len(keyword) > 500
             or not isinstance(level, str) or level not in {"mixed", *LEVELS}):
         raise BadRequest("请检查组卷的学科、年级、范围和难度。")
-    terms = [s.casefold() for s in re.split(r"[\s,，、;；]+", scope.strip()) if s and s.casefold()!=subject.strip().casefold()]
+    terms = [s.casefold() for topic in scope_topics(scope, subject) for s in re.split(r"[\s,，、;；]+", topic)
+             if s and s.casefold()!=subject.strip().casefold()]
     if target and "title" in payload:
         # 已由 matches_content 按教材篇名等条件校验，不再要求题干包含书名号。
         terms = []
@@ -162,7 +163,7 @@ def _skill_draw(items, payload, pool):
     def candidates():
         if pool in ("private","school","all","general"):
             yield from items
-        if pool in ("local","all"):
+        if pool == "local" or (pool == "all" and not homework_general.PATH.is_file()):
             try:
                 _, rows = skill._resources((skill.ROOT/"SKILL.md").stat().st_mtime_ns, skill.BANK.stat().st_mtime_ns)
             except (OSError, ValueError) as exc:
@@ -252,7 +253,7 @@ def _skill_draw(items, payload, pool):
         k = min(options,key=rank)
         q = buckets[k].pop()
         lines = {skill._key(t) for t in q["stem"].splitlines() if len(skill._key(t))>=24}
-        if pool=="general" and q.get("figure_id"):
+        if q.get("pool")=="general" and q.get("figure_id"):
             lines.add(q["figure_id"])
         if lines & materials:
             continue
@@ -279,6 +280,30 @@ def _skill_draw(items, payload, pool):
 
 
 
+def bank_candidates(pool, subject, grade, request, account, db, settings, warnings, *, blueprint=False):
+    """仅向校级服务索取有权读取的候选，题干排除、范围过滤、去重均在本机完成。"""
+    for source in (("private", "school", "general") if pool == "all" else (pool,)):
+        try:
+            if source == "general":
+                yield from homework_general.candidates(subject, grade)
+                continue
+            after = 0
+            while after is not None:
+                if source == "school":
+                    batch = homework_bank.school_call(request, db, settings, query={"subject": subject, "after": after},
+                                                      suffix="/candidates")
+                else:
+                    batch = candidate_batch(db, "homework_private_questions", "school=? AND owner=?", account, subject, after)
+                for question in batch["items"]:
+                    yield {**question, "pool": source}
+                after = batch["next_after"]
+        except AppError as exc:
+            if pool != "all" or source == "private" or (blueprint and exc.status in (401, 403)):
+                raise
+            name = "通用题库" if source == "general" else "校级共享题库"
+            warnings.append(name + "未能完整读取，本次只使用已读取的题目。" + exc.message)
+
+
 @router.post("/draw")
 def draw(payload: dict, request: Request, account=Depends(homework_bank.identity),
          db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
@@ -286,46 +311,26 @@ def draw(payload: dict, request: Request, account=Depends(homework_bank.identity
     use_skill = payload.get("homework_skill") is True or (pool == "local" and "target_type" in payload and "count" in payload)
     if pool not in ("private","school","all","general") and not (use_skill and pool=="local"):
         raise BadRequest("请选择有效的题库来源。")
-    warning = ""
-    def candidates(source):
-        after = 0
-        subject = payload["subject"].strip()
-        while after is not None:
-            if source == "school":
-                batch = homework_bank.school_call(request,db,settings,query={"subject":subject,"after":after},suffix="/candidates")
-            else:
-                batch = candidate_batch(db,"homework_private_questions","school=? AND owner=?",account,subject,after)
-            for question in batch["items"]:
-                yield {**question, "pool": source}
-            after = batch["next_after"]
+    warnings = []
     def items():
-        nonlocal warning
-        if pool == "general":
-            yield from homework_general.candidates(payload["subject"].strip(), payload.get("grade",""))
-            return
-        if pool != "school":
-            yield from candidates("private")
-        if pool != "private":
-            try:
-                yield from candidates("school")
-            except AppError as exc:
-                if pool != "all":
-                    raise
-                warning = "校级共享题库未能完整读取，本次只使用已读取的题目。" + exc.message
+        yield from bank_candidates(pool, payload["subject"].strip(), payload.get("grade", ""), request, account,
+                                   db, settings, warnings)
     try:
-        result = _skill_draw(items(),payload,pool) if use_skill else draw_questions(items(),payload)
+        result = _skill_draw(items(), payload, pool) if use_skill else draw_questions(items(), payload)
     except BadRequest as exc:
-        if warning:
-            raise BadRequest(exc.message + warning) from exc
+        if warnings:
+            raise BadRequest(exc.message + "".join(warnings)) from exc
         raise
-    if pool=="general":
-        for q in result["questions"]:
-            q.pop("source",None)
-    return {**result, **({"warning": result.get("warning","")+warning} if warning else {})}
+    for q in result["questions"]:
+        if q.get("pool") == "general":
+            q.pop("source", None)
+    if warnings:
+        result["warning"] = result.get("warning", "") + "".join(warnings)
+    return result
 
 
 def combined_page(fetch, query):
-    # 分页读取两端。临时磁盘表只存去重键，内存只留当前批次以及目标页、末页。
+    # 先按个人、校级顺序去重，再由通用库补全。内存只留当前批次以及目标页、末页。
     target = max(1, query["page"])
     total, size = 0, 8
     subjects, grades = set(), set()
@@ -357,8 +362,18 @@ def combined_page(fetch, query):
                 if batch_no >= batch["pages"]:
                     break
                 batch_no += 1
+        before = total
+        general = []
+        try:
+            total, names, labels, general = homework_general.combined_rows(query, seen, size)
+            subjects.update(names)
+            grades.update(labels)
+        except BadRequest as exc:
+            warning += "通用题库不可用，当前显示其余已读取的题目。" + exc.message
     pages = (total + size - 1) // size
-    return {"items": current if target <= pages else last, "page": min(target, max(1, pages)),
+    page = min(target, max(1, pages))
+    prefix = current if target <= pages else last if (page-1)*size < before else []
+    return {"items": prefix + general, "page": page,
             "pages": pages, "total": total, "page_size": size, "question_type": query["question_type"],
             **({"target_type": query["target_type"]} if query.get("target_type") else {}),
             "subjects": sorted(subjects), "grades": sorted(grades), **({"warning": warning} if warning else {})}
@@ -397,4 +412,3 @@ def draw_blueprint(payload: dict, request: Request, account=Depends(homework_ban
                    db: Database = Depends(get_db), settings: Settings = Depends(get_settings)):
     from .homework_blueprint_draw import assemble
     return assemble(payload, request, account, db, settings, LEVELS)
-
