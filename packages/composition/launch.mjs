@@ -18,6 +18,7 @@ import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } fro
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { loginPageHtml, startupPageHtml, readStartupSplashConfig } from './login-pages.mjs'
+import { UNBOUNDED_700_WOFF2_BASE64 } from './brand-font.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 // 产品目录：harness home、教师工作区、本机数据都在 `<产品>/data` 下，
@@ -279,13 +280,9 @@ async function uiSignIn(resume = false) {
       res.end(bytes)
       return
     }
-    if (req.method === 'GET' && route.pathname.startsWith('/dsh-startup/fonts/')) {
-      const name = basename(decodeURIComponent(route.pathname.slice('/dsh-startup/fonts/'.length)))
-      if (!/^[a-z0-9._-]+\.(woff2?|ttf|otf)$/i.test(name) || name.includes('..')) { res.writeHead(404); res.end(); return }
-      const bytes = readSplashAsset(join('fonts', name))
-      if (!bytes) { res.writeHead(404); res.end(); return }
-      const type = name.endsWith('.woff2') ? 'font/woff2' : name.endsWith('.woff') ? 'font/woff' : 'font/ttf'
-      res.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=86400', 'content-length': String(bytes.length) })
+    if (req.method === 'GET' && route.pathname === '/dsh-startup/fonts/unbounded-latin-700.woff2') {
+      const bytes = Buffer.from(UNBOUNDED_700_WOFF2_BASE64, 'base64')
+      res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=86400', 'content-length': String(bytes.length) })
       res.end(bytes)
       return
     }
