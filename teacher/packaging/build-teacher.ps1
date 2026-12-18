@@ -491,6 +491,19 @@ if ($LASTEXITCODE -ne 0) { Fail 'scripts\patch-branding.mjs 失败' }
         Write-Warning 'packages\composition\skills 不存在，已跳过。Office 技能来自 DSH 依赖 @deepseek-ai/dsh-skill-office，不受影响。'
     }
 
+    Write-Step '复制作业设计规则与本地小题库'
+    $homeworkRulesSource = Join-Path $root '题库\homework-design'
+    if (Test-Path -LiteralPath $homeworkRulesSource) {
+        $homeworkRulesDest = Join-Path $dist '题库\homework-design'
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $homeworkRulesDest) | Out-Null
+        Copy-Item -LiteralPath $homeworkRulesSource -Destination $homeworkRulesDest -Recurse -Force
+        $ruleFiles = Get-ChildItem -LiteralPath $homeworkRulesDest -Recurse -File -Force
+        Write-Host "已复制作业设计规则：$($ruleFiles.Count) 个文件"
+    }
+    else {
+        Write-Warning '题库\homework-design 不存在，作业设计规则与本地小题库将缺失。'
+    }
+
     Write-Step '同步预置 profile'
     $profileSource = Join-Path $root 'data\dsh-home\profiles'
     $profileDest = Join-Path $dist 'data\dsh-home\profiles'
@@ -566,7 +579,9 @@ if ($LASTEXITCODE -ne 0) { Fail 'scripts\patch-branding.mjs 失败' }
         'packages\composition\launch.mjs',
         'packages\composition\node_modules\@deepseek-ai\dsh\lib\bin.js',
         'packages\client-education\package.json',
-        'services\workbench\app\asgi.py'
+        'services\workbench\app\asgi.py',
+        '题库\homework-design\SKILL.md',
+        '题库\homework-design\assets\免费小题库.json'
     )
     foreach ($relative in $required) {
         $path = Join-Path $dist $relative
