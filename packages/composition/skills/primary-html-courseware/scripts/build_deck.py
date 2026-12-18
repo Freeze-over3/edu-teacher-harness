@@ -22,6 +22,7 @@
 """
 
 import argparse
+import base64
 import re
 import sys
 from pathlib import Path
@@ -42,6 +43,7 @@ PRESETS = {
     "noir": "深色·技术感 —— 科学、信息、专题课",
     "bloom": "渐变·柔彩 —— 美术、音乐、班会",
 }
+
 
 SEC_RE = re.compile(r"<section\b", re.I)
 SEC_END_RE = re.compile(r"</section\s*>", re.I)
@@ -190,6 +192,8 @@ def main():
     ap.add_argument("--preset", default="candy", choices=list(PRESETS),
                     help="风格包：" + "；".join(f"{k}={v}" for k, v in PRESETS.items()))
     ap.add_argument("--stage", default="mid", choices=["low", "mid", "high"])
+    ap.add_argument("--bg-svg", default="",
+                    help="本课独立生成的背景插画 SVG 文件路径（离线内联，不使用固定素材库）")
     ap.add_argument("--kind", default="lesson", choices=list(KINDS),
                     help="课型：lesson 新授 / exercise 习题讲评 / review 复习 / micro 微课 / card 单页练习")
     ap.add_argument("--names", default="", help="点名名单，逗号分隔")
@@ -290,10 +294,25 @@ def main():
     if "{{" in deck_css or "{{" in deck_js:
         die("片段里出现了 {{ }}，会被当成占位符")
 
+    motif_css = "/* 无主题背景 */"
+    motif_name = "none"
+    if args.bg_svg:
+        bg_file = Path(args.bg_svg)
+        if not bg_file.is_file():
+            die("找不到背景插画文件：%s" % bg_file)
+        bg_text = bg_file.read_text(encoding="utf-8").strip()
+        if not bg_text:
+            die("背景插画文件为空：%s" % bg_file.name)
+        motif_b64 = base64.b64encode(bg_text.encode("utf-8")).decode("ascii")
+        motif_css = ':root { --bg-motif: url("data:image/svg+xml;base64,%s"); --motif-opacity: .10; }' % motif_b64
+        motif_name = "custom"
+
     html_text = (shell
                  .replace("{{TITLE}}", args.title)
                  .replace("{{PRESET}}", args.preset)
                  .replace("{{STAGE}}", args.stage)
+                 .replace("{{MOTIF}}", motif_name)
+                 .replace("{{MOTIF_CSS}}", motif_css)
                  .replace("{{NAMES}}", args.names)
                  .replace("{{KIT_CSS}}", kit_css.rstrip())
                  .replace("{{DECK_CSS}}", deck_css)

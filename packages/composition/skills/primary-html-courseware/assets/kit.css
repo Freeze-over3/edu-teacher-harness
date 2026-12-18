@@ -189,12 +189,23 @@ body {
   overflow: hidden; background-color: var(--bg); background-image: var(--bg-img);
   color: var(--ink);
 }
+/* 主题背景插画：按 data-motif 选择离线 SVG 素材，用当前风格包主色作蒙版着色，只铺在内容底层 */
+#stage::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-color: var(--pri);
+  -webkit-mask-image: var(--bg-motif, none); mask-image: var(--bg-motif, none);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: cover; mask-size: cover;
+  opacity: var(--motif-opacity, .10);
+}
+html[data-motif="none"] #stage::before { display: none; }
 #stage[data-lite] *, #stage[data-lite] *::before, #stage[data-lite] *::after {
   animation: none !important; transition: none !important;
 }
 
 .sl {
-  position: absolute; inset: 0; display: none; flex-direction: column;
+  position: absolute; inset: 0; z-index: 1; display: none; flex-direction: column;
   padding: var(--pad-t) var(--pad-x) var(--pad-b);
 }
 .sl.active { display: flex; }

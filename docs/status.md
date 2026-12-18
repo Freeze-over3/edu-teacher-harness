@@ -247,3 +247,145 @@ python scripts\verify_e2e.py
 - pytest services/workbench tests/test_lesson_cocreate.py 全过（含新增「删除记录并清理产物文件」用例）。
 - 本地工作台实机（Edge/CDP）核对：1280×860 一页显示完整（列溢出 0、上下边距 46/108px）、1600×1000 与 1920×1080 同样完整并用满 200×280、1366×768 与 1024×700 空间不足时页面滚动而列容器不滚动，各档扇形均居中对称（中间卡偏移 0）；教案卡显示红色 WPS 图标、课件卡显示 Edge 图标，提示语对应实际程序名；卡面 200×280（比例 1.4）、模板元素紧贴信息行下方 7px 且与按钮无重叠、课件卡为浏览器图标 / 教案卡为文档图标、悬停预览浮在卡上方 26px、三档窗口尺寸下焦点卡偏移均为 0、整列可滚动且卡牌下沿不外溢、逐节共创看板与对话区布局不受影响。
 
+## 2026-12-16 教案技能完整加载（去掉截断）
+
+- **教案初稿 system 提示不再截断**：`lesson_cocreate._skill_text()` 去掉 `[:limit]` 字数截断；`lesson-plan-coach` 现完整加载 `SKILL.md` 与 `references/*.md` 全部 13 个参考文件（workflow、formal-lesson-plan、templates、qa-script、layered-guidance、yuwen-lesson-types、question-bank、word-output-spec、pattern-interface、knowledge-base、style-profile、sample-kongyiji、subject-adapters；后续新增的 `.md` 自动补入），`_lesson_draft_system()` 实测 42537 字符（原 7000 字符；截断时 `formal-lesson-plan.md` 完全未进入上下文）。课件提示同步去掉截断（`_courseware_system()` 21791 字符，references 清单未改）。
+- **同课题 A/B（《背影》，八年级语文新授，同一组「2 问/节 × 7 节」教师回答，deepseek-flash，走真实 generate_draft + generate_docx 链路；关闭思考以免 1200 max_tokens 被思考占满）**：
+  - A（旧版 7000 字截断）→ B（新版 42537 字完整技能）：system 提示 7000 → 42537 字符；单轮 10 次模型调用 prompt tokens 31457 → 188950；各节初稿合计 2546 → 2356 字，成稿 docx 2452 → 2548 字；check_lesson 两组均为 12/13 通过，均未过 C7（教学过程时间合计 ≠ 45：A 把全部环节揉进导入一行，B 输出 6 个环节但缺「机动 8 分钟」）。
+  - 质量变化：B 的板书设计不再复述提示词，教学目标/重难点更贴「可观察动作 / 判断标准 / 依据」，教学环节拆成 6 段并保留教师时间（A 揉成 1 段）；但 B 仍残留过程话（「待时间表定稿后补入」「请以你手中的教材原文为准」）、Markdown 星号与【】标签，课标依据仍是占位句。结论：去掉截断只带来局部改善，主要瓶颈在 `_ai_draft` 的「2–4 段短初稿 / max_tokens=1200」提示、教学过程格式解析与模板机械填充。
+  - 原始链路（未关思考）复测：A 丢 2 节（6、8）、B 丢 2 节（3、9）模型空回复（思考占满 1200 tokens，`_ai_draft` 静默回退到确定性 `_draft_blocks`），后续需提高输出预算与重试。
+- 新增 `services/workbench/tests/test_lesson_skill_loading.py`（完整 references、无截断、legacy 开关 3 个用例）；`docs/skills.md` 同步更新加载说明。
+
+### 验证
+
+- `pytest -q`（services/workbench）：490 个用例全部通过（退出码 0）。
+- `scripts\preflight.ps1 -WithTests`：node --check、check-skills（10/10）、check-client-bundle、check-contract（99 条页面调用）、workbench pytest 通过；center pytest 未通过：workbench venv 缺 `cryptography`（本机依赖环境问题，与本次改动无关）。
+- 临时 A/B 产物：`E:\MSfuture\edu-harness-src\tmp\lesson-ab-20261216-224503\`（A/B docx、文本与 report.json）。
+
+## 2026-12-16 备课生成链路 P0/P1 修复
+
+### 教案 P0
+- **初稿提示重写（`_ai_draft`）**：注入全部课前预设与知识库材料（`_question_material` 提到 5 条×600 字、最多 3000 字）；按节给出两段/结构要求并明确「教师对本节的回答是本节唯一依据，逐条写进正文，不得改写成通用套话」；去掉「2–4 段短初稿、每段不超过三行」；`max_tokens` 1200→4000；`_llm_text` 大输出（max_tokens≥3000）超时 90→240 秒；空回复/异常重试 1 次。
+- **教学过程结构化**：新增 `_ai_process_blocks()` 用 JSON 数组约束生成（`name/minutes/activity`），保留教师回答里全部环节名与分钟数；JSON 失败回退 `_split_process_text()` 逐行解析；`_segment_name` 去掉「一、」「第 1 步」这类序号。
+- **清洗（`_clean_formal_text`）**：去 Markdown 星号/标题/`【标签】`行；含「待核对/待补/请以你手中的教材原文为准」等写作过程提示的句子整句删除，不再静默替换成中性空话。
+- **门禁与体检**：`generate_draft` 对第 4、6 节要求全部问题已回答才生成初稿；第 4 节回答只含「理解/体会/掌握/培养/激发/感受/了解」且无可观察动词时打回 `answer_needs_observable`；`check_lesson` C2 改为比例/数量正则（至少/八成/七成/六成/半数/百分之/N%），C9 改看渲染文本，新增 C10「课标依据有具体内容」。
+- **兜底修复（`_fill_missing_drafts`）**：只补 3–9 节与自定义环节，注入技能规范与预设/材料，结果写入 `draft.blocks`；修复以 `draft.text` 判空导致已有 `blocks` 被误判缺失、全部被兜底稿覆盖的缺陷（本次复测实测触发并修复）；第 2 节课标依据改用课前预设 `standard` + `unit_element`，第 11 节按实际预设生成参考来源。
+
+### 共创问答 P1-B
+- `_question_generation_prompt` 注入全部课前预设、课型、文章类型、课型专属底线与更大知识库材料；标准模式每节固定 2 题（`_question_count`），指导层级只改选项展开详略（L4 不给选项），不再因层级减少必答数。
+
+### 课件 P0-C / P1-A
+- `_courseware_system()` 完整加载 `primary-html-courseware` 正文 + `references/*.md` 全部 9 个参考文件 + 范例节选（5000 字），共 50504 字符；系统提示与 `_slides_valid` 对齐 build/qa 规则（10 种版式、按 kind 页数区间、每页必填 `data-title/data-duration/data-layout/data-notes`、禁 `<script>`/`onclick`、允许 `<style>`）。
+- `_courseware_prompt` 给出课型 kind、学段、课时、课前预设、全部节稿（不再 600 字截断）、`PRESET:` 行与构建约束（总时长、相邻版式不重复、过程演示数量、学段字数、图示/互动）；新增 `_courseware_kind/_courseware_stage/_default_courseware_preset/_parse_courseware_output`，模型选风格包（解析不到按学科默认）。
+- `_build_courseware()` 走技能脚本流水线：`build_deck.py` → `qa_deck.py` → `qa_render.py`（找不到 Edge 跳过），失败把脚本报错反馈给模型重试（最多 4 次）；`_normalize_courseware_durations()` 把每页 `data-duration` 归一化到课型总时长区间/课时（每页 1–9 整数）；`generate_courseware()` 先清旧产物，成功后 `_export_courseware_pptx()` 输出 HTML + PPTX 双件（`kind=pptx`，保留 `html_path/pptx_path/preset/kind_detail/stage`），导出失败降级 HTML 并把原因写入 `pptx_note`；`_pptx_matches_html` 页数校验允许导出脚本追加的答案页/拆帧（PPTX 页数 ≥ HTML 页数）。
+
+### 验证
+
+- `pytest -q`（services/workbench）：502 个用例全部通过（退出码 0）。
+- `scripts\preflight.ps1 -WithTests`：静态四项与 workbench pytest 通过；center pytest 仍因 workbench venv 缺 `cryptography` 未通过（本机依赖环境问题，与本次改动无关）。
+- **教案真实复测**（《背影》，同课题/同回答/同模型 deepseek-flash，关闭思考；`tmp\lesson-p0-ab-20261216-231309`）：7 次模型调用、0 重试、21.4 秒；初稿合计 2375 字、成稿 docx 2612 字；`check_lesson` M1–M4 + C1–C10 全部通过（修复前 C7 失败）；教学过程 7 行「导入 3 / 独处 8 / 对话 6 / 公开 8 / 追问深化 8 / 收束 4 / 机动 8 = 45 分钟」；正文保留「攀、缩、倾」「藤野先生」「46 人 6 组」「至少八成」等教师回答要点，课标依据由 preset 生成不再占位，参考来源按实际预设生成。
+- **课件真实复测**（`tmp\courseware-retest-20261216-232204`）：3 次调用 46.5 秒；`preset=editorial`、`kind=lesson`、`stage=high`；`build_deck`/`qa_deck`/`qa_render`/`export_pptx` 全部通过，产出 HTML 67.8 KB（60.2 K 字符；14 页、10 种版式、讲稿均值 57 字、5 个互动按钮）+ PPTX 2.1 MB（`kind=pptx` 两件交付）；模型偶发超总时长/单页字数时由脚本拦截反馈重试，总时长再由归一化兜底。
+
+## 2026-12-17 模型只返回思考块时的空正文回退
+
+- `_llm_text()` 在 Anthropic 兼容端点收到 200 但只有 `thinking` 块、没有 `text` 正文时（推理模型思考占满 `max_tokens`，课件 8k 输出常见），自动带 `"thinking": {"type": "disabled"}` 重试一次；仍为空才抛「模型没有返回内容」；HTTP 错误带状态码与原因，不再被统称为连接不到模型。
+- 本机中心配置：补齐 gitignored 的 `services/center/.env`（指向本地 DeepSeek Anthropic 兼容端点），`/api/health` 的 `model_configured` 为 true；工作台重启后使用最新代码。
+- 复测：用 50511 字符的 `_courseware_system()` 在 `max_tokens=40` 下实机调用 `_llm_text()` 返回 OK（思考空回复后重试成功）；本机 `POST /api/lesson-cocreate` 返回 200 并生成 2 个问题，测试备课已删除；新增 `_llm_text` 思考回退与双空报错 2 个单元测试；workbench `pytest -q` 全部通过。
+
+## 2026-12-17 模型调用默认关闭思考；课标依据占位清理
+
+- `_llm_text()` 默认请求体带 `"thinking": {"type": "disabled"}`，网关返回 400/422 时自动退回不带该字段的请求；解决 DeepSeek 思考块占满 `max_tokens` 导致空正文和半句截断。
+- 清理课标依据占位默认值：`DEFAULT_PRESETS["standard"]` 置空，`_preset_summary`/`_section_content` 忽略含「本课对应的课标条目与出处」的占位值并去掉重复「课标依据：」前缀。
+- 桌面端实测：在本机桌面客户端（备课中心）以《秋天的怀念》七年级语文新授完成 7 节问答与初稿，生成 `《秋天的怀念》教案.docx`（约 2.4 K 字）与 `《秋天的怀念》课件.html`（12 页、10 种版式、讲稿均值 67 字）+ `《秋天的怀念》课件.pptx`（1.2 MB，preset=paper、kind=lesson、stage=high）；文件在 `dist/teacher/data/documents/lesson-cocreate/`。技能加载：教案 `_lesson_draft_system()` 42537 字符（13 个 references），课件 `_courseware_system()` 50511 字符（9 个 references + 范例节选）。
+- 验证：`pytest -q`（services/workbench）506 个用例全部通过；桌面端 8800/8811/3080 在线。
+
+## 2026-12-17 教案导出保持模板版式（不新增标题）
+
+- `word-output-spec.md` 的 Word 版式只有整份教案表格，默认模板 `default-lesson-template.docx` 没有任何段落（无标题段）。原 `_clear_template_body()` 在模板无标题时会凭空插入 `Title` 样式的「《课题》教学设计」段落（Word Title 样式自带下划线横线），与模板不一致；现改为只沿用模板自身已有的标题段，模板没有标题时不新增标题/副标题，强制导出的复核提示改为插入正文最前面。
+- 重导出桌面端教案《秋天的怀念》：docx 无段落（paragraphs 为空）、正文第一个元素是模板表格（1 张表），去掉了「《秋天的怀念》教学设计」大标题及横线。
+- 测试更新：`test_generated_lesson_plan_keeps_template_without_added_title` 断言正文以表格开头且无 Title 段落；用户模板自带标题时仍替换为《新课》教学设计（原模板替换用例保留）。`pytest -q` 全过。
+- 技能适用范围核对：`lesson-plan-coach` 面向初中语文（其他学段学科走 `subject-adapters.md` 适配层），`primary-html-courseware` 面向小学全学科 HTML 课件；`courseware-coach` 是初中语文 .pptx 课件技能但当前未接入运行链路。
+
+## 2026-12-17 小学学段教案链路（按备课参数自动切换）
+
+- 新增独立技能 `primary-lesson-plan-coach`（`packages/composition/skills/primary-lesson-plan-coach/`，`SKILL.md` + 14 个 `references/*.md`，约 9.3 千字符；`scripts/check-skills.mjs` 的 `SKILLS` 登记，走七小节校验）：面向小学 1–6 年级全学科，按低（1–2）/中（3–4）/高（5–6）年级给分轮问答与目标/评价/过程/板书/作业要求；一二年级不布置书面作业、三至六年级作业≤20 分钟；Word 输出延续「模板无标题段时不新增标题」。
+- 工作台按备课参数自动选链路（`lesson_cocreate.py`）：`_lesson_stage()` 由年级/班级名判定学段（一~二年级 primary_low、三~四年级 primary_mid、五~六年级 primary_high、七八九年级 junior、高中 senior，未注明默认 junior）；`_lesson_skill_name()` 小学返回 `primary-lesson-plan-coach`，其余返回 `lesson-plan-coach`；`_create_lesson` 把 `stage` 与 `lesson_skill` 写入 meta；`_lesson_draft_system()` / `_fill_missing_drafts` / `_ai_draft` / `_ai_process_blocks` 按学段取技能，小学技能目录缺失时自动回退 `lesson-plan-coach`；`_lesson_skill_reference_files()` 只加载实际存在的 references。
+- 小学课型与问答：`PRIMARY_COURSE_TYPES`（拼音、识字写字、字词积累、古诗词、文言文启蒙、阅读、习作与写话、口语交际、整本书阅读、综合性学习、单元复习、试卷讲评）及各自底线/关键词；`_guess_course_type` / `_detect_course_type` 增加小学分支；`_question_generation_prompt` 带学段标签、学段要求与小学课型底线，`OBSERVABLE` 增加认读/拼读/书写/背诵/指出/标出/圈画/描红/书空/读准；`check_lesson` C8 按学段使用对应关键词与底线。
+- 接口：`GET /api/lesson-cocreate/options?grade=` 返回按学段计算的 `course_types` 与 `stage`、`lesson_skill`；不传 `grade` 保持原初中列表。
+- 学段识别边界：班级年级是教师自由输入，`_lesson_stage()` 补识别「3年级」「三」「三（2）班」「小学3年级（2）班」等写法，初/高中前缀优先（「初三年级」「高三年级」「初一年级」不落到小学）；`create_lesson` 在 grade 为空且班级为小学时从班级名推导年级（不再写死八年级）。新增对应参数化用例与建课用例。
+- 默认预设清理：`DEFAULT_PRESETS` 去掉初中化的具体猜测值（`unit_element`「通过细节把握人物」、`unit`「第三单元」、`class_size`「46 人 / 6 组」、`materials`「课本、学习单」），不再把错误单元要素/班额写进问答与初稿；问答提示补充「同一课型底线只问一次」，避免每题重复同一措辞；补回归断言。
+- 验证：新增 `services/workbench/tests/test_primary_lesson_skill.py`；`pytest -q`（services/workbench）530 个用例全部通过；`node scripts/check-skills.mjs` 通过（11/11 技能）；`docs/skills.md` 同步补充小学链路与学段自动选择说明。
+- 实机验证（8811 工作台 + 8800 中心真实模型，三年级语文《秋天的雨》，40 分钟）：建课自动得到 `stage=primary_mid`、`lesson_skill=primary-lesson-plan-coach`、`course_type=阅读`（自动判定）；7 节问答与初稿 AI 全部成功（教学过程 6 个环节合计 40 分钟）；`check_lesson` 的 M1–M4 均通过，C1–C4、C7、C8、C9 通过（C5/C6/C10 未过是脚本回答没写「不教什么」「三套预案」与未填课标依据预设，不影响导出）；非强制导出《秋天的雨》教案.docx（32474 bytes，1 张表格，无标题段，模板版式保持）。清预设后重启复验：建课预设 `unit/unit_element/class_size/materials/standard` 均为「未填写」，首节提问不再出现「通过细节把握人物」。验证后已通过接口删除测试备课及产物。
+
+## 2026-12-17 逐节共创进入下一节不再跳到第二题
+
+- 现象：生成初稿后点「进入下一节」，有时直接显示第 2/2 题，需手动点「上一题」才能回到第 1 题。
+- 原因：`questionCursor` 只按环节 id 记录题号，换课、进入下一节或切换环节时都没有清空，上一节课或上次访问留下的题号被带到下一节；同时答题后的自动跳题用 `selected` 闭包作键，存在与当前环节错位的可能。
+- 修复（`packages/client-education/lib/client.js`）：`answer()` 显式传入环节 id 并只推进该节题号；新增 `selectSection()` / `resetQuestionCursor()`，推进、跳过、添加或切换环节时清掉目标环节的残留题号；载入和新建备课时清空全部题号，进入任一节从第 1 题开始显示。
+- 验证：`node --check packages\client-education\lib\client.js` 通过；`scripts\preflight.ps1` 通过（PREFLIGHT OK）。未做桌面端逐题点击复测。
+
+## 2026-12-18 教案核心素养/评价关注点与课件图示互动修复
+
+### 归因（技能本身 vs 工作台链路）
+
+- 「对应核心素养」空白：技能 `word-output-spec` 有该行与「☑ 文字」格式，但没写维度来源；工作台 `_TEMPLATE_SECTION_ALIASES` 无「核心素养」别名、`_value_for_basic_label` 无该分支，且 `_clean_formal_text` 的 emoji 清理会误删 ☑/□，导致导出必空白。判为工作台链路缺陷为主，技能规则不够明确为辅。
+- 多个环节「评价关注点」空白 / 单元格被拉长：技能要求每个教学环节有简洁评价关注点；工作台把独立的「评价设计」两段按行号整段塞进教学过程前两行，后面行空白，且长文把窄列撑高。判为工作台链路缺陷。
+- 课件背景/图示与互动：技能已明确规定互动五件套、互动频率（每 2–3 页 1 次）和「图示必须服务内容、禁止装饰性色块」；但工作台提示只要求「至少 2 页带课堂动作」且鼓励 `.obj` 充当视觉锚点，`_slides_valid` 不校验互动，`qa_deck` 仅 WARN 不阻断，导致 12 页课件只有 1 页计时器互动、封面/情境页用无文字渐变圆冒充「菊花/秋天」。判为工作台链路缺陷。
+
+### 修复
+
+- 教案（`lesson_cocreate.py`）：
+  - 核心素养：新增学科核心素养维度表（语文为文化自信/语言运用/思维能力/审美创造）与 `_core_literacy_from_llm` / `_normalize_core_literacy` / `_core_literacy_fallback`（模型优先，失败按目标关键词兜底），导出按技能格式写「☑ 维度　□ 维度」；`_clean_formal_text` 清理 emoji 时保留 ☑/☐/□/✓/✔。
+  - 评价关注点：`_ai_process_blocks` 增加 `evaluation` 字段（每环节 1 句、≤24 字）；旧文字里的「评价方式为…」「评价：…」由 `_split_activity_evaluation` 拆出且不吞掉「时间紧/全班卡住」等预案；`_short_eval_focus` 按引号外句读/连接词压缩，`_exit_focus` 把出口题压短并入最后一行；`_process_segments` 携带 `evaluation` 写入第三列，不再按行号灌入整段评价设计。
+- 课件（`lesson_cocreate.py`）：
+  - 风格包：新增 `_courseware_preset_choices` 按技能 design-systems 与学段给适用列表（低年级不用 editorial/noir，高年级不用 bloom；语文现代文 editorial/paper、写作 picturebook、数学 studio、科学 nature 等），模型只能从列表内选，否则用默认。
+  - 输出要求重写为逐条硬约束：页数、每页属性、唯一 `.bd` 版式与 data-layout 一致、相邻版式不同、正文按学段上限、讲稿 40–120 字、data-timeline 数量、互动页数与至少两种含 data-pick/data-toggle、图示必须服务内容、禁止无文字渐变圆/.obj 冒充景物、先列页面清单核对。
+  - 校验：新增 `_courseware_interaction_issues`（互动页密度按每 4 页至少 1 页兜底、至少 2 种互动、必须有 toggle/pick）与 `_courseware_precheck_issues`（把字数/标题/讲稿/版式/过程演示/互动等常见构建错误合并为一次反馈）；构建重试 6 次，只附最新失败原因与修正提示，失败信息保留最近 3 次历史。
+- 技能文档补充（未改七小节结构）：`primary-lesson-plan-coach` 的 `word-output-spec.md` / `formal-lesson-plan.md` 补对应核心素养勾选规则与每环节一句评价关注点；`lesson-plan-coach/references/word-output-spec.md`（外部技能）第 7 条补语文四项勾选与未落实写 □，新增第 8 条评价关注点每行一句。
+
+### 验证
+
+- `pytest -q`（services/workbench）：537 passed；`scripts\preflight.ps1`：PREFLIGHT OK（check-skills 11/11、check-contract 99 条页面调用）。
+- 真实重导《秋天的怀念》教案（lsn_ccb5…）：对应核心素养 = `□ 文化自信　☑ 语言运用　☑ 思维能力　☑ 审美创造`；7 个教学环节的评价关注点均非空、前 6 行 18–28 字、最后一行（含短出口题）39 字；活动列 25–50 字，不再空白或整段撑高。
+- 临时三年级《秋天的雨》课件实跑成功：13–15 页、互动 5 页（toggle/pick）、HTML+PPTX 导出成功、无装饰 `.obj`（验证后已删除测试备课）。
+- 真实重生成《秋天的怀念》课件（lsn_eca4…）：`preset=editorial`、`stage=high`、`kind=lesson`；12 页内容页中互动 4 页（timer/roll_call/pick/toggle 四种），过程演示 2 页，无 `.obj`，HTML+PPTX 导出成功。
+
+## 2026-12-18 教案内容量写足与课件主题背景插画
+
+### 技能对内容量的要求（复查）
+
+- `lesson-plan-coach` 与 `primary-lesson-plan-coach` 都没有硬性总字数要求；要求的是各模块内容要素写足：教学目标分条编号（行为动词+学习内容+达成程度）并标注素养维度；重难点写确定依据与突破策略；教学过程写清师生活动、关键活动的观察判断与典型错误追问/支架；评价设计含形成性「目标编号 ↔ 评价任务」对照与 2–3 题附参考答案的当堂检测；板书写结构、教师写什么与学生补写什么；作业分三层、标时长、写反馈。
+- 内容偏少的原因在工作台提示自加的限制：`_ai_draft` 写了「只分两段」「总字数 250–500 / 200–450 字」，`_ai_process_blocks` 写「activity 1–2 句」，`_fill_missing_drafts` 写「120–300 字」及截断重试「每节 1–2 句」；同时漏掉目标编号/素养标注、评价 2–3 题附答案、板书与作业细节等要素。属工作台链路问题；技能侧补了「按要素写足、不压成提纲、不得为凑篇幅编造内容或新增环节」的说明。
+
+### 修复
+
+- 教案（`lesson_cocreate.py`）：`_ai_draft` 各节写作要求改为按模块要素写足（字数放开到 300–800 区间：教材学情 400–750、目标 300–600 且 1./2./3. 分条+句末括号素养维度、重难点 300–550 含确定依据与突破策略、评价设计 350–650 含形成性对照+终结性 2–3 题附参考答案+证据收集、板书 250–450、作业 300–550 三层+时长+反馈、自定义 350–800）；`_ai_process_blocks` 的 activity 要求 3–5 句并含分层任务或典型错误追问/支架，evaluation 仍保持 ≤24 字；`max_tokens` 4000→5000；`_fill_missing_drafts` 改为每节 300–600 字按要素补足，截断重试改为保留要素、压缩重复；`_exit_focus` 优先从含「出口题/当堂检测/终结性」的段落取短句。
+- 课件主题背景：`primary-html-courseware` 新增离线主题背景层：`assets/motifs/*.svg`（autumn/rain/blossom/moon/ink/grid/forest/books/waves/stars，单色矢量，按风格包主色 `--pri` 蒙版着色）；`assets/shell.html` 增加 `data-motif` 与 `{{MOTIF_CSS}}`；`assets/kit.css` 增加 `#stage::before` 底图层（默认 0.10 不透明度、`.sl { z-index: 1 }` 内容在上）；`scripts/build_deck.py` 增加 `--motif` 参数并注入 SVG base64 CSS；新增 `references/backgrounds.md`。工作台 `_courseware_motif(meta)` 按学科与课题关键词确定性选主题（秋天/怀念→autumn，雨→rain，静夜/月→moon，古诗词/文言/历史→ink，数学/信息→grid，科学→forest，英语/阅读→books 等），构建参数带 `--motif`，输出记录 `motif`；提示说明背景由系统自动铺、页面不写背景/图片。
+
+### 验证
+
+- `pytest -q`（services/workbench）：538 passed；`scripts\preflight.ps1`：PREFLIGHT OK。
+- 真实临时七年级语文《秋天的怀念》初稿（验证后已删除测试记录）：各节初稿 360–784 字（教材学情 599、目标 360 为 3 条编号目标并标素养维度、重难点 632、教学过程 699、评价设计 784 含形成性对照与当堂检测、板书 478、作业 412）；渲染 Word 后教学目标 3 条编号+素养标注，教学过程每行活动 81–97 字、评价关注点 11–14 字。
+- 课件 12 页合成片段加 `--motif autumn` 构建：build_deck 通过，qa_deck 0 ERROR，产物含 `data-motif="autumn"`、`--bg-motif` base64 与 `#stage::before`；Edge 1280×720 截图可见淡秋叶/风线底纹且文字清晰。
+- 真实重生成《秋天的怀念》课件（lsn_eca4…）：`preset=editorial`、`motif=autumn`、`stage=high`、`kind=lesson`；HTML 含 `data-motif="autumn"` 与 `--bg-motif`；互动 8 页（toggle/pick/timer 三类）、过程演示 2 页；HTML+PPTX 导出成功。
+
+## 2026-12-18 生成限制按技能对齐（撤掉工作台自加限制）
+
+按「硬性限制全部遵循 skill；skill 没有限制的，工作台不擅自限制生成内容」复查并调整：
+
+- 教案撤掉的限制：`_ai_draft` 各节总字数区间（300–800 / 400–750 / 300–600 等）、「只分两段」「不要编号」等非模板必要写法限制（仅保留模板拆行所需的「内容分析/学情分析两部分」「重点/难点两部分」）；`_ai_process_blocks` 的 activity「3–5 句」与 evaluation「≤24 字」及 120 字截断；`_fill_missing_drafts`「每节 300–600 字」与截断重试的篇幅压缩；教学目标「2–3 条」只保留小学技能规定的低 1–2 / 中高 2–3，初中按技能写 1..n 条；核心素养勾选「2–3 项」与小学逐条标素养维度的要求（初中 formal 要求标注时才标）；技能文档里此前写入的「约 40 字内 / 1–2 句 / 2–3 项」数值限制同步删除。
+- 问答撤掉的限制：去掉工作台自加的「至少 1 个落到课型底线」「同一课型底线只问一次」等提示限制。
+- 课件撤掉的限制：去掉 `_courseware_interaction_issues` 硬门槛（skill 只规定互动五件套与学段频率建议，`qa_deck` 对互动少只 WARN 不拦截；提示改为按 skill 五件套、学段互动频率与练习页答案揭示要求引导）；风格包只保留 `design-systems` 的学段避开规则（低年级避开 editorial/noir、高年级避开 bloom），不再按学科缩小可选范围；页数提示改回技能课型区间（新授 8–26、常用 14–18、约 16 页）。
+- 仍保留（来自技能脚本/模板/技能正文）：`build_deck.py`/`qa_deck.py` 的页数/时长/版式白名单/相邻版式不同/标题与正文上限（高年级正文按 `qa_deck` 80 字）/讲稿≥30 字/过程演示数量/唯一 `.bd` 版式与 data-layout 一致/离线无 script 与外链图片；初稿分内容分析/学情分析与重点/难点便于模板拆行；技能要求的编号、初中目标素养标注、初中 2–3 题检测等。
+- 工作台仍保留、待用户判断的额外规则：每节固定 2 题（快速模式 1 题）的问答数量；`_exit_focus` 截取首分句（≤34 字）把出口题并入最后一行评价关注点；过程环节保留教师回答里的环节名与分钟数；课件生成最多 6 次重试；课件主题背景由工作台按课题自动选择（非模型自选）。
+
+验证：`pytest -q`（services/workbench）537 passed；`scripts\preflight.ps1`：PREFLIGHT OK。
+
+## 2026-12-18 题量由模型按难度决定；课件背景每次独立生成
+
+- 问答题量：按用户确认，去掉工作台固定的「标准模式每节 2 题 / quick 1 题」与解析层 `[:3]` 截断；`_question_generation_prompt` 改为说明「问题数量由你根据本节内容的难度与教学重要性自行决定（简单环节可少问，关键或难点环节可多问），不要为凑数拆题，也不要把多个独立问题塞进一条」，`_parse_question_specs` / `_questions_from_specs` 不再截断题数；`_llm_question_specs` 输出预算 900→1600；`_question_count` 函数删除。
+- 其余待确认项按用户要求保持现状：`_exit_focus` 仍把出口题压成首分句短摘要并入最后一行评价关注点；教学过程仍保留教师回答里的环节名与分钟数；课件互动质量只做提示引导，不重新加硬门槛。
+- 课件主题背景改为每次独立生成，不再从固定素材库挑选：删除 `primary-html-courseware/assets/motifs/*.svg` 固定素材库与工作台 `_courseware_motif` 固定映射；`scripts/build_deck.py` 的 `--motif` 改为 `--bg-svg <文件>`，读取本课生成的背景 SVG 内联为 `--bg-motif` 并写 `data-motif="custom"`；`references/backgrounds.md` 同步改为独立生成规范。
+- 工作台新增 `_valid_courseware_bg_svg`（校验 `viewBox 0 0 1280 720`、禁止 `<style>/<script>/<text>/<foreignObject>/<image>/外链/事件属性` 等）、`_courseware_bg_prompt`、`_courseware_bg_from_model`（每次生成课件时调用模型独立创作 1280×720 单色主题背景 SVG，非法最多重试一次，仍失败则用 `_fallback_bg_svg` 按当次随机种子生成新的边缘构图作保底，每次不同不复用模板）；输出记录 `bg_source`（ai / fallback）。
+- 验证：实机调用背景生成两次均 `source=ai`、合法且两张不同（4288 / 5213 字符）；真实重新生成《秋天的怀念》课件 `preset=editorial`、`stage=high`、`kind=lesson`、`bg_source=ai`，HTML 含 `data-motif="custom"`、`--bg-motif` 与 `#stage::before`，PPTX 导出成功；新增题量动态测试（模型返回 4 题时保留 4 题）与背景校验/独立生成测试。
+- `pytest -q`（services/workbench）：538 passed；`scripts\preflight.ps1`：PREFLIGHT OK。

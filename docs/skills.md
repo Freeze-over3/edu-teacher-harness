@@ -42,7 +42,7 @@ DSH 的 `skill-filesystem` 从若干根目录扫描技能，只扫一层：目�
 | `class-education` | 班级育人的最小记录面：名册、具体观察、三段式跟进卡与推进 | `edu_list_students`、`edu_add_student`、`edu_add_observation`、`edu_create_followup_card`、`edu_review_followup_card` | 名册变更、观察记录、跟进卡与复查结论 |
 | `meeting-notes` | 把会议纪要整理成结构化记录并保存，支持查询；敏感个案不回填公共库 | `edu_save_meeting_minutes`、`edu_list_meetings`、`edu_get_meeting` | 会议记录（标题/时间/参会人/纪要/待办） |
 
-| `primary-html-courseware` | 课件生成（外部技能包）：页面清单 / 教案 → 单文件 HTML 上课课件 + 一键导出 PPTX（10 套风格、离线放映引擎、构建与质检脚本） | 技能自带 `scripts/build_deck.py`、`qa_deck.py`、`export_pptx.py`（不是 `edu_*` 原生工具） | `.html` 课件、`.pptx` |
+| `primary-html-courseware` | 课件生成（外部技能包）：页面清单 / 教案 → 单文件 HTML 上课课件 + 一键导出 PPTX（10 套风格、每次独立生成离线主题背景插画 `--bg-svg`、离线放映引擎、构建与质检脚本） | 技能自带 `scripts/build_deck.py`、`qa_deck.py`、`export_pptx.py`（不是 `edu_*` 原生工具） | `.html` 课件、`.pptx` |
 备课共创的课件交接默认交给 `primary-html-courseware`（见 `courseware-cocreate/SKILL.md` 第 9 节）；教师明确要「上海课例式 PPTX」时改交 `shanghai-primary-courseware`。它不写 `edu_*` 工具规则，只给模型操作步骤和自带脚本。
 四份技能都要求：不编造来源或事实；引用检索结果要带 `chunk_id` 或 `doc_id`/标题；
 检索命中 `restricted` / `controlled` 或 `outbound_class=controlled` 时，不把原文发给云端模型；
@@ -137,8 +137,12 @@ node packages\composition\launch.mjs --dump-config
 
 | 技能 | 用途 | 接到哪里 |
 |---|---|---|
-| `lesson-plan-coach` | 教案：分轮问答、13 类课型、正式教案十一模块 | 备课共创各节初稿的 system 提示（`_lesson_draft_system`） |
+| `lesson-plan-coach` | 教案：分轮问答、13 类课型、正式教案十一模块 | 备课共创各节初稿的 system 提示（`_lesson_draft_system`）：完整加载 `SKILL.md` 与 `references/*.md` 全部参考文件，不做字数截断（2026-12-16 起） |
+| `primary-lesson-plan-coach` | 教案（小学学段）：1–6 年级低/中/高年级差异、12 类小学课型与学科适配，产出表格版 Word 教案 | 备课共创初稿与问答：按备课参数（年级/班级）自动切换——一年级~六年级走本技能，其余学段走 `lesson-plan-coach`（`_lesson_skill_name()` / `_lesson_draft_system()`）；完整加载 `SKILL.md` 与 `references/*.md` 全部 14 个参考文件；小学技能目录缺失时自动回退 `lesson-plan-coach` |
 | `courseware-coach` | 课件：判断层六项必答集、逐页脚本、.pptx 规格 | 暂只登记，未接运行链路（我们产出单文件 HTML） |
+| `primary-html-courseware` | 课件：小学 HTML 课件版式、互动、风格包与质检脚本 | 备课共创课件生成：`_courseware_system()` 完整加载 `SKILL.md`、`references/*.md` 与范例节选；`_build_courseware()` 依次运行 `build_deck.py` → `qa_deck.py` → `qa_render.py`（不合格带原因重试），`_export_courseware_pptx()` 出 PPTX；`EDU_COURSEWARE_SKILL=legacy` 回退旧提示，`EDU_COURSEWARE_RENDER_QA=off` 可关浏览器质检 |
+
+学段自动选择（2026-12-17 起）：`_create_lesson` 由年级（或班级名）判定 `stage`——一~二年级 `primary_low`、三~四年级 `primary_mid`、五~六年级 `primary_high`、七八九年级 `junior`、高中 `senior`（未注明默认 `junior`），并把 `stage` 与 `lesson_skill` 写入备课 meta。小学走独立的小学课型（`PRIMARY_COURSE_TYPES`：拼音、识字写字、字词积累、古诗词、文言文启蒙、阅读、习作与写话、口语交际、整本书阅读、综合性学习、单元复习、试卷讲评）及对应底线与关键词，问答提示附学段要求；`GET /api/lesson-cocreate/options?grade=` 同步返回 `course_types`、`stage`、`lesson_skill`（不传 `grade` 保持原初中列表）。
 
 ### 回滚开关（改环境变量后重启本机服务）
 
