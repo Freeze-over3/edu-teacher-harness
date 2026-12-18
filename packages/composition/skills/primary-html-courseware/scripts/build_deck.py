@@ -44,20 +44,6 @@ PRESETS = {
     "bloom": "渐变·柔彩 —— 美术、音乐、班会",
 }
 
-# 主题背景插画（assets/motifs/*.svg，离线矢量，按主题选一张作底图，不替代页内图示）
-MOTIFS = {
-    "none": "无主题背景（保持纯风格包底纹）",
-    "autumn": "秋叶与风——写秋、思念、丰收",
-    "rain": "细雨与涟漪——写雨、江南、自然观察",
-    "blossom": "花瓣与花枝——春天、花草、艺术",
-    "moon": "月夜与云——古诗词、夜晚、思乡",
-    "ink": "水墨远山与竹叶——古诗文、历史、传统文化",
-    "grid": "方格纸与几何图形——数学、信息科技、复习",
-    "forest": "枝叶与林线——科学、生物、自然、劳动",
-    "books": "书页与文具——英语、阅读、名著、语文常规课",
-    "waves": "水波与气泡——地理、海洋、体育、活动课",
-    "stars": "星点与轨道——科学、天文、信息科技、拓展课",
-}
 
 SEC_RE = re.compile(r"<section\b", re.I)
 SEC_END_RE = re.compile(r"</section\s*>", re.I)
@@ -206,8 +192,8 @@ def main():
     ap.add_argument("--preset", default="candy", choices=list(PRESETS),
                     help="风格包：" + "；".join(f"{k}={v}" for k, v in PRESETS.items()))
     ap.add_argument("--stage", default="mid", choices=["low", "mid", "high"])
-    ap.add_argument("--motif", default="none", choices=list(MOTIFS),
-                    help="主题背景插画：" + "；".join(f"{k}={v}" for k, v in MOTIFS.items()))
+    ap.add_argument("--bg-svg", default="",
+                    help="本课独立生成的背景插画 SVG 文件路径（离线内联，不使用固定素材库）")
     ap.add_argument("--kind", default="lesson", choices=list(KINDS),
                     help="课型：lesson 新授 / exercise 习题讲评 / review 复习 / micro 微课 / card 单页练习")
     ap.add_argument("--names", default="", help="点名名单，逗号分隔")
@@ -309,18 +295,23 @@ def main():
         die("片段里出现了 {{ }}，会被当成占位符")
 
     motif_css = "/* 无主题背景 */"
-    if args.motif != "none":
-        motif_file = assets / "motifs" / (args.motif + ".svg")
-        if not motif_file.is_file():
-            die("缺少主题背景素材：%s" % motif_file.name)
-        motif_b64 = base64.b64encode(motif_file.read_text(encoding="utf-8").strip().encode("utf-8")).decode("ascii")
+    motif_name = "none"
+    if args.bg_svg:
+        bg_file = Path(args.bg_svg)
+        if not bg_file.is_file():
+            die("找不到背景插画文件：%s" % bg_file)
+        bg_text = bg_file.read_text(encoding="utf-8").strip()
+        if not bg_text:
+            die("背景插画文件为空：%s" % bg_file.name)
+        motif_b64 = base64.b64encode(bg_text.encode("utf-8")).decode("ascii")
         motif_css = ':root { --bg-motif: url("data:image/svg+xml;base64,%s"); --motif-opacity: .10; }' % motif_b64
+        motif_name = "custom"
 
     html_text = (shell
                  .replace("{{TITLE}}", args.title)
                  .replace("{{PRESET}}", args.preset)
                  .replace("{{STAGE}}", args.stage)
-                 .replace("{{MOTIF}}", args.motif)
+                 .replace("{{MOTIF}}", motif_name)
                  .replace("{{MOTIF_CSS}}", motif_css)
                  .replace("{{NAMES}}", args.names)
                  .replace("{{KIT_CSS}}", kit_css.rstrip())

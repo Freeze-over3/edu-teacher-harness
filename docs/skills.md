@@ -42,7 +42,7 @@ DSH 的 `skill-filesystem` 从若干根目录扫描技能，只扫一层：目�
 | `class-education` | 班级育人的最小记录面：名册、具体观察、三段式跟进卡与推进 | `edu_list_students`、`edu_add_student`、`edu_add_observation`、`edu_create_followup_card`、`edu_review_followup_card` | 名册变更、观察记录、跟进卡与复查结论 |
 | `meeting-notes` | 把会议纪要整理成结构化记录并保存，支持查询；敏感个案不回填公共库 | `edu_save_meeting_minutes`、`edu_list_meetings`、`edu_get_meeting` | 会议记录（标题/时间/参会人/纪要/待办） |
 
-| `primary-html-courseware` | 课件生成（外部技能包）：页面清单 / 教案 → 单文件 HTML 上课课件 + 一键导出 PPTX（10 套风格、10 套离线主题背景插画 `--motif`、离线放映引擎、构建与质检脚本） | 技能自带 `scripts/build_deck.py`、`qa_deck.py`、`export_pptx.py`（不是 `edu_*` 原生工具） | `.html` 课件、`.pptx` |
+| `primary-html-courseware` | 课件生成（外部技能包）：页面清单 / 教案 → 单文件 HTML 上课课件 + 一键导出 PPTX（10 套风格、每次独立生成离线主题背景插画 `--bg-svg`、离线放映引擎、构建与质检脚本） | 技能自带 `scripts/build_deck.py`、`qa_deck.py`、`export_pptx.py`（不是 `edu_*` 原生工具） | `.html` 课件、`.pptx` |
 备课共创的课件交接默认交给 `primary-html-courseware`（见 `courseware-cocreate/SKILL.md` 第 9 节）；教师明确要「上海课例式 PPTX」时改交 `shanghai-primary-courseware`。它不写 `edu_*` 工具规则，只给模型操作步骤和自带脚本。
 四份技能都要求：不编造来源或事实；引用检索结果要带 `chunk_id` 或 `doc_id`/标题；
 检索命中 `restricted` / `controlled` 或 `outbound_class=controlled` 时，不把原文发给云端模型；

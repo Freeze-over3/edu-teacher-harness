@@ -230,7 +230,8 @@ def test_build_courseware_retries_with_build_feedback(tmp_path, monkeypatch):
     assert "--preset" in build_call[1] and "paper" in build_call[1]
     assert "--stage" in build_call[1] and "high" in build_call[1]
     assert "--kind" in build_call[1] and "lesson" in build_call[1]
-    assert "--motif" in build_call[1] and "books" in build_call[1]
+    bg_arg_index = build_call[1].index("--bg-svg") if "--bg-svg" in build_call[1] else -1
+    assert bg_arg_index >= 0 and build_call[1][bg_arg_index + 1].endswith(".bg.svg")
     assert any(item[0] == "qa_deck.py" for item in calls["script"])
 
 
@@ -239,7 +240,7 @@ def test_generate_courseware_delivers_html_and_pptx(client, monkeypatch, tmp_pat
     monkeypatch.setattr(lesson_cocreate, "_fill_missing_drafts", lambda *args, **kwargs: 0)
     state = client.post("/api/lesson-cocreate", json={"topic": "背影", "grade": "八年级", "subject": "语文", "file_type": "幻灯片", "course_type": "叙事类现代文"}).json()
 
-    def fake_build(settings, state, assets, temp_html):
+    def fake_build(settings, state, assets, temp_html, bg_svg=""):
         temp_html.write_text("<!doctype html><html><body>deck</body></html>", encoding="utf-8")
         return str(temp_html), "paper", "lesson", "high"
 
@@ -248,6 +249,7 @@ def test_generate_courseware_delivers_html_and_pptx(client, monkeypatch, tmp_pat
         pptx.write_bytes(b"PK-fake-pptx")
         return pptx, ""
 
+    monkeypatch.setattr(lesson_cocreate, "_courseware_bg_from_model", lambda settings, state: ("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 720\"><path d=\"M0 0 L10 10\" fill=\"#000\"/></svg>", "ai"))
     monkeypatch.setattr(lesson_cocreate, "_build_courseware", fake_build)
     monkeypatch.setattr(lesson_cocreate, "_export_courseware_pptx", fake_export)
     generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={})
@@ -256,6 +258,7 @@ def test_generate_courseware_delivers_html_and_pptx(client, monkeypatch, tmp_pat
     assert output["kind"] == "pptx" and output["filename"].endswith(".pptx")
     assert Path(output["path"]).is_file() and Path(output["html_path"]).is_file()
     assert output["preset"] == "paper" and output["kind_detail"] == "lesson" and output["stage"] == "high"
+    assert output["bg_source"] == "ai"
 
     def failed_export(assets, html_path):
         return None, "导出没有产出文件"
@@ -446,14 +449,49 @@ def test_courseware_prompt_spells_out_interaction_and_meaningful_props():
     assert "五件套" in prompt and "teaching-patterns.md" in prompt
     assert "禁止用无文字说明的渐变圆" in prompt and "data-timeline" in prompt
     assert "PRESET: <editorial、" in prompt
-    assert "data-motif" in prompt
+    assert "独立生成" in prompt
 
 
-def test_courseware_motif_follows_topic_and_subject():
-    assert lesson_cocreate._courseware_motif({"topic": "秋天的怀念", "subject": "语文", "course_type": "叙事类现代文"}) == "autumn"
-    assert lesson_cocreate._courseware_motif({"topic": "秋天的雨", "subject": "语文", "course_type": "阅读"}) == "autumn"
-    assert lesson_cocreate._courseware_motif({"topic": "静夜思", "subject": "语文", "course_type": "古诗词"}) == "moon"
-    assert lesson_cocreate._courseware_motif({"topic": "圆的周长", "subject": "数学", "course_type": "阅读"}) == "grid"
-    assert lesson_cocreate._courseware_motif({"topic": "植物的生长", "subject": "科学", "course_type": "阅读"}) == "forest"
-    assert lesson_cocreate._courseware_motif({"topic": "背影", "subject": "语文", "course_type": "叙事类现代文"}) == "books"
-    assert lesson_cocreate._courseware_motif({"topic": "春天来了", "subject": "音乐", "course_type": "阅读"}) == "blossom"
+def test_courseware_bg_svg_validation_and_independent_generation(monkeypatch):
+    good = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><path d="M0 0 L10 10 Z" fill="#000"/></svg>'
+    ok, cleaned = lesson_cocreate._valid_courseware_bg_svg(good)
+    assert ok and cleaned == good
+    assert not lesson_cocreate._valid_courseware_bg_svg(good.replace('fill="#000"', 'onclick="x()"'))[0]
+    assert not lesson_cocreate._valid_courseware_bg_svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><text>秋天</text></svg>')[0]
+    assert not lesson_cocreate._valid_courseware_bg_svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><image href="https://x/y.png"/></svg>')[0]
+    assert not lesson_cocreate._valid_courseware_bg_svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0"/></svg>')[0]
+    state = {"meta": {"topic": "秋天的怀念", "grade": "七年级", "subject": "语文", "course_type": "叙事类现代文"}, "sections": []}
+    prompts = []
+    def fake(settings, system, prompt, max_tokens=1600):
+        prompts.append(prompt)
+        return "```svg\n" + good + "\n```"
+    monkeypatch.setattr(lesson_cocreate, "_llm_text", fake)
+    svg, source = lesson_cocreate._courseware_bg_from_model(object(), state)
+    assert source == "ai" and svg == good and "秋天的怀念" in prompts[0]
+    def bad(settings, system, prompt, max_tokens=1600):
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><script>alert(1)</script></svg>'
+    monkeypatch.setattr(lesson_cocreate, "_llm_text", bad)
+    fallback, fallback_source = lesson_cocreate._courseware_bg_from_model(object(), state)
+    assert fallback_source == "fallback" and lesson_cocreate._valid_courseware_bg_svg(fallback)[0]
+    another = lesson_cocreate._fallback_bg_svg(state)
+    assert another != fallback and lesson_cocreate._valid_courseware_bg_svg(another)[0]
+
+
+def test_questions_count_is_model_decided(client, monkeypatch):
+    captured = []
+    def fake(settings, system, prompt, max_tokens=1600):
+        captured.append(prompt)
+        if "当前环节" in prompt:
+            return json.dumps([
+                {"text": "第一问？", "options": ["甲", "乙"]},
+                {"text": "第二问？", "options": ["甲", "乙"]},
+                {"text": "第三问？", "options": ["甲", "乙"]},
+                {"text": "第四问？", "options": ["甲", "乙"]},
+            ], ensure_ascii=False)
+        return "阅读"
+    monkeypatch.setattr(lesson_cocreate, "_llm_text", fake)
+    state = client.post("/api/lesson-cocreate", json={"topic": "秋天的怀念", "grade": "七年级", "subject": "语文", "duration_min": 45, "layer": 1}).json()
+    questions = next(item for item in state["sections"] if item["id"] == 3)["questions"]
+    assert len(questions) == 4, "题量应由模型按难度自行决定，不再固定 2 题"
+    assert any("自行决定" in prompt for prompt in captured)
+    assert not any("生成 2 个" in prompt for prompt in captured)

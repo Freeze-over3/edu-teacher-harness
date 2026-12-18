@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 import sys
 import urllib.error
 import urllib.request
@@ -377,7 +379,7 @@ def _question_material(db: Database | None, topic: str) -> str:
     return "\n".join(parts)[:3000]
 
 
-def _question_generation_prompt(state: dict, section: dict, material: str, count: int) -> str:
+def _question_generation_prompt(state: dict, section: dict, material: str) -> str:
     meta = state.get("meta") or {}
     answers = "；".join(
         str(question["answer"]["text"]) for question in section.get("questions") or [] if question.get("answer")
@@ -394,7 +396,7 @@ def _question_generation_prompt(state: dict, section: dict, material: str, count
         "学段要求：%s\n课前预设：\n%s\n当前环节：%s（第 %s 节）\n环节目的：%s\n"
         "教师已答内容：%s\n本课课文原文或摘录：\n%s\n"
         "课型专属底线：%s\n\n"
-        "请只围绕本课《%s》与上述材料，按技能的问题设计与课型专属追问要求生成 %d 个备课问题。硬约束：\n"
+        "请只围绕本课《%s》与上述材料，按技能的问题设计与课型专属追问要求生成备课问题；问题数量由你根据本节内容的难度与教学重要性自行决定（简单环节可少问，关键或难点环节可多问），不要为凑数拆题，也不要把多个独立问题塞进一条。硬约束：\n"
         "1. 只允许围绕本课课题与课文；\n"
         "2. 不得出现其他课文的人物、情节、地点、诗句、专有名词；\n"
         "3. 禁止编造原文句子；\n"
@@ -404,11 +406,11 @@ def _question_generation_prompt(state: dict, section: dict, material: str, count
         meta.get("subject") or "", _stage_label(stage), meta.get("grade") or "", meta.get("topic") or "", meta.get("textbook") or "",
         meta.get("lesson_type") or "新授", type_label, course_type, meta.get("duration_min") or 45, stage_hint, _preset_summary(state),
         section.get("name") or "", section.get("id"), section.get("purpose") or "按本环节常规目标提问",
-        answers, material_text, bottom_line, meta.get("topic") or "", count,
+        answers, material_text, bottom_line, meta.get("topic") or "",
     )
 
 
-def _parse_question_specs(text: str, count: int) -> list[dict]:
+def _parse_question_specs(text: str) -> list[dict]:
     match = re.search(r"\[.*\]", str(text or ""), re.S)
     if not match:
         return []
@@ -419,7 +421,7 @@ def _parse_question_specs(text: str, count: int) -> list[dict]:
     if not isinstance(items, list):
         return []
     specs = []
-    for item in items[:3]:
+    for item in items:
         if not isinstance(item, dict):
             continue
         question = _text(item.get("text"), 200)
@@ -429,19 +431,17 @@ def _parse_question_specs(text: str, count: int) -> list[dict]:
         if len(options) < 2:
             options += ["先说出依据再下判断", "圈出关键句再回答"][: 2 - len(options)]
         specs.append({"text": question, "options": options})
-        if len(specs) >= count:
-            break
     return specs
 
 
-def _llm_question_specs(settings: Settings | None, db: Database | None, state: dict, section: dict, count: int) -> list[dict]:
+def _llm_question_specs(settings: Settings | None, db: Database | None, state: dict, section: dict) -> list[dict]:
     if settings is None:
         return []
     try:
         material = _question_material(db, str((state.get("meta") or {}).get("topic") or ""))
-        prompt = _question_generation_prompt(state, section, material, count)
-        text = _llm_text(settings, QUESTION_PROMPT_SYSTEM, prompt, 900)
-        return _parse_question_specs(text, count)
+        prompt = _question_generation_prompt(state, section, material)
+        text = _llm_text(settings, QUESTION_PROMPT_SYSTEM, prompt, 1600)
+        return _parse_question_specs(text)
     except Exception:
         return []
 
@@ -449,8 +449,7 @@ def _llm_question_specs(settings: Settings | None, db: Database | None, state: d
 def _generate_section_questions(settings: Settings | None, db: Database | None, state: dict, section: dict) -> list[dict]:
     meta = state.get("meta") or {}
     layer = int(meta.get("layer") or 1)
-    count = _question_count(state)
-    specs = _llm_question_specs(settings, db, state, section, count)
+    specs = _llm_question_specs(settings, db, state, section)
     if not specs:
         # 模型不可用时不回退固定题：直接提示教师连接不到模型。
         raise BadRequest(MODEL_UNAVAILABLE_MESSAGE, code="model_unavailable")
@@ -539,13 +538,6 @@ def _preset_records(payload: dict) -> list[dict]:
     return records
 
 
-def _question_count(state: dict) -> int:
-    mode = str(state.get("meta", {}).get("mode") or "standard")
-    if mode == "quick":
-        return 1
-    # 指导层级只调节选项展开详略，不减少必答问题数量：标准模式每节固定 2 题。
-    return 2
-
 
 def _option_values(options: list, layer: int) -> list[str]:
     if int(layer or 1) == 4:
@@ -557,7 +549,7 @@ def _option_values(options: list, layer: int) -> list[str]:
 
 def _questions_from_specs(sid: int, specs: list[dict], layer: int) -> list[dict]:
     out = []
-    for index, spec in enumerate(specs[:3]):
+    for index, spec in enumerate(specs):
         options = [str(item)[:80] for item in (spec.get("options") or []) if str(item).strip()]
         options = _option_values(options, layer)
         out.append({
@@ -965,7 +957,7 @@ def _fallback_custom_questions(sid: int) -> list[dict]:
 
 def _custom_question_specs(settings: Settings | None, state: dict, name: str, purpose: str, db: Database | None = None) -> list[dict]:
     section = {"id": 100, "name": name, "purpose": purpose or "补充本课教学环节"}
-    return _llm_question_specs(settings, db, state, section, _question_count(state))
+    return _llm_question_specs(settings, db, state, section)
 
 
 def _loop_section_ids(state: dict) -> list[int]:
@@ -1467,7 +1459,6 @@ def _lesson_draft_system(state: dict | None = None) -> str:
 
 
 COURSEWARE_PRESETS = ("candy", "chalk", "nature", "paper", "picturebook", "craft", "editorial", "studio", "noir", "bloom")
-COURSEWARE_MOTIFS = ("none", "autumn", "rain", "blossom", "moon", "ink", "grid", "forest", "books", "waves", "stars")
 COURSEWARE_LAYOUTS = ("c", "lr", "host", "rhost", "tb", "bt", "rows2", "cards3", "cards4", "quad")
 COURSEWARE_KIND_MIN_PAGES = {"lesson": 8, "exercise": 5, "review": 5, "micro": 3, "card": 1}
 COURSEWARE_KIND_MAX_PAGES = {"lesson": 26, "exercise": 24, "review": 22, "micro": 12, "card": 4}
@@ -3473,42 +3464,121 @@ def _default_courseware_preset(meta: dict) -> str:
     return "studio"
 
 
-def _courseware_motif(meta: dict) -> str:
-    """按课题内容与学科自动选主题背景插画；选不出返回 none，页面不自己写背景。"""
-    topic = str(meta.get("topic") or "")
-    subject = str(meta.get("subject") or "")
-    course_type = str(meta.get("course_type") or "")
-    text = topic + " " + course_type
-    if subject in ("数学", "信息科技", "信息技术") or any(word in text for word in ("几何", "分数", "方程", "统计", "图形", "周长", "面积", "计算", "规律")):
-        return "grid"
-    if subject in ("科学", "生物", "生物学", "物理", "化学", "劳动"):
-        if any(word in topic for word in ("星", "宇宙", "太空", "天文", "太阳系")):
-            return "stars"
-        if any(word in topic for word in ("海", "洋", "水", "河", "湖", "浪")):
-            return "waves"
-        return "forest"
-    if any(word in topic for word in ("秋", "菊", "落叶", "枫", "丰收", "霜")):
-        return "autumn"
-    if any(word in topic for word in ("雨", "江南", "水乡", "梅雨")):
-        return "rain"
-    if any(word in topic for word in ("月", "夜", "思乡", "静夜", "中秋", "嫦娥")):
-        return "moon"
-    if subject in ("历史", "道德与法治", "政治", "道法") or any(word in text for word in ("古诗", "文言", "诗词", "诗", "词", "文化", "传统")):
-        return "ink"
-    if any(word in topic for word in ("春", "花", "草", "蝶")):
-        return "blossom"
-    if any(word in text for word in ("星", "宇宙", "太空", "天文", "太阳系")):
-        return "stars"
-    if any(word in text for word in ("海", "洋", "河", "湖", "浪")) or subject in ("地理", "体育", "体育与健康"):
-        return "waves"
-    if subject in ("音乐", "美术"):
-        return "blossom"
-    if subject == "英语" or any(word in text for word in ("阅读", "名著", "故事", "书", "习作", "写作")):
-        return "books"
-    if subject == "语文":
-        return "books"
-    return "none"
+COURSEWARE_BG_MAX_CHARS = 40000
+COURSEWARE_BG_BAD_TAGS = {"script", "foreignobject", "image", "iframe", "object", "embed", "link", "a", "text", "tspan", "style", "audio", "video", "use"}
 
+
+def _valid_courseware_bg_svg(text: str) -> tuple[bool, str]:
+    """校验模型独立生成的背景 SVG：只允许离线、单色、无文字、无脚本的合法 SVG。"""
+    raw = str(text or "").strip()
+    match = re.search(r"<svg\b.*?</svg\s*>", raw, re.S | re.I)
+    if not match:
+        return False, "没有找到完整 <svg>…</svg>"
+    svg = match.group(0).strip()
+    if not svg or len(svg) > COURSEWARE_BG_MAX_CHARS:
+        return False, "SVG 为空或超过 %d 字符" % COURSEWARE_BG_MAX_CHARS
+    if "{{" in svg or "}}" in svg:
+        return False, "SVG 含模板占位符"
+    try:
+        root = ET.fromstring(svg)
+    except ET.ParseError as exc:
+        return False, "SVG 不是合法 XML：%s" % exc
+    def local(tag: object) -> str:
+        return str(tag).split("}")[-1].lower()
+    if local(root.tag) != "svg":
+        return False, "根节点不是 <svg>"
+    view_box = str(root.attrib.get("viewBox") or root.attrib.get("viewbox") or "")
+    numbers = re.findall(r"-?\d+(?:\.\d+)?", view_box)
+    if len(numbers) != 4 or float(numbers[2]) != 1280 or float(numbers[3]) != 720:
+        return False, "viewBox 必须是 0 0 1280 720"
+    for elem in root.iter():
+        tag = local(elem.tag)
+        if tag in COURSEWARE_BG_BAD_TAGS:
+            return False, "SVG 不允许包含 <%s>" % tag
+        for name, value in elem.attrib.items():
+            attr_name = local(name)
+            if attr_name == "xmlns" or attr_name.startswith("xmlns:"):
+                continue
+            if attr_name.startswith("on"):
+                return False, "SVG 不允许事件属性 %s" % attr_name
+            val = str(value or "").strip().lower()
+            if any(bad in val for bad in ("http://", "https://", "javascript:", "data:")):
+                return False, "SVG 不允许外链或 data URL"
+            if "url(" in val and "url(#" not in val:
+                return False, "SVG 不允许外部 url() 引用"
+            if attr_name == "href" and not val.startswith("#"):
+                return False, "SVG 不允许外部 href"
+    return True, svg
+
+
+def _courseware_bg_prompt(state: dict) -> str:
+    meta = state.get("meta") or {}
+    excerpts = []
+    for section in state.get("sections") or []:
+        if int(section.get("id") or 0) not in (3, 4, 6, 7):
+            continue
+        blocks = ((section.get("draft") or {}).get("blocks") or [])
+        text = "\n".join(str(block.get("text") or "").strip() for block in blocks if str(block.get("text") or "").strip())
+        if text:
+            excerpts.append("【%s】%s" % (section.get("name") or "", text[:260]))
+    summary = "\n".join(excerpts[:3]) or "（暂无草稿，只按课题与学科判断）"
+    return (
+        "课题：《%s》；学段年级：%s；学科：%s；课型：%s；文体/小学课型：%s。\n"
+        "本课内容摘要：\n%s\n\n"
+        "请为这节课件独立创作一张用于整份课件底层的装饰性主题背景插画（每次生成都重新创作，不要复用固定模板）。要求：\n"
+        "1. 只输出一张完整的 SVG：<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1280 720\">…</svg>，不要解释、Markdown 或代码围栏。\n"
+        "2. 画面意象必须来自本课主题、学科或内容（如课文中的景物、事物、场景、学科符号），用简洁的几何形状、路径、曲线、圆/椭圆/矩形/多边形表现；不要画人像细节，不要出现任何文字或汉字。\n"
+        "3. 只用黑色 fill=\"#000\" 或 stroke=\"#000\"（可带 0.3–0.9 的透明度）绘制，不使用颜色渐变；系统会按风格包主色统一着色为低透明度底纹。\n"
+        "4. 形状集中在四个边角与边缘（约占画面 30–45%%），中间 50%% 以上留白，避免密集线条与大面积实心块挡住正文；整体雅致、有主题辨识度。\n"
+        "5. 不使用 <style>、<script>、<text>、<foreignObject>、<image>、外链 URL 或事件属性。\n"
+        "只输出 SVG 代码。"
+    ) % (meta.get("topic") or "", meta.get("grade") or "", meta.get("subject") or "", meta.get("lesson_type") or "新授", meta.get("course_type") or "", summary)
+
+
+def _fallback_bg_svg(state: dict) -> str:
+    """模型背景 SVG 不可用时的保底：每次随机生成新的边缘构图（不复用固定模板）。"""
+    rng = random.Random(uuid.uuid4().int)
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">']
+    corners = [(95, 95), (1185, 95), (1185, 625), (95, 625)]
+    for cx, cy in corners:
+        for _ in range(rng.randint(4, 7)):
+            dx = rng.randint(-75, 75)
+            dy = rng.randint(-55, 55)
+            scale = rng.uniform(0.45, 1.12)
+            angle = rng.uniform(-70, 70)
+            opacity = rng.uniform(0.4, 0.85)
+            parts.append('<g transform="translate(%d %d) rotate(%.1f) scale(%.2f)" fill="#000" opacity="%.2f"><path d="M0 0 C 22 -20 52 -20 74 0 C 52 20 22 20 0 0 Z"/></g>' % (int(cx + dx), int(cy + dy), angle, scale, opacity))
+        parts.append('<path d="M%d %d C %d %d %d %d %d %d" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" opacity="%.2f"/>' % (
+            int(cx + rng.randint(-120, 120)), int(cy + rng.randint(-60, 60)),
+            int(cx + rng.randint(-60, 60)), int(cy + rng.randint(-90, -20)),
+            int(cx + rng.randint(20, 100)), int(cy + rng.randint(10, 70)),
+            int(cx + rng.randint(-150, 150)), int(cy + rng.randint(40, 90)), rng.uniform(0.35, 0.65)))
+    for _ in range(rng.randint(6, 12)):
+        side = rng.choice((0, 1))
+        x = rng.randint(25, 230) if side == 0 else rng.randint(1050, 1255)
+        y = rng.randint(120, 610)
+        parts.append('<circle cx="%d" cy="%d" r="%d" fill="#000" opacity="%.2f"/>' % (x, y, rng.randint(3, 9), rng.uniform(0.4, 0.75)))
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _courseware_bg_from_model(settings: Settings | None, state: dict) -> tuple[str, str]:
+    """每次生成独立创作一张背景 SVG；模型不可用或输出非法时回退到随机构图。"""
+    if settings is not None:
+        prompt = _courseware_bg_prompt(state)
+        system = "你是课件背景视觉设计助手，只输出一张离线可用的单色矢量背景 SVG，不解释。"
+        message = prompt
+        for attempt in range(2):
+            try:
+                raw = _llm_text(settings, system, message, 2600)
+            except Exception:
+                raw = ""
+            ok, payload = _valid_courseware_bg_svg(raw)
+            if ok:
+                return payload, "ai"
+            if raw and attempt == 0:
+                message = prompt + "\n\n上一次输出不合格：" + str(payload)[:160] + "。请重新输出完整 SVG，只输出 SVG 代码。"
+    return _fallback_bg_svg(state), "fallback"
 
 def _courseware_preset_choices(meta: dict) -> tuple[str, ...]:
     """技能 design-systems 只要求低年级避开 editorial/noir、高年级避开 bloom；其余交由模型按内容气质选择，工作台不按学科再缩小范围。"""
@@ -3569,7 +3639,7 @@ def _courseware_prompt(state: dict) -> str:
         "3. 页数取 " + page_hint + "；每页 data-duration 1–9 分钟，全篇相加等于课时（当前 " + str(meta.get("duration_min") or 45) + " 分钟，必须在课型时长区间内）；正文每页不超过 " + str(body_limit) + " 字（建议 " + str(suggest_body) + " 字以内，写完逐页数 .bd 可见文字）；版式只用 c/lr/host/rhost/tb/bt/rows2/cards3/cards4/quad，全篇至少 4 种且相邻两页不得相同（可按 c→lr→cards3→host→rows2→quad→bt→cards4→rhost→tb 轮换）。\n"
         "4. " + timeline_rule + "过程演示写在 .bd 上：<div class=\"bd host\" data-timeline=\"3\">…<p class=\"tl-step\">0 / 3</p></div>，配 --s1…--s3 样式；data-steps 需配 data-step-next 按钮。\n"
         "5. 互动按技能 references/interactions.md 的五件套（data-pick 配 data-fb/data-submit/[data-feedback]、data-toggle=\"id\" 配 hidden 的 id 元素、data-timer-btn 配 section data-timer、data-roll-call、data-steps）与 references/teaching-patterns.md 的学段互动频率设计（低年级每 2 页约 1 次、中年级每 2–3 页约 1 次、高年级每 3 页约 1 次）；练习/判断/出口题页按技能要求给可揭示或可选择的答案，错误选项写引导反馈。\n"
-        "6. 每页一个结论 + 一个服务内容的视觉锚点：用 .wordcard/.card/.mini/.bar/.pie/.sq/.numline/.frac/.tl/.flow 等并配可读文字；禁止用无文字说明的渐变圆、色块或 .obj 冒充课文景物（如菊花、秋天），不要为凑道具放装饰；主题背景插画由系统按课题自动铺（data-motif），页面里不要写背景、图片或外链。\n"
+        "6. 每页一个结论 + 一个服务内容的视觉锚点：用 .wordcard/.card/.mini/.bar/.pie/.sq/.numline/.frac/.tl/.flow 等并配可读文字；禁止用无文字说明的渐变圆、色块或 .obj 冒充课文景物（如菊花、秋天），不要为凑道具放装饰；主题背景插画由系统按本课内容独立生成并铺在底层，页面里不要写背景、图片或外链。\n"
         "7. 不用 <script>、onclick、外链、<img>、<iframe>；不写「按 →」「点击下一页」等操作说明。\n"
     )
     return "\n".join(lines)
@@ -3737,7 +3807,7 @@ def _script_feedback(code: int, output: str, fallback: str) -> str:
     return (fallback + "：" + text) if text else fallback
 
 
-def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: Path) -> tuple[str, str, str, str]:
+def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: Path, bg_svg: str = "") -> tuple[str, str, str, str]:
     """生成片段并跑技能脚本（build_deck → qa_deck → qa_render），不合格带原因重试。
 
     返回 (html_path, preset, kind, stage)；全部尝试失败抛 BadRequest。
@@ -3745,12 +3815,14 @@ def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: 
     meta = state.get("meta") or {}
     kind = _courseware_kind(meta)
     stage = _courseware_stage(meta)
-    motif = _courseware_motif(meta)
     system = _courseware_system()
     base_prompt = _courseware_prompt(state)
     retry_note = ""
     scripts = assets.parent / "scripts"
     fragment_path = temp_html.with_suffix(".fragment.html")
+    bg_path = temp_html.with_suffix(".bg.svg")
+    bg_svg = bg_svg or _fallback_bg_svg(state)
+    bg_path.write_text(bg_svg, encoding="utf-8")
     title = str(meta.get("topic") or "课件")
     subject = str(meta.get("subject") or "")
     grade = str(meta.get("grade") or "")
@@ -3782,7 +3854,7 @@ def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: 
                             pass
                     build_args = [
                         str(fragment_path), "--title", title, "--subject", subject, "--grade", grade,
-                        "--preset", preset, "--stage", stage, "--kind", kind, "--motif", motif,
+                        "--preset", preset, "--stage", stage, "--kind", kind, "--bg-svg", str(bg_path),
                         "--out", str(temp_html), "--assets", str(assets),
                     ]
                     code, output = _run_courseware_script(scripts / "build_deck.py", build_args, timeout=90)
@@ -3810,11 +3882,12 @@ def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: 
                 retry_note = ("\n\n上一次输出不合格：" + last + "。请只修改不合格项，其余内容与版式保持不变，重新输出完整片段（保留 PRESET 行），不要解释。\n" 
                              "修正提示：练习/出口题页按技能给可揭示或可选择的答案（data-toggle 配 hidden 的 id 元素，或 data-pick 配 data-fb/data-submit/[data-feedback]）；过程演示不足就给难点页的 .bd 补 data-timeline=\"3\" 并配 .tl-step 和 --s1…--s3 样式；请逐条对照技能硬约束修正，写前先核对页数、data-timeline 处数、版式和时长。")
     finally:
-        if fragment_path.exists():
-            try:
-                fragment_path.unlink()
-            except OSError:
-                pass
+        for cleanup_path in (fragment_path, bg_path):
+            if cleanup_path.exists():
+                try:
+                    cleanup_path.unlink()
+                except OSError:
+                    pass
     detail = "；".join(history[-3:]) if history else last
     raise BadRequest("模型没有返回合规课件页面（" + detail + "），请重试", code="courseware_empty")
 
@@ -3848,8 +3921,9 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
             temp_html.unlink()
         except OSError:
             pass
+    bg_svg, bg_source = _courseware_bg_from_model(settings, state)
     try:
-        built_html, preset, kind, stage = _build_courseware(settings, state, assets, temp_html)
+        built_html, preset, kind, stage = _build_courseware(settings, state, assets, temp_html, bg_svg=bg_svg)
         os.replace(built_html, path)
     except BadRequest:
         if temp_html.exists():
@@ -3880,7 +3954,7 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
         state["output"] = {"filename": pptx_path.name, "path": str(pptx_path), "kind": "pptx",
                            "html_filename": path.name, "html_path": str(path),
                            "pptx_filename": pptx_path.name, "pptx_path": str(pptx_path),
-                           "pptx_note": "", "preset": preset, "kind_detail": kind, "stage": stage, "motif": _courseware_motif(meta),
+                           "pptx_note": "", "preset": preset, "kind_detail": kind, "stage": stage, "bg_source": bg_source,
                            "checks_failed": [], "override": False}
         _append_event(state, "pptx_generated", {"file": pptx_path.name, "html": path.name, "preset": preset})
     else:
@@ -3888,7 +3962,7 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
                            "html_filename": path.name, "html_path": str(path),
                            "pptx_filename": "",
                            "pptx_note": pptx_note or "课件以网页交付，用浏览器打开即可放映",
-                           "preset": preset, "kind_detail": kind, "stage": stage, "motif": _courseware_motif(meta),
+                           "preset": preset, "kind_detail": kind, "stage": stage, "bg_source": bg_source,
                            "checks_failed": [], "override": False}
         _append_event(state, "html_generated", {"file": path.name, "preset": preset})
     _persist(db, state)

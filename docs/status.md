@@ -380,3 +380,12 @@ python scripts\verify_e2e.py
 - 工作台仍保留、待用户判断的额外规则：每节固定 2 题（快速模式 1 题）的问答数量；`_exit_focus` 截取首分句（≤34 字）把出口题并入最后一行评价关注点；过程环节保留教师回答里的环节名与分钟数；课件生成最多 6 次重试；课件主题背景由工作台按课题自动选择（非模型自选）。
 
 验证：`pytest -q`（services/workbench）537 passed；`scripts\preflight.ps1`：PREFLIGHT OK。
+
+## 2026-12-18 题量由模型按难度决定；课件背景每次独立生成
+
+- 问答题量：按用户确认，去掉工作台固定的「标准模式每节 2 题 / quick 1 题」与解析层 `[:3]` 截断；`_question_generation_prompt` 改为说明「问题数量由你根据本节内容的难度与教学重要性自行决定（简单环节可少问，关键或难点环节可多问），不要为凑数拆题，也不要把多个独立问题塞进一条」，`_parse_question_specs` / `_questions_from_specs` 不再截断题数；`_llm_question_specs` 输出预算 900→1600；`_question_count` 函数删除。
+- 其余待确认项按用户要求保持现状：`_exit_focus` 仍把出口题压成首分句短摘要并入最后一行评价关注点；教学过程仍保留教师回答里的环节名与分钟数；课件互动质量只做提示引导，不重新加硬门槛。
+- 课件主题背景改为每次独立生成，不再从固定素材库挑选：删除 `primary-html-courseware/assets/motifs/*.svg` 固定素材库与工作台 `_courseware_motif` 固定映射；`scripts/build_deck.py` 的 `--motif` 改为 `--bg-svg <文件>`，读取本课生成的背景 SVG 内联为 `--bg-motif` 并写 `data-motif="custom"`；`references/backgrounds.md` 同步改为独立生成规范。
+- 工作台新增 `_valid_courseware_bg_svg`（校验 `viewBox 0 0 1280 720`、禁止 `<style>/<script>/<text>/<foreignObject>/<image>/外链/事件属性` 等）、`_courseware_bg_prompt`、`_courseware_bg_from_model`（每次生成课件时调用模型独立创作 1280×720 单色主题背景 SVG，非法最多重试一次，仍失败则用 `_fallback_bg_svg` 按当次随机种子生成新的边缘构图作保底，每次不同不复用模板）；输出记录 `bg_source`（ai / fallback）。
+- 验证：实机调用背景生成两次均 `source=ai`、合法且两张不同（4288 / 5213 字符）；真实重新生成《秋天的怀念》课件 `preset=editorial`、`stage=high`、`kind=lesson`、`bg_source=ai`，HTML 含 `data-motif="custom"`、`--bg-motif` 与 `#stage::before`，PPTX 导出成功；新增题量动态测试（模型返回 4 题时保留 4 题）与背景校验/独立生成测试。
+- `pytest -q`（services/workbench）：538 passed；`scripts\preflight.ps1`：PREFLIGHT OK。
