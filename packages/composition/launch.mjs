@@ -17,6 +17,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
+import { loginPageHtml, startupPageHtml, readStartupSplashConfig } from './login-pages.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 // 产品目录：harness home、教师工作区、本机数据都在 `<产品>/data` 下，
@@ -169,100 +170,30 @@ let dshChild = null
 let webUrl = ''
 let loginError = ''
 
-function loginPage(error = '') {
-  const message = error ? `<p class="err">${error.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</p>` : ''
-  const clearLoginPrefs = process.env.EDU_LOGOUT === '1'
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>meansfuture HARNESS · 登录</title>
-<style>body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;background:transparent;color:#111214;display:flex;align-items:center;justify-content:center;min-height:100vh;-webkit-font-smoothing:antialiased}
-body::before{content:"";position:fixed;inset:0;border-radius:32px;background:linear-gradient(155deg,#f6f7f9 0%,#eaedf0 54%,#f2f4f6 100%);z-index:-1}
-.card{background:linear-gradient(120deg,rgba(255,255,255,.52),rgba(255,255,255,.1) 46%,rgba(255,255,255,.34));border:1px solid rgba(255,255,255,.8);border-radius:32px;padding:34px 34px;width:340px;box-shadow:0 20px 48px -34px rgba(30,32,35,.26),inset 0 1px 0 rgba(255,255,255,.92),inset 0 -1px 0 rgba(255,255,255,.3);}
-h1{font-size:26px;line-height:1.2;letter-spacing:-.03em;margin:0 0 4px;font-weight:700;display:flex;align-items:center;gap:6px}
-h1 .tag{font-size:9px;letter-spacing:.08em;background:#D71019;color:#fff;padding:3px 5px;border-radius:32px}p.sub{margin:0 0 22px;color:rgba(60,60,67,.62);font-size:13px}
-label{display:block;font-size:13px;font-weight:500;color:rgba(60,60,67,.62);margin:14px 0 6px}
-input{width:100%;box-sizing:border-box;min-height:44px;padding:10px 13px;border:1px solid rgba(255,255,255,.8);border-radius:32px;background:rgba(255,255,255,.55);font:inherit;color:#111214;outline:none;transition:background .2s,box-shadow .2s}
-input:focus{background:#fff;box-shadow:0 0 0 3.5px rgba(17,18,20,.08)}
-button{margin-top:22px;width:100%;min-height:46px;padding:10px;border:0;border-radius:32px;background:#D71019;color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.14);transition:transform .22s cubic-bezier(.22,1,.36,1),background .2s}
-button:active{transform:scale(.97);background:#b80d15}
-.prefs{display:flex;gap:16px;margin-top:14px;font-size:13px;color:rgba(60,60,67,.62)}.prefs label{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:400}.prefs input{width:auto;min-height:0;accent-color:#1a1a1a}
-.err{color:#D71019;background:rgba(215,16,25,.08);border-radius:32px;padding:8px 10px;font-size:13px;margin:0 0 10px}
-html.tauri body{padding-top:44px;box-sizing:border-box}
-#ltb{display:none;position:fixed;top:0;left:0;right:0;height:44px;z-index:20;align-items:center;padding:0 4px 0 18px;box-sizing:border-box;background:transparent;border:0;font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;color:#1c1c1e;user-select:none}
-html.tauri #ltb{display:flex}
-#ltb .b{display:flex;align-items:center;gap:6px;padding-right:8px}
-#ltb .w{font-weight:700;letter-spacing:-.03em}
-#ltb .g{font-size:7px;font-weight:800;letter-spacing:.06em;padding:2px 3px;border-radius:3px;background:#D71019;color:#fff}
-#ltb .d{flex:1;height:100%}
-#ltb button{width:46px;height:32px;border:0;border-radius:6px;background:transparent!important;box-shadow:none!important;color:inherit;display:grid;place-items:center;padding:0}
-#ltb button:hover{background:rgba(118,118,128,.14)!important}
-#ltb button[data-win=close]:hover{background:rgba(118,118,128,.14);color:inherit}</style></head>
-<body><div id="ltb" data-tauri-drag-region><div class="b" data-tauri-drag-region><span class="w">meansfuture</span><span class="g">HARNESS</span></div><div class="d" data-tauri-drag-region></div><button type="button" data-win="minimize" aria-label="最小化"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2"/></svg></button><button type="button" data-win="maximize" aria-label="最大化"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button><button type="button" data-win="close" aria-label="关闭"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.2"/></svg></button></div><div class="card"><h1>meansfuture <span class="tag">HARNESS</span></h1><p class="sub">教师工作台 · 用学校账号登录</p>${message}
-<form method="post" action="/login" id="login-form">
-<label>账号</label><input name="account" autocomplete="username" required autofocus>
-<label>口令</label><input name="password" type="password" autocomplete="current-password" required>
-<div class="prefs"><label><input type="checkbox" id="remember"> 记住账号</label></div>
-<button type="submit">登录</button></form></div>
-<script>
-(function(){
-  var KEY='edu-login-prefs';
-  if(location.search.indexOf('logout=1')>=0){try{localStorage.removeItem(KEY);}catch(e){}}
-  if(${clearLoginPrefs ? 'true' : 'false'}){try{localStorage.removeItem(KEY);}catch(e){}}
-  var form=document.getElementById('login-form');
-  var account=form.account, remember=document.getElementById('remember');
-  // 出于安全考虑不再把口令写入 localStorage，只记忆账号；不自动提交登录。
-  function save(){ try{localStorage.setItem(KEY,JSON.stringify({account:account.value}));}catch(e){} }
-  try{var saved=JSON.parse(localStorage.getItem(KEY)||'null'); if(saved&&saved.account){account.value=saved.account;}}catch(e){}
-  form.addEventListener('submit',save);
-  if(window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow){
-    document.documentElement.classList.add('tauri');
-    var api=window.__TAURI__.window;
-    var win=api.getCurrentWindow();
-    document.getElementById('ltb').addEventListener('mousedown',function(ev){
-      if(ev.button!==0 || ev.target.closest('button')) return;
-      if(win && win.startDragging){ ev.preventDefault(); win.startDragging(); }
-    });
-    document.querySelectorAll('#ltb [data-win]').forEach(function(btn){
-      btn.addEventListener('click',function(ev){
-        ev.stopPropagation();
-        var action=btn.getAttribute('data-win');
-        var method=action==='maximize'?'toggleMaximize':action;
-        if(win && typeof win[method]==='function'){ win[method](); }
-      });
-    });
-    document.getElementById('ltb').addEventListener('dblclick',function(ev){
-      if(ev.target.closest('button')) return;
-      if(win && win.toggleMaximize) win.toggleMaximize();
-    });
+const splashLibDir = join(here, 'vendor', 'dsh-startup-screen', 'lib')
+
+function readSplashAsset(name, encoding) {
+  try {
+    return readFileSync(join(splashLibDir, name), encoding)
+  } catch {
+    return null
   }
-})();
-</script></body></html>`
 }
 
-function waitingPage() {
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>meansfuture HARNESS · 启动中</title>
-<style>body{margin:0;font:15px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;background:transparent;color:#111214;display:flex;align-items:center;justify-content:center;min-height:100vh}
-body::before{content:"";position:fixed;inset:0;border-radius:32px;background:linear-gradient(155deg,#f6f7f9 0%,#eaedf0 54%,#f2f4f6 100%);z-index:-1}
-.card{background:linear-gradient(120deg,rgba(255,255,255,.52),rgba(255,255,255,.1) 46%,rgba(255,255,255,.34));border:1px solid rgba(255,255,255,.8);border-radius:32px;padding:34px 34px;width:320px;text-align:center;box-shadow:0 20px 48px -34px rgba(30,32,35,.26),inset 0 1px 0 rgba(255,255,255,.92),inset 0 -1px 0 rgba(255,255,255,.3);}
-h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px}
-html.tauri body{padding-top:44px;box-sizing:border-box}
-#ltb{display:none;position:fixed;top:0;left:0;right:0;height:44px;z-index:20;align-items:center;padding:0 4px 0 18px;box-sizing:border-box;background:transparent;border:0;font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;color:#111214;user-select:none}
-html.tauri #ltb{display:flex}
-#ltb .b{display:flex;align-items:center;gap:6px;padding-right:8px;font-weight:700;letter-spacing:-.03em}
-#ltb .g{font-size:7px;font-weight:800;letter-spacing:.06em;padding:2px 3px;border-radius:3px;background:#D71019;color:#fff}
-#ltb .d{flex:1;height:100%}
-#ltb button{width:46px;height:32px;border:0;border-radius:6px;background:transparent!important;box-shadow:none!important;color:inherit;display:grid;place-items:center;padding:0}
-#ltb button:hover{background:rgba(118,118,128,.14)!important}
-#ltb button[data-win=close]:hover{background:rgba(118,118,128,.14);color:inherit}</style></head>
-<body><div id="ltb" data-tauri-drag-region><div class="b" data-tauri-drag-region>meansfuture <span class="g">HARNESS</span></div><div class="d" data-tauri-drag-region></div><button type="button" data-win="minimize" aria-label="最小化"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.2"/></svg></button><button type="button" data-win="maximize" aria-label="最大化"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></button><button type="button" data-win="close" aria-label="关闭"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.2"/></svg></button></div><div class="card"><h1>meansfuture HARNESS</h1><p>正在启动工作台…</p><p id="hint" style="color:rgba(60,60,67,.62);font-size:13px">首次启动需要几秒</p></div>
-<script>async function tick(){try{const r=await fetch('/status');const j=await r.json();if(j.loginRequired){location.replace('/login');return}if(j.url){location.replace(j.url);return}}catch(e){}setTimeout(tick,500)}tick();
-if(window.__TAURI__ && window.__TAURI__.window && window.__TAURI__.window.getCurrentWindow){
-  document.documentElement.classList.add('tauri');
-  var win=window.__TAURI__.window.getCurrentWindow();
-  document.getElementById('ltb').addEventListener('mousedown',function(ev){if(ev.button!==0||ev.target.closest('button'))return;if(win&&win.startDragging){ev.preventDefault();win.startDragging();}});
-  document.querySelectorAll('#ltb [data-win]').forEach(function(btn){
-    btn.addEventListener('click',function(ev){ev.stopPropagation();var a=btn.getAttribute('data-win');var m=a==='maximize'?'toggleMaximize':a;if(win&&win[m])win[m]();});
-  });
-  document.getElementById('ltb').addEventListener('dblclick',function(ev){if(ev.target.closest('button'))return;if(win&&win.toggleMaximize)win.toggleMaximize();});
-}</script></body></html>`
+function splashConfig() {
+  return readStartupSplashConfig(home)
+}
+
+function loginPage(error = '') {
+  return loginPageHtml({
+    error,
+    clearLoginPrefs: process.env.EDU_LOGOUT === '1',
+    config: splashConfig(),
+  })
+}
+
+function startupPage() {
+  return startupPageHtml({ config: splashConfig() })
 }
 
 async function centerLogin(account, password) {
@@ -328,12 +259,39 @@ async function uiSignIn(resume = false) {
           expired = response.ok && (await response.json()).valid === false
         } catch { /* Allow the workbench to offer a retry if the local service is unreachable. */ }
       }
-      res.end(showForm || expired ? loginPage(loginError || (expired ? "教师登录已过期，请重新登录。" : "")) : waitingPage())
+      res.end(showForm || expired ? loginPage(loginError || (expired ? '教师登录已过期，请重新登录。' : '')) : startupPage())
+      return
+    }
+    if (req.method === 'GET' && (route.pathname === '/dsh-startup/splash.css' || route.pathname === '/dsh-startup/splash.js')) {
+      const isCss = route.pathname.endsWith('.css')
+      const text = readSplashAsset(isCss ? 'splash.css' : 'splash.js', 'utf8')
+      if (!text) { res.writeHead(404); res.end('not found'); return }
+      res.writeHead(200, { 'content-type': isCss ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8', 'cache-control': 'no-store' })
+      res.end(text)
+      return
+    }
+    if (req.method === 'GET' && route.pathname.startsWith('/dsh-startup/asset/')) {
+      const name = basename(decodeURIComponent(route.pathname.slice('/dsh-startup/asset/'.length)))
+      if (!/^[a-z0-9._-]+\.mp3$/i.test(name) || name.includes('..')) { res.writeHead(404); res.end(); return }
+      const bytes = readSplashAsset(join('assets', name))
+      if (!bytes) { res.writeHead(404); res.end(); return }
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'content-length': String(bytes.length) })
+      res.end(bytes)
+      return
+    }
+    if (req.method === 'GET' && route.pathname.startsWith('/dsh-startup/fonts/')) {
+      const name = basename(decodeURIComponent(route.pathname.slice('/dsh-startup/fonts/'.length)))
+      if (!/^[a-z0-9._-]+\.(woff2?|ttf|otf)$/i.test(name) || name.includes('..')) { res.writeHead(404); res.end(); return }
+      const bytes = readSplashAsset(join('fonts', name))
+      if (!bytes) { res.writeHead(404); res.end(); return }
+      const type = name.endsWith('.woff2') ? 'font/woff2' : name.endsWith('.woff') ? 'font/woff' : 'font/ttf'
+      res.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=86400', 'content-length': String(bytes.length) })
+      res.end(bytes)
       return
     }
     if (req.method === 'GET' && req.url.startsWith('/status')) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-      res.end(JSON.stringify({ url: submitting ? '' : webUrl, loginRequired: Boolean(loginError) && !submitting }))
+      res.end(JSON.stringify({ url: submitting ? '' : webUrl, loginRequired: Boolean(loginError) && !submitting, error: loginError || '' }))
       return
     }
     if (req.method === 'POST' && req.url.startsWith('/logout')) {
@@ -348,12 +306,23 @@ async function uiSignIn(resume = false) {
       return
     }
     if (req.method === 'POST' && req.url === '/login') {
+      const wantsJson = String(req.headers.accept || '').includes('application/json')
+      const respondLogin = (payload) => {
+        const body = wantsJson
+          ? JSON.stringify(payload)
+          : (payload.ok ? startupPage() : loginPage(payload.error || ''))
+        res.writeHead(200, {
+          'content-type': wantsJson ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+        })
+        res.end(body)
+      }
       if (submitting) {
-        res.writeHead(409, { 'content-type': 'text/html; charset=utf-8' })
-        res.end(loginPage('登录正在进行，请稍候。'))
+        respondLogin({ ok: false, error: '登录正在进行，请稍候。' })
         return
       }
       submitting = true
+      loginError = ''
       const chunks = []
       try {
         for await (const chunk of req) chunks.push(chunk)
@@ -362,20 +331,19 @@ async function uiSignIn(resume = false) {
         const restarting = !settle
         if (restarting) {
           await restartWithLogin(payload)
-          res.once('finish', () => shutdown(0))
+          res.once('finish', () => setTimeout(() => shutdown(0), 180))
         } else {
           settle(payload)
           settle = null
           submitting = false
         }
         loginError = ''
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-        res.end(waitingPage())
+        respondLogin({ ok: true })
       } catch (error) {
         submitting = false
-        log('login.failed', { message: error instanceof Error ? error.message : String(error) })
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-        res.end(loginPage(String(error instanceof Error ? error.message : error)))
+        const message = String(error instanceof Error ? error.message : error)
+        log('login.failed', { message })
+        respondLogin({ ok: false, error: message })
       }
       return
     }

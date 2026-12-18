@@ -39,7 +39,7 @@ ADMIN = (
 )
 TEACHER = (
     os.environ.get("EDU_E2E_TEACHER_ACCOUNT", "teacher01"),
-    os.environ.get("EDU_E2E_TEACHER_PASSWORD", "edu-teacher-2026"),
+    os.environ.get("EDU_E2E_TEACHER_PASSWORD", "123456"),
 )
 
 

@@ -17,7 +17,8 @@ from app.domain.knowledge.embedding import Embedder
 
 logger = logging.getLogger(__name__)
 
-DEMO_PASSWORD = "edu-teacher-2026"
+DEMO_PASSWORD = "123456"
+DEMO_TEACHERS = (("teacher01", "张老师"), ("teacher02", "李老师"))
 DEMO_DOCS = (
     (
         "public",
@@ -53,8 +54,10 @@ def seed_demo(db: Database, settings: Settings, embedder: Embedder) -> None:
     if not school_id:
         return
     existing = {str(row["account"]) for row in db.query("SELECT account FROM teachers WHERE school_id = ?", (school_id,))}
-    for account, name in (("teacher01", "张老师"), ("teacher02", "李老师")):
+    for account, name in DEMO_TEACHERS:
         if account in existing:
+            # 开发/演示种子：每次启动保证测试账号口令为 DEMO_PASSWORD 并解除登录锁定。
+            auth_service.ensure_demo_password(db, school_id=school_id, account=account, password=DEMO_PASSWORD)
             continue
         auth_service.create_teacher(
             db,
@@ -63,6 +66,7 @@ def seed_demo(db: Database, settings: Settings, embedder: Embedder) -> None:
             name=name,
             password=DEMO_PASSWORD,
             role="teacher",
+            allow_weak_password=True,
         )
     teacher_profiles.seed_profiles(db, school_id)
     teacher_assignments.seed(db, school_id)

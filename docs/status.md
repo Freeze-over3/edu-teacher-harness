@@ -389,3 +389,31 @@ python scripts\verify_e2e.py
 - 工作台新增 `_valid_courseware_bg_svg`（校验 `viewBox 0 0 1280 720`、禁止 `<style>/<script>/<text>/<foreignObject>/<image>/外链/事件属性` 等）、`_courseware_bg_prompt`、`_courseware_bg_from_model`（每次生成课件时调用模型独立创作 1280×720 单色主题背景 SVG，非法最多重试一次，仍失败则用 `_fallback_bg_svg` 按当次随机种子生成新的边缘构图作保底，每次不同不复用模板）；输出记录 `bg_source`（ai / fallback）。
 - 验证：实机调用背景生成两次均 `source=ai`、合法且两张不同（4288 / 5213 字符）；真实重新生成《秋天的怀念》课件 `preset=editorial`、`stage=high`、`kind=lesson`、`bg_source=ai`，HTML 含 `data-motif="custom"`、`--bg-motif` 与 `#stage::before`，PPTX 导出成功；新增题量动态测试（模型返回 4 题时保留 4 题）与背景校验/独立生成测试。
 - `pytest -q`（services/workbench）：538 passed；`scripts\preflight.ps1`：PREFLIGHT OK。
+
+## 2026-12-18 登录界面三层重做与启动动画衔接
+
+- 登录页改为三层结构：底层沿用主界面银灰画布（顶栏 64px，右上角仅最小化/最大化/关闭三个按钮，移除左侧品牌）；中层为四周内缩白色圆角面板（顶部 64px、其余 8px，圆角 32px）；上层登录卡居中，保留品牌、副标题、账号/口令、记住账号与登录按钮；登录页与启动动画移除 `#D71019` 正红，改为中性黑白灰。
+- 本地 8812 服务新增 `/dsh-startup/splash.css`、`/dsh-startup/splash.js` 与 `/dsh-startup/asset/*` 路由，页面生成拆到 `packages/composition/login-pages.mjs`；登录提交改为 fetch 后立即 `replay()` 播放 `dsh-startup-screen` 启动动画，同时后台连接中心、工作台与 DSH。
+- 删除「正在启动工作台…」等待页；`/` 在会话恢复场景直接渲染启动动画页。`splash.js` 在终幕与 `.dsu-handoff` 之间加入 `window.__DSH_STARTUP_HOLD__` / `API.release()` 门闩：服务未就绪时停在终幕，就绪后再淡出；跳过或兜底请求时显示中性等待层；动画播完且服务就绪才跳转。
+- 进入主界面不重复播放：跳转地址追加 `#edu_splash=played`（hash 可穿过 DSH token 303 重定向），`dsh-startup-screen` 的 bootstrap 识别该标记并跳过启动动画、同时写入已播标记；登录失败（含中心不可达/口令错误）回到登录表单并显示错误，可重试。
+- 验证：无头 Edge 1280×860 实测登录页三层视觉与无正红、错误口令恢复、正确登录 → 动画 → 带标记跳转工作台且主界面 `skip=true` 无启动节点；延迟 `/status` 实测终幕停留（`__DSH_STARTUP_HELD__=true`）与跳过兜底等待层；`node --check` 与 `scripts\preflight.ps1` 通过。
+
+## 2026-12-18 登录页细节调整（顶栏/品牌字体/记住账号/登录卡比例）
+
+- 顶栏高度与主界面一致改为 26px（窗口按钮 46×26），白色面板随之上移（inset 26px 8px 8px）；品牌名「meansfuture」与 HARNESS 标牌改用随包分发的 Unbounded 700（SIL OFL 1.1，字体与许可证位于 `packages/composition/vendor/dsh-startup-screen/lib/fonts/`，由 8812 服务的 `/dsh-startup/fonts/*` 路由提供）。
+- 居中登录卡保持 700px 宽与 1280/860 宽高比（与默认桌面窗口 1280×860 一致），改为上下布局：品牌区仅居中显示 Unbounded 700 的「meansfuture」与 HARNESS 角标（去掉副标题），下方居中账号/口令表单；口令输入框右侧增加眼睛按钮切换明文/密文。
+- 「记住账号」勾选并登录成功后保存账号与口令到本机 localStorage，下次启动自动填写账号与口令并勾选；退出登录只清除口令、保留账号，下次打开不自动填写口令。
+- 本机中心需运行在 `http://127.0.0.1:8800`；开发种子账号 `teacher01`（及 `teacher02`）口令为 `123456`（`services/center/app/seed.py`，仅 `EDU_SEED_ON_START=1` 时允许弱口令，并在启动时确保为 123456、清除登录锁定；正式建号/改密仍要求至少 12 位），多次错误仍会触发 15 分钟锁定。
+- 验证：无头 Edge 1280×860 实测顶栏 26px、登录卡 700×470（比例 1.488）、上下布局品牌居中且无副标题、Unbounded 字体加载成功、页面无 `#D71019`；眼睛按钮切换 `password/text` 与图标状态正常；记住账号后重新打开自动填写账号+口令，`?logout=1` 后仅保留账号且口令为空；登录跳转工作台 `skip=true`。
+
+## 2026-12-18 登录卡紧凑化与演示口令恢复 123456
+
+- 登录卡保持 1280/860 宽高比，尺寸由 700×470 缩小为 440×296；品牌区改为 20px Unbounded 700 的 meansfuture 与 7px HARNESS 角标作为点缀，去掉多余留白与副标题；保留口令眼睛切换与记住账号逻辑。
+- 开发/演示种子账号 teacher01/teacher02 口令恢复为 123456：`seed.py` 的 `DEMO_PASSWORD=123456`，`auth_service.create_teacher` / `ensure_demo_password` 增加 `allow_weak_password`（默认 False，仅种子调用）；同步更新中心测试、start-desktop / verify 脚本与 README；本机 `.center-data` 已应用并重启中心。
+- 验证：`services/center` pytest 159 passed；重启中心后 `teacher01 / 123456` 登录 200、`edu-teacher-2026` 返回 401；无头 Edge 实测登录卡 440×296（比例 1.488）、品牌 20px、无副标题、眼睛按钮切换正常。
+
+## 2026-12-19 作业生成页：作业内容单入口
+
+- 作业中心「作业生成」页中，卡片标题由「生成作业」改为「作业内容」；默认展示原「手动布置作业」界面（逐题输入、添加内容、查看/发布作业），右上角不再提供模式切换，改为单个「添加书面作业」按钮。
+- 点击「添加书面作业」进入原 AI 共创界面（生成方式/出题范围/难度/题量/生成预览），AI 界面头部与预览头部提供「返回」按钮，可返回默认的手动布置界面；两界面草稿各自保留。
+- 验证：无头浏览器实测默认显示作业内容 + 手动输入 + 添加书面作业；点击进入 AI 共创（生成方式、返回），点击返回恢复手动布置界面，无旧「手动布置作业 / AI 共创作业」切换；`node --check` 与 `scripts\preflight.ps1` 通过。

@@ -18,8 +18,8 @@ _SALT_BYTES = 16
 MIN_PASSWORD_LENGTH = 12
 
 
-def hash_password(password: str) -> str:
-    if len(password) < MIN_PASSWORD_LENGTH:
+def hash_password(password: str, *, allow_weak: bool = False) -> str:
+    if not allow_weak and len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"口令至少 {MIN_PASSWORD_LENGTH} 位")
     salt = secrets.token_bytes(_SALT_BYTES)
     digest = _digest(password, salt, _ITERATIONS)

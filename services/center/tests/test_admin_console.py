@@ -10,6 +10,7 @@ ORIGIN = {"Origin": "http://testserver"}
 ADMIN_ACCOUNT = "admin01"
 ADMIN_PASSWORD = "edu-admin-2026"
 TEACHER_PASSWORD = "edu-teacher-2026"
+DEMO_TEACHER_PASSWORD = "123456"
 
 
 def _login_console(client, account: str = ADMIN_ACCOUNT, password: str = ADMIN_PASSWORD):
@@ -53,7 +54,7 @@ def test_teacher_is_redirected_from_console(client, teacher):
     assert response.status_code == 302
     assert response.headers["location"] == "/admin/login"
 
-    logged_in = _login_console(client, "teacher01", TEACHER_PASSWORD)
+    logged_in = _login_console(client, "teacher01", DEMO_TEACHER_PASSWORD)
     assert logged_in.status_code == 303
     assert client.get("/admin", follow_redirects=False).status_code == 302
 

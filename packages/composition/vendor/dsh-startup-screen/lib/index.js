@@ -66,8 +66,8 @@ const DEFAULTS = {
   orgSub: 'TEACHING WORKBENCH',
   welcomeBox: 'MEANSFUTURE HARNESS',
   footer: 'MEANSFUTURE EDUCATION',
-  accent: '#D71019',
-  glitchA: '#D71019',
+  accent: '#18181b',
+  glitchA: '#18181b',
   glitchB: '#BCBBBF',
   /* 液态玻璃：底板/黑幕改成半透明的磨砂层，透过它能看到后面的界面或窗口。
      文字、线条、鲸鱼标识这些「主体素材」保持不透明，只让背景层透。
@@ -197,6 +197,7 @@ var root=document.getElementById('dsh-startup-root');
 var off=!c.enabled;
 if(!off&&c.mode==='session'&&sessionStorage.getItem('dsh-startup-screen:shown')==='1')off=true;
 if(!off&&c.mode==='daily'&&localStorage.getItem('dsh-startup-screen:day')===new Date().toISOString().slice(0,10))off=true;
+if(!off&&(location.search.indexOf('edu_splash=played')>=0||location.hash.indexOf('edu_splash=played')>=0)){off=true;try{if(c.mode==='session')sessionStorage.setItem('dsh-startup-screen:shown','1');if(c.mode==='daily')localStorage.setItem('dsh-startup-screen:day',new Date().toISOString().slice(0,10));}catch(e){}}
 if(off){window.__DSH_STARTUP_SKIP__=true;if(root&&root.parentNode)root.parentNode.removeChild(root);}
 else{document.documentElement.classList.add('dsu-lock');/* 兜底：连 splash.js 都没跑起来（404/被拦/语法错）时，9 秒后无条件放行，绝不锁黑屏。判据是「时间线有没有开始跑」而不是类名 —— dsu-boot 在 run() 之前就被摘掉，按类名判等于永不生效 */setTimeout(function(){try{if(window.__DSH_STARTUP_RUNNING__===true)return;var r=document.getElementById('dsh-startup-root');if(r&&r.parentNode)r.parentNode.removeChild(r);document.documentElement.classList.remove('dsu-lock');if(document.body)document.body.style.overflow='';window.__DSH_STARTUP_FAILED__=true;}catch(e){}},9000);}
 }catch(e){} })()`

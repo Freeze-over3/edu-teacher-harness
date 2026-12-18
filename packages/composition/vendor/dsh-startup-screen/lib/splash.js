@@ -99,8 +99,8 @@
     orgSub: 'TEACHING WORKBENCH',
     welcomeBox: 'MEANSFUTURE HARNESS',
     footer: 'MEANSFUTURE EDUCATION',
-    accent: '#D71019',
-    glitchA: '#D71019',
+    accent: '#18181b',
+    glitchA: '#18181b',
     glitchB: '#BCBBBF'
   }
 
@@ -423,6 +423,8 @@
   /** 拆掉当前实例：停时间线、清定时器、停语音、解滚动锁、摘根节点。replay 前必须先调它。 */
   function dispose() {
     finished = true
+    holdResolve = null
+    try { window.__DSH_STARTUP_HELD__ = false } catch (e) { /* noop */ }
     disarmStall()
     try { restoreAppBackdrop() } catch (e) { /* noop */ }
     endStartupExposure()
@@ -487,6 +489,7 @@
       replay: injectSelf,
       skip: function () {},
       finish: function () {},
+      release: function () {},
       dispose: noop,
       config: C
     }
@@ -894,6 +897,7 @@
   var waiters = []
   var skipped = false
   var finished = false
+  var holdResolve = null
   var hexTimer = null
 
   function ms(base) { return Math.round(base / C.speed) }
@@ -1708,6 +1712,8 @@
       })
       /* 欢迎语没播完就不揭幕（素材缺失时这个 Promise 立刻 resolve，不影响节奏） */
       .then(function () { return welcome })
+      /* 外部可在此停住终幕（例如登录页等后台服务就绪），就绪后调用 API.release() 再揭幕 */
+      .then(function () { return holdBeforeHandoff() })
       /* 揭幕：整个机位后撤 + 轻微失焦，比单纯淡出更有镜头感 */
       .then(function () {
         root.classList.add('dsu-handoff')
@@ -1716,9 +1722,29 @@
       .then(function () { return finish() })
   }
 
+  function holdBeforeHandoff() {
+    if (typeof window.__DSH_STARTUP_HOLD__ !== 'function') return Promise.resolve()
+    var hold = false
+    try { hold = window.__DSH_STARTUP_HOLD__() === true } catch (e) { hold = false }
+    if (!hold) return Promise.resolve()
+    disarmStall()
+    try { window.__DSH_STARTUP_HELD__ = true } catch (e) { /* noop */ }
+    return new Promise(function (resolve) { holdResolve = resolve })
+  }
+
+  function releaseHold() {
+    if (!holdResolve) return
+    var resume = holdResolve
+    holdResolve = null
+    try { window.__DSH_STARTUP_HELD__ = false } catch (e) { /* noop */ }
+    resume()
+  }
+
   function finish() {
     if (finished) return
     finished = true
+    holdResolve = null
+    try { window.__DSH_STARTUP_HELD__ = false } catch (e) { /* noop */ }
     window.__DSH_STARTUP_FINISHED__ = true
     disarmStall()
     /* 揭幕即还原桌面端标题栏（root 被移除时 MutationObserver 还会再兜一次） */
@@ -1774,6 +1800,7 @@
     replay: injectSelf,
     skip: requestSkip,
     finish: finish,
+    release: releaseHold,
     dispose: dispose,
     config: C
   }
