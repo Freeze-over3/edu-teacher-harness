@@ -13747,7 +13747,7 @@ function recentLessonKind(item) {
 }
 function recentLessonGlyph(kind) { return kind === "courseware" ? "课" : kind === "draft" ? "稿" : "案"; }
 function recentLessonHasCourseware(item) { return recentLessonTypeList(item).indexOf("课件") >= 0; }
-function recentLessonTime(item) { return String((item && (item.output_generated_at || item.created_at)) || "").replace("T", " ").slice(0, 16); }
+function recentLessonTime(item) { return String((item && (item.output_generated_at || item.created_at)) || "").slice(0, 10); }
 function recentLessonStatusLabel(item) {
   if (recentIsDraft(item.status)) return "未完成草稿";
   if (item.status === "archived") return "已生成";
