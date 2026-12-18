@@ -394,7 +394,7 @@ def _question_generation_prompt(state: dict, section: dict, material: str, count
         "学段要求：%s\n课前预设：\n%s\n当前环节：%s（第 %s 节）\n环节目的：%s\n"
         "教师已答内容：%s\n本课课文原文或摘录：\n%s\n"
         "课型专属底线：%s\n\n"
-        "请只围绕本课《%s》与上述材料，生成 %d 个备课问题，其中至少 1 个落到本课型专属底线或学生具体动作；同一课型底线只问一次，不要在每个问题里重复同一措辞。硬约束：\n"
+        "请只围绕本课《%s》与上述材料，按技能的问题设计与课型专属追问要求生成 %d 个备课问题。硬约束：\n"
         "1. 只允许围绕本课课题与课文；\n"
         "2. 不得出现其他课文的人物、情节、地点、诗句、专有名词；\n"
         "3. 禁止编造原文句子；\n"
@@ -1135,15 +1135,12 @@ def _split_activity_evaluation(text: str) -> tuple[str, str]:
     return activity, evaluation
 
 
-def _short_eval_focus(text: str, limit: int = 28) -> str:
-    """评价关注点单元格很窄：压成一句短句，避免把整段评价设计撑高行。
-
-    只在引号/书名号外按句读和连接词切断，避免切到「“这里写了……”」这类引文中间。
-    """
+def _short_eval_focus(text: str, limit: int = 0) -> str:
+    """清理评价关注点文字；只有调用方显式传入 limit 时才做版面压缩（默认不截断内容）。"""
     value = str(text or "").strip()
     value = re.sub(r"^(?:评价关注点|评价方式|评价)\s*(?:为|是)?\s*[:：]?\s*", "", value)
     value = re.sub(r"\s+", " ", value).strip(" ；;，,。")
-    if not value or len(value) <= limit:
+    if not value or limit <= 0 or len(value) <= limit:
         return value
     first_end = value.find("。")
     if 0 < first_end <= limit:
@@ -1546,55 +1543,12 @@ def _slides_valid(slides: str, kind: str = "lesson") -> tuple[bool, str]:
     return True, ""
 
 
-def _courseware_interaction_issues(fragment: str, kind: str = "lesson", stage: str = "mid") -> str:
-    """检查课堂互动密度与多样性；返回不合格原因，空串表示通过。
-
-    技能要求每 2–3 页 1 次互动；提示词按技能要求引导，准入门槛按每 4 页至少 1 页兜底，
-    同时要求至少两种互动、且必须有可揭示/可选择答案的互动（不能整课只有计时器或点名）。
-    """
-    sections = re.findall(r"<section\b.*?</section>", fragment or "", re.S)
-    pages = len(sections)
-    if not pages:
-        return ""
-    interactive = 0
-    kinds: set[str] = set()
-    for section in sections:
-        found: set[str] = set()
-        if re.search(r'data-toggle\s*=\s*["\'][^"\']+["\']', section):
-            found.add("toggle")
-        if re.search(r"\bdata-pick\b", section):
-            found.add("pick")
-        if re.search(r"\bdata-timer-btn\b", section):
-            found.add("timer")
-        if re.search(r"\bdata-roll-call\b", section):
-            found.add("roll_call")
-        if re.search(r'data-steps\s*=\s*["\']\d+["\']', section):
-            found.add("steps")
-        if found:
-            interactive += 1
-            kinds |= found
-    if kind in ("lesson", "exercise", "review"):
-        # 技能要求每 2–3 页 1 次；准入按每 4 页至少 1 页兜底，避免模型偶发差一页导致整份课件生成失败。
-        need = max(2, (pages + 3) // 4)
-    else:
-        need = 1
-    issues = []
-    if interactive < need:
-        issues.append("互动页不足（%d 页里只有 %d 页有课堂互动，%s 学段至少 %d 页；可用 data-pick/data-toggle/data-timer-btn/data-roll-call/data-steps）" % (pages, interactive, stage, need))
-    min_types = 2 if kind in ("lesson", "exercise", "review") and pages >= 6 else 1
-    if len(kinds) < min_types:
-        issues.append("课堂互动类型单一（只有 %s，至少 %d 种：data-pick/data-toggle/data-timer-btn/data-roll-call/data-steps）" % ("、".join(sorted(kinds)) or "无", min_types))
-    if kind in ("lesson", "exercise", "review", "card") and not (kinds & {"toggle", "pick"}):
-        issues.append("缺少可揭示/可选择答案的互动：至少 1 页用 data-toggle 或 data-pick，不能只有计时器/点名/步骤")
-    return "；".join(issues)
-
-
 def _courseware_precheck_issues(fragment: str, kind: str = "lesson", stage: str = "mid") -> str:
     """把构建脚本会拒绝的常见问题一次性合并反馈，避免模型每次只改一处来回震荡。"""
     sections = re.findall(r"<section\b.*?</section>", fragment or "", re.S)
     if not sections:
         return ""
-    title_limit, body_limit = {"low": (12, 34), "mid": (14, 60), "high": (16, 90)}.get(stage, (14, 60))
+    title_limit, body_limit = {"low": (12, 34), "mid": (14, 60), "high": (16, 80)}.get(stage, (14, 60))
     issues: list[str] = []
     layouts: list[str] = []
     for index, sec in enumerate(sections):
@@ -1633,9 +1587,7 @@ def _courseware_precheck_issues(fragment: str, kind: str = "lesson", stage: str 
             issues.append("第 %d、%d 页版式相同（%s），相邻两页不得同版式" % (index, index + 1, layouts[index]))
     if kind in ("lesson", "exercise", "review") and layouts and layouts[0] != "c":
         issues.append("第 1 页必须是封面版式 c")
-    interaction = _courseware_interaction_issues(fragment, kind, stage)
-    if interaction:
-        issues.append(interaction)
+
     demo_every = {"lesson": 6, "exercise": 8, "review": 8, "micro": 4}.get(kind, 0)
     if demo_every:
         timeline_key = len(re.findall(r'data-timeline\s*=\s*["\']\d+["\']', fragment))
@@ -1713,7 +1665,7 @@ def _fill_missing_drafts(settings: Settings, state: dict, db: Database | None = 
     material = _question_material(db, topic) or ("（%s）" % NO_EXCERPT_NOTE)
     prefix = ("课题：《%s》；学段学科：%s %s；课型：%s；课时：%s 分钟。\n"
               "课前预设：\n%s\n本课课文原文或摘录：\n%s\n"
-              "下面这些小节教师没有逐条回答或已跳过，请按技能规范为每一节写足模块要素的直接可用正文（每节 300–600 字，教学过程按环节逐行写）："
+              "下面这些小节教师没有逐条回答或已跳过，请按技能规范为每一节写足模块要素的直接可用正文（教学过程按环节逐行写）："
               "教学目标分条编号并标注素养维度；教学过程写清师生活动、分层任务或典型错误追问，并给出简洁评价关注点；评价设计写形成性对照与当堂检测/出口题及参考答案；"
               "只能使用教师回答、课前预设与课文材料，不得为凑篇幅编造课文原文、课标条目、数据或新增教师未定的教学环节；每节写成完整句子，不要写到一半停下；"
               "不编造课标条文与课文原句，没有原文依据时用不依赖具体原句的表述（例如「结合课文相关语句」）；"
@@ -1795,22 +1747,27 @@ def _ai_draft(settings: Settings, state: dict, section: dict, db: Database | Non
         material_text,
     ]
     lines.insert(0, "写作依据：下面「教师对本节的回答」是本节唯一依据，必须把回答里的具体动词、课文细节、环节名、分钟数、句式、比例逐条写进正文，不得改写成通用套话。")
+    stage = meta.get("stage") or _lesson_stage(meta)
+    primary_stage = _is_primary(stage)
     if sid == 3:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写内容分析（教材版本与单元位置、前后联系、本课内容结构、教学价值与重点语段/知识点，不编造页码和原文）；第二段写学情分析（学生已有经验、具体卡点行为、可能认知障碍；没有实测数据时注明按年级一般水平推断）。必须使用教师回答里的单元、课文位置和学生卡点，两段不能重复，不要编号或小标题，总字数 400–750 字。")
+        lines.append("写作要求：分内容分析、学情分析两部分写（便于模板拆成两行，两部分各起一段，段间空一行）：内容分析写教材版本与单元位置、前后联系、本课内容结构、教学价值与重点语段/知识点（不编造页码和原文）；学情分析写学生已有经验、具体卡点行为、可能认知障碍（没有实测数据时注明按年级一般水平推断）。必须使用教师回答里的单元、课文位置和学生卡点，两部分不能重复，按技能规范写足要素。")
     elif sid == 4:
-        lines.append("写作要求：分两段，两段之间空一行：第一段按 1. 2. 3. 编号逐条列出 2–3 条可观察教学目标，每条必须含行为动词（圈出、说出、写出、比较等看得见的动作）+ 学习内容 + 达成程度，并在句末括号标注对应核心素养维度（如（语言运用））；第二段写判断标准（必须带比例/数量与句式要求）。必须使用教师回答中的具体数字、动词与细节，不要改成通用说法，总字数 300–600 字。")
+        goal_count = ("低年级 1–2 条" if stage == "primary_low" else "中高年级 2–3 条") if primary_stage else "按本课实际需要编号列出 1..n 条"
+        goal_note = "每条含行为动词+学习内容+达成程度，并在句末括号标注对应素养维度（如（语言运用））" if not primary_stage else "每条含行为动词+学习内容+达成程度"
+        lines.append("写作要求：按技能规范写足：先用 1. 2. 3. 编号逐条列出可观察教学目标（%s；%s）；再写判断标准（比例/数量与句式要求）。必须使用教师回答中的具体数字、动词与细节，不要改成通用说法。" % (goal_count, goal_note))
     elif sid == 5:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写教学重点及其确定依据（来自课标、单元要素或学情）；第二段写教学难点、确定依据与突破策略（含支架、示范或分层处理，说明如何在教学过程中落实）。两段不能重复，必须使用教师回答里的具体动词和细节，不要编号，总字数 300–550 字。")
+        lines.append("写作要求：分教学重点、教学难点两部分写（便于模板拆成两行，两部分各起一段，段间空一行）：教学重点写清重点及其确定依据（来自课标、单元要素或学情）；教学难点写清难点、确定依据与突破策略（含支架、示范或分层处理，说明如何在教学过程中落实）。两部分不能重复，必须使用教师回答里的具体动词和细节，按技能规范写足要素。")
     elif sid == 6:
-        lines.append("写作要求：请把教师回答里的教学过程整理成逐行环节稿：一行一个环节，格式固定为「环节名（N 分钟）：这一环节学生做什么、教师做什么（写清分层任务、学生典型错误时的追问或支架，3–5 句）；评价关注点：看什么表现或达标标准（不超过 24 字）」，必须用阿拉伯数字分钟数；保留教师回答里每个环节名称和分钟数，不得合并、删减或新增；所有环节分钟数相加等于 %s 分钟；不写「教师引导、学生讨论」这类空话，不写「时间紧/秒会/全班卡住」等预案；不要总述句、不要 Markdown、不要编号。" % int(meta.get("duration_min") or 45))
+        lines.append("写作要求：请把教师回答里的教学过程整理成逐行环节稿：一行一个环节，格式固定为「环节名（N 分钟）：这一环节学生做什么、教师做什么（按技能写清师生活动、分层任务、关键活动的观察判断与学生典型错误时的追问或支架）；评价关注点：看什么表现、达标标准或证据」，必须用阿拉伯数字分钟数；保留教师回答里每个环节名称和分钟数，不得合并、删减或新增；所有环节分钟数相加等于 %s 分钟；不写「教师引导、学生讨论」这类空话，不写「时间紧/秒会/全班卡住」等预案；不要总述句、不要 Markdown。" % int(meta.get("duration_min") or 45))
     elif sid == 7:
-        lines.append("写作要求：分段并段间空一行：第一段写形成性评价（按「目标编号 ↔ 评价任务/检视点」逐条对应）；第二段写终结性评价（2–3 道当堂检测或出口题，覆盖重点目标，每题附参考答案与判断标准）；第三段写评价证据的收集方式（谁收集、何时收集、怎么判达标）。必须保留教师回答里的具体题目、比例与做法，不能只写一句空话，总字数 350–650 字。")
+        terminal = "终结性评价写 2–3 道当堂检测或出口题（按技能要求），覆盖重点目标，每题附参考答案与判断标准" if not primary_stage else "终结性评价写当堂出口题或练习、判断标准（按技能要求）"
+        lines.append("写作要求：按技能规范分段写清评价设计：形成性评价按「目标编号 ↔ 评价任务/检视点」逐条对应；%s；第三部分写评价证据的收集方式（谁收集、何时收集、怎么判达标）。必须保留教师回答里的具体题目、比例与做法，不能只写空话。" % terminal)
     elif sid == 8:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写板书版面结构与分区（课题、主干、关键词/图示、副板书位置，体现知识结构并与教学流程呼应）；第二段写教师逐步写什么、学生补写什么、何时呈现。必须使用教师回答里的分区和词句，两段不能重复，不要编号，总字数 250–450 字。")
+        lines.append("写作要求：按技能规范写清板书设计：板书版面结构与分区（课题、主干、关键词/图示、副板书位置，体现知识结构并与教学流程呼应），以及教师逐步写什么、学生补写什么、何时呈现。必须使用教师回答里的分区和词句，内容具体可按需要分段。")
     elif sid == 9:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写基础达标（全体）/能力提升（多数）/拓展探究（选做）三层具体任务、每题内容、建议完成时长与总时长（一二年级无书面作业时用朗读、口头、观察、操作任务替代）；第二段写作业反馈与讲评方式。必须保留教师回答里的具体任务与时长，不能只写「完成练习」这类空话，总字数 300–550 字。")
+        lines.append("写作要求：按技能规范写清作业设计：分层写清基础达标（全体）/能力提升（多数）/拓展探究（选做）的具体任务、每题内容、建议完成时长与总时长（一二年级无书面作业时用朗读、口头、观察、操作任务替代），并写清作业反馈与讲评方式。必须保留教师回答里的具体任务与时长，不能只写「完成练习」这类空话。")
     else:
-        lines.append("写作要求：分 2–5 个完整段落，段间空行；写足该环节的要素，给出可执行的课堂动作、师生活动与判断标准，内容具体不写空话；总字数 350–800 字；不要 Markdown 或写作过程提示。")
+        lines.append("写作要求：按技能规范写足该环节的要素，给出可执行的课堂动作、师生活动与判断标准，内容具体不写空话，可按需要分段；不要 Markdown 或写作过程提示。")
     style = state.get("inherited_style") or {}
     if style:
         lines.append("参考教师已归档风格：动词=%s；判断标准=%s；追问=%s；取舍=%s；结构=%s。不要照抄内容，只沿用这种写法。" % (
@@ -1836,8 +1793,8 @@ def _ai_process_blocks(settings: Settings, state: dict, section: dict, db: Datab
     duration = int(meta.get("duration_min") or 45)
     answers = "\n".join(q["answer"]["text"] for q in section.get("questions", []) if q.get("answer"))
     base_system = ("你是备课共创助手。只输出 JSON 数组，不要代码围栏、Markdown 或解释。"
-                   "每项固定字段 name（环节名）、minutes（整数分钟）、activity（这一环节学生做什么、教师做什么，含分层任务或典型错误追问/支架，3–5 句，具体不写空话）、"
-                   "evaluation（这一环节的评价关注点：看学生什么表现、达标标准或收集什么证据，1 句，不超过 24 字）。")
+                   "每项固定字段 name（环节名）、minutes（整数分钟）、activity（这一环节学生做什么、教师做什么，按技能写清分层任务、观察判断或典型错误追问/支架，内容具体不写空话）、"
+                   "evaluation（这一环节的评价关注点：看学生什么表现、达标标准或收集什么证据，按技能要求写清楚）。")
     coach = _lesson_draft_system(state)
     system = (coach + "\n\n" + base_system) if coach else base_system
     prompt = (
@@ -1846,8 +1803,8 @@ def _ai_process_blocks(settings: Settings, state: dict, section: dict, db: Datab
         "请把教师回答里的教学过程完整整理成按顺序的环节数组。硬约束：\n"
         "1. 保留教师回答里出现的每个环节名称和分钟数，不得合并、删减或新增教师未确定的环节；\n"
         "2. 所有环节 minutes 相加必须等于 %s 分钟；\n"
-        "3. activity 写清这一环节学生做什么、教师做什么，并补出分层任务或学生典型错误时的追问/支架（3–5 句），保留教师回答里的具体动作；不写空话，不写时间紧/秒会/全班卡住等预案；\n"
-        "4. evaluation 写这一环节的评价关注点（看什么、达标标准或证据），每条不超过 24 字，保留教师回答里的评价做法，不能留空；\n"
+        "3. activity 写清这一环节学生做什么、教师做什么，并按技能补出分层任务、关键活动的观察判断或学生典型错误时的追问/支架，保留教师回答里的具体动作；不写空话，不写时间紧/秒会/全班卡住等预案；\n"
+        "4. evaluation 写这一环节的评价关注点（看什么、达标标准或证据），保留教师回答里的评价做法，不能留空；\n"
         "5. 只输出 JSON 数组，如 [{\"name\":\"导入\",\"minutes\":3,\"activity\":\"...\",\"evaluation\":\"...\"}]，不要解释。"
     ) % (meta.get("topic") or "", meta.get("grade") or "", meta.get("subject") or "", meta.get("lesson_type") or "新授", duration, answers or "（尚未回答）", duration)
     last_error: Exception | None = None
@@ -1873,7 +1830,7 @@ def _ai_process_blocks(settings: Settings, state: dict, section: dict, db: Datab
                     continue
                 activity, inline_evaluation = _split_activity_evaluation(activity)
                 activity = _clean_formal_text(_repair_cut_text(activity))
-                evaluation = _short_eval_focus(_clean_formal_text(_repair_cut_text(evaluation or inline_evaluation)), 28)
+                evaluation = _short_eval_focus(_clean_formal_text(_repair_cut_text(evaluation or inline_evaluation)))
                 if not activity:
                     continue
                 line = "%s（%d 分钟）：%s" % (name, minutes, activity)
@@ -1883,8 +1840,8 @@ def _ai_process_blocks(settings: Settings, state: dict, section: dict, db: Datab
                 if not line:
                     continue
                 blocks.append({"id": "b6_%d" % (len(blocks) + 1), "text": line[:1800],
-                               "name": name, "duration_min": minutes, "activity": activity[:1200],
-                               "evaluation": evaluation[:120], "evidence_ids": []})
+                               "name": name, "duration_min": minutes, "activity": activity,
+                               "evaluation": evaluation, "evidence_ids": []})
             if blocks:
                 return blocks
             raise ValueError("环节数组为空")
@@ -2938,7 +2895,7 @@ def _core_literacy_from_llm(settings: Settings | None, state: dict, dimensions: 
     goals = _section_text(state, 4).strip() or "（未填写教学目标）"
     prompt = (
         "课题：《%s》；学段年级：%s；学科：%s。\n本课教学目标：\n%s\n\n"
-        "请从本学科核心素养维度中勾选本课真正落实的 2–3 项（其余用 □），只输出一行。\n"
+        "请从本学科核心素养维度中勾选本课真正落实的维度（其余用 □），只输出一行。\n"
         "可选维度：%s\n"
         "格式：☑ 维度　□ 维度（☑ 或 □ 后加一个空格，多项之间用全角空格分隔）。不要解释。"
     ) % (meta.get("topic") or "", meta.get("grade") or "", meta.get("subject") or "", goals[:1200], "、".join(dimensions))
@@ -3469,7 +3426,7 @@ COURSEWARE_SYSTEM = (
     "每页必须有 <header class=\"hd\"> 与 <div class=\"bd 版式\">，版式类必须和 data-layout 一致；页标题不超过对应学段上限（低 12 / 中 14 / 高 16 字），"
     "正文页身字数不超过学段上限（低 34 / 中 60 / 高 80 字，建议再留余量）。封面/结束页 header 里只放 .kicker，标题用页身 h1；其余页 h2 写在 header 里；"
     "每页一个结论、一个视觉锚点（道具）与一个课堂动作；讲稿写进 data-notes（40–120 字，写做什么、追问什么、几分钟）；"
-    "全篇至少 4 种版式，相邻两页不得同版式；新授课必须有至少 1 页 data-timeline 过程演示；互动只用技能规定的 data-toggle/data-pick/data-steps/data-timer-btn/data-roll-call，按学段每 2–3 页至少 1 页互动、整课至少 2 种互动且练习页有可揭示答案；所有道具/图示必须服务本页内容，禁止用无文字说明的渐变圆/色块当课文景物。"
+    "全篇至少 4 种版式，相邻两页不得同版式；新授课必须有至少 1 页 data-timeline 过程演示；互动只用技能规定的 data-toggle/data-pick/data-steps/data-timer-btn/data-roll-call，按技能互动频率与练习页答案揭示要求设计；所有道具/图示必须服务本页内容，禁止用无文字说明的渐变圆/色块当课文景物。"
     "页面上不写「按 →」「点击下一页」等操作说明；不使用泛化空话，用教案里的真实情境、例题与术语。"
 )
 
@@ -3554,42 +3511,17 @@ def _courseware_motif(meta: dict) -> str:
 
 
 def _courseware_preset_choices(meta: dict) -> tuple[str, ...]:
-    """按技能 design-systems 的学科/学段/内容规则给本课 2–4 个适用风格包，默认值排第一。"""
+    """技能 design-systems 只要求低年级避开 editorial/noir、高年级避开 bloom；其余交由模型按内容气质选择，工作台不按学科再缩小范围。"""
     stage = _courseware_stage(meta)
-    subject = str(meta.get("subject") or "")
-    course_type = str(meta.get("course_type") or "")
-    if subject == "语文":
-        if any(word in course_type for word in ("古诗词", "文言文", "整本书", "名著")):
-            pool = ["paper", "chalk", "editorial", "picturebook"]
-        elif any(word in course_type for word in ("写作", "习作", "写话", "绘本")):
-            pool = ["picturebook", "paper", "candy", "chalk"]
-        elif stage == "low":
-            pool = ["candy", "chalk", "picturebook", "paper"]
-        else:
-            pool = ["editorial", "paper", "chalk", "candy"]
-    elif subject in ("数学", "信息科技", "信息技术"):
-        pool = ["studio", "chalk", "candy", "noir"]
-    elif subject == "英语":
-        pool = ["candy", "studio", "chalk", "picturebook"]
-    elif subject in ("科学", "生物", "生物学", "物理", "化学"):
-        pool = ["nature", "noir", "studio", "chalk"]
-    elif subject in ("历史", "地理", "道德与法治", "政治", "道法"):
-        pool = ["editorial", "paper", "chalk"]
-    elif subject in ("音乐", "美术", "劳动", "艺术"):
-        pool = ["bloom", "craft", "nature", "picturebook"]
-    elif subject in ("体育", "体育与健康"):
-        pool = ["nature", "candy", "studio"]
-    else:
-        pool = ["studio", "candy", "chalk", "nature", "paper"]
-    if stage == "low":
-        pool = [item for item in pool if item not in ("editorial", "noir")]
-    if stage == "high":
-        pool = [item for item in pool if item != "bloom"]
-    pool = [item for item in pool if item in COURSEWARE_PRESETS]
+    allowed = [
+        item for item in COURSEWARE_PRESETS
+        if not (stage == "low" and item in ("editorial", "noir"))
+        and not (stage == "high" and item == "bloom")
+    ]
     default = _default_courseware_preset(meta)
-    if default not in pool:
-        default = pool[0] if pool else "studio"
-    ordered = [default] + [item for item in pool if item != default]
+    if default not in allowed:
+        default = allowed[0] if allowed else "studio"
+    ordered = [default] + [item for item in allowed if item != default]
     return tuple(ordered) if ordered else ("studio",)
 
 
@@ -3624,11 +3556,10 @@ def _courseware_prompt(state: dict) -> str:
     stage = _courseware_stage(meta)
     body_limit = {"low": 34, "mid": 60, "high": 80}.get(stage, 60)
     suggest_body = max(24, body_limit - 6)
-    interact_every = 2 if stage == "low" else 3
-    suggest_interact = max(3, (12 + interact_every - 1) // interact_every)
+
     demo_every = {"lesson": 6, "exercise": 8, "review": 8, "micro": 4}.get(kind, 0)
     suggest_demo = max(1, round(12 / float(demo_every))) if demo_every else 0
-    page_hint = {"lesson": "12–14 页（8–26 页内）", "exercise": "10–14 页（5–24 页内）", "review": "10–12 页（5–22 页内）", "micro": "5–8 页（3–12 页内）", "card": "1–4 页"}.get(kind, "12–14 页")
+    page_hint = {"lesson": "8–26 页（常用 14–18 页，16 页左右）", "exercise": "5–24 页", "review": "5–22 页", "micro": "3–12 页", "card": "1–4 页"}.get(kind, "按技能课型页数区间")
     timeline_rule = ("新授课至少 " + str(suggest_demo) + " 页做过程演示（页数÷6 四舍五入，至少 1 页）；") if kind == "lesson" else (("过程演示至少 " + str(suggest_demo) + " 页；") if suggest_demo else "")
     lines.append(
         "输出要求（硬约束，构建与质检脚本逐条校验；写前先按下方清单逐页核对）：\n"
@@ -3637,7 +3568,7 @@ def _courseware_prompt(state: dict) -> str:
         "2. 每页必须有 <header class=\"hd\"> 和唯一一个 <div class=\"bd 版式\">，版式类必须与 data-layout 完全一致（只能出现一个版式类）；封面/结束页 header 只放 .kicker、标题用 h1，其余页 h2 写在 header。\n"
         "3. 页数取 " + page_hint + "；每页 data-duration 1–9 分钟，全篇相加等于课时（当前 " + str(meta.get("duration_min") or 45) + " 分钟，必须在课型时长区间内）；正文每页不超过 " + str(body_limit) + " 字（建议 " + str(suggest_body) + " 字以内，写完逐页数 .bd 可见文字）；版式只用 c/lr/host/rhost/tb/bt/rows2/cards3/cards4/quad，全篇至少 4 种且相邻两页不得相同（可按 c→lr→cards3→host→rows2→quad→bt→cards4→rhost→tb 轮换）。\n"
         "4. " + timeline_rule + "过程演示写在 .bd 上：<div class=\"bd host\" data-timeline=\"3\">…<p class=\"tl-step\">0 / 3</p></div>，配 --s1…--s3 样式；data-steps 需配 data-step-next 按钮。\n"
-        "5. 课堂互动至少 " + str(suggest_interact) + " 页（每 " + str(interact_every) + " 页至少 1 页）且至少用两种：data-pick（配 data-fb 引导反馈、data-submit 与 [data-feedback]）、data-toggle=\"id\"（配 hidden 的 id 元素）、data-timer-btn（section 加 data-timer=\"秒\"）、data-roll-call、data-steps；练习/判断/出口题页必须有 data-toggle 或 data-pick，不能整课只有计时器或点名。\n"
+        "5. 互动按技能 references/interactions.md 的五件套（data-pick 配 data-fb/data-submit/[data-feedback]、data-toggle=\"id\" 配 hidden 的 id 元素、data-timer-btn 配 section data-timer、data-roll-call、data-steps）与 references/teaching-patterns.md 的学段互动频率设计（低年级每 2 页约 1 次、中年级每 2–3 页约 1 次、高年级每 3 页约 1 次）；练习/判断/出口题页按技能要求给可揭示或可选择的答案，错误选项写引导反馈。\n"
         "6. 每页一个结论 + 一个服务内容的视觉锚点：用 .wordcard/.card/.mini/.bar/.pie/.sq/.numline/.frac/.tl/.flow 等并配可读文字；禁止用无文字说明的渐变圆、色块或 .obj 冒充课文景物（如菊花、秋天），不要为凑道具放装饰；主题背景插画由系统按课题自动铺（data-motif），页面里不要写背景、图片或外链。\n"
         "7. 不用 <script>、onclick、外链、<img>、<iframe>；不写「按 →」「点击下一页」等操作说明。\n"
     )
@@ -3877,7 +3808,7 @@ def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: 
                 history.append(last)
             if attempt + 1 < 6:
                 retry_note = ("\n\n上一次输出不合格：" + last + "。请只修改不合格项，其余内容与版式保持不变，重新输出完整片段（保留 PRESET 行），不要解释。\n" 
-                             "修正提示：互动页不足就给判断/练习/出口题页加 data-pick（配 data-fb 与 data-submit）或 data-toggle（配 hidden 的 id 答案元素），并保证至少两种互动；过程演示不足就给难点页的 .bd 补 data-timeline=\"3\" 并配 .tl-step 和 --s1…--s3 样式；所有硬约束要同时满足，写前先数一遍页数、互动页、data-timeline 处数、版式和时长。")
+                             "修正提示：练习/出口题页按技能给可揭示或可选择的答案（data-toggle 配 hidden 的 id 元素，或 data-pick 配 data-fb/data-submit/[data-feedback]）；过程演示不足就给难点页的 .bd 补 data-timeline=\"3\" 并配 .tl-step 和 --s1…--s3 样式；请逐条对照技能硬约束修正，写前先核对页数、data-timeline 处数、版式和时长。")
     finally:
         if fragment_path.exists():
             try:

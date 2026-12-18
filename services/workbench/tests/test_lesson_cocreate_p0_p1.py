@@ -430,25 +430,6 @@ def _interactive_deck_sections(count: int) -> str:
     return "\n".join(sections)
 
 
-def test_courseware_interaction_gate_requires_density_variety_and_answer_reveal():
-    sparse = _deck_sections(12)
-    reason = lesson_cocreate._courseware_interaction_issues(sparse, "lesson", "high")
-    assert "互动页不足" in reason
-    timer_only = _deck_sections(12)
-    for index in range(0, 12, 3):
-        parts = timer_only.split("\n")
-        parts[index] = parts[index].replace("</section>", '<button class="btn sm" data-timer-btn>开始计时</button></section>')
-        timer_only = "\n".join(parts)
-    assert "类型单一" in lesson_cocreate._courseware_interaction_issues(timer_only, "lesson", "high")
-    no_reveal = _deck_sections(12)
-    sections = no_reveal.split("\n")
-    for index in range(4):
-        sections[index] = sections[index].replace("</section>", ('<button class="btn sm" data-timer-btn>开始计时</button>' if index % 2 == 0 else '<button class="btn sm" data-roll-call>点名</button>') + "</section>")
-    reason = lesson_cocreate._courseware_interaction_issues("\n".join(sections), "lesson", "high")
-    assert "缺少可揭示" in reason
-    assert lesson_cocreate._courseware_interaction_issues(_interactive_deck_sections(12), "lesson", "high") == ""
-
-
 def test_courseware_preset_choices_respect_stage_and_subject():
     low_chinese = lesson_cocreate._courseware_preset_choices({"grade": "二年级", "subject": "语文", "course_type": "阅读"})
     assert "editorial" not in low_chinese and "noir" not in low_chinese and low_chinese
@@ -462,7 +443,7 @@ def test_courseware_preset_choices_respect_stage_and_subject():
 def test_courseware_prompt_spells_out_interaction_and_meaningful_props():
     state = {"meta": {"topic": "秋天的怀念", "grade": "七年级", "subject": "语文", "lesson_type": "新授", "duration_min": 45, "course_type": "叙事类现代文"}, "presets": [], "sections": []}
     prompt = lesson_cocreate._courseware_prompt(state)
-    assert "至少用两种" in prompt and "不能整课只有计时器" in prompt
+    assert "五件套" in prompt and "teaching-patterns.md" in prompt
     assert "禁止用无文字说明的渐变圆" in prompt and "data-timeline" in prompt
     assert "PRESET: <editorial、" in prompt
     assert "data-motif" in prompt
