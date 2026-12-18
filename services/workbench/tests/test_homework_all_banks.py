@@ -109,7 +109,8 @@ def test_all_browse_filtered_pages_and_clamping(client, banks):
 
 def test_unavailable_sources_and_account_filter(client, banks, monkeypatch):
     monkeypatch.setattr(client.app.state.center, "get", lambda *a: SimpleNamespace(ok=False, error="校内中心返回 503"))
-    result = client.post(URL+"/draw", json={**BASE, "count":2}).json()
+    result = client.post(URL+"/draw", json={**BASE, "count":3}).json()
+    assert len(result["questions"]) == 3
     assert {q["pool"] for q in result["questions"]} == {"private", "general"}
     assert "校级共享题库" in result["warning"]
     client.app.dependency_overrides[homework_bank.identity] = lambda: ("other-school", "other-teacher")

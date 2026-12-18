@@ -2133,6 +2133,21 @@ body[data-ds-dark-theme] .edu-subtabs button[data-active="true"]{background:#f4f
 
 `;
 
+		// 各页面和班级育人的独立样式共用同一套控件反馈。
+		function controlHoverStyle(target) {
+			const control = target + ':not(:disabled):not([aria-disabled="true"])';
+			return `
+@media(hover:hover){
+${control}{transition:translate .18s ease,box-shadow .18s ease,border-color .18s ease!important}
+${target}:hover:not(:active){transform:none!important}
+${control}:hover{translate:0 -2px!important;box-shadow:0 5px 12px #17171a20,0 1px 2px #17171a12!important;border-color:#a5a5ab!important}
+${control}:active{translate:0 0!important;box-shadow:0 1px 3px #17171a18!important}
+}
+@media(prefers-reduced-motion:reduce){
+${control},${control}:hover{transition:none!important;translate:none!important}
+}`;
+		}
+
 		const homeworkQuestionStyle = `
 .hw-studio .hw-generation-stage{width:100%;max-width:932px;box-sizing:border-box;margin:38px auto;padding:0 16px}
 .hw-studio .hw-generating{padding:32px;border:1px solid var(--hw-edge);border-radius:20px;background:linear-gradient(140deg,#fff,#f8faf9);box-shadow:0 12px 36px #142b2010}
@@ -2994,11 +3009,8 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 .hw-studio.edu-hw-shell .hw-content :is(.hw-flow-method,.hw-pages) button[aria-pressed=true]{background:#1c1c1f;color:white}
 @media(prefers-reduced-motion:reduce){.hw-studio.edu-hw-shell .hw-content :is(.edu-btn,.hw-destination-entry,.hw-intake,.hw-exam-q):hover:not(:disabled){translate:none}}
 
-@media(hover:hover){
-.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select){transition:translate .18s ease,box-shadow .18s ease,border-color .18s ease!important}
-.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):hover{translate:0 -2px!important;box-shadow:0 5px 12px #17171a20,0 1px 2px #17171a12!important;border-color:#a5a5ab!important}
-.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):active{translate:0 0!important;box-shadow:0 1px 3px #17171a18!important}
-}@media(prefers-reduced-motion:reduce){.edu-hw-shell.hw-studio :is(button,a[href],summary,[role="button"],.edu-btn,.edu-input,.edu-select,[role="combobox"]){transition:none!important;translate:none!important}}
+${controlHoverStyle('.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(.bp-template-trigger):not(.hw-history-picker>select)')}
+@media(prefers-reduced-motion:reduce){.edu-hw-shell.hw-studio :is(button,a[href],summary,[role="button"],.edu-btn,.edu-input,.edu-select,[role="combobox"]){transition:none!important;translate:none!important}}
 
 /* Keep folding headers steady, including their details card and any hovered parent. */
 .edu-hw-shell.hw-studio summary{translate:none!important;transform:none!important;box-shadow:none!important}
@@ -3036,7 +3048,7 @@ body[data-ds-dark-theme] .hw-progress-row>.hw-material-kind[data-kind="exam"]{co
 .edu-hw-shell.hw-studio .hw-answer-list>.hw-grade-card.hw-needs-review[aria-current=true]{box-shadow:inset 4px 0 #cb3035,inset 0 0 0 1px #cb3035!important}
 .edu-hw-shell.hw-studio .hw-grade-card>button:not(.hw-confirm-question){background:transparent!important;box-shadow:none!important;translate:none!important;transform:none!important}
 .edu-hw-shell.hw-studio .hw-grade-card summary{background:transparent!important;box-shadow:none!important;translate:none!important;transform:none!important}
-@media(prefers-reduced-motion:reduce){.edu-hw-shell.hw-studio :is(.edu-btn,.hw-destination-entry,.hw-pages button,.hw-flow-method button,.hw-stats-metric,.edu-input,.edu-select,[role="combobox"]):not(:disabled):not([aria-disabled="true"]):not(.bp-template-trigger):not(.hw-history-picker>select):hover{translate:none!important;transform:none!important}.edu-hw-shell.hw-studio .hw-exam-link:hover{translate:none!important}}
+@media(prefers-reduced-motion:reduce){.edu-hw-shell.hw-studio .hw-exam-link:hover{translate:none!important}}
 
 .edu-hw-shell.hw-studio .hw-add-plus{display:inline-block;margin-right:4px}
 .edu-hw-shell.hw-studio summary{background:transparent!important}
@@ -3386,6 +3398,11 @@ html[data-ds-dark-theme] .edu-pick-item:hover{background:#2c2c2e}
 .edu-scene-list > .edu-scene-item{flex:0 0 72px;height:72px;box-sizing:border-box;overflow:hidden;margin:0}
 /* 会议卡与资源行按自身高度吸附，滚动停止时顶部对齐 */
 .edu-meeting-list > .edu-meeting-card,.edu-resource-list.edu-scroll > *{flex:0 0 auto}
+/* 表单外层保持稳定，避免控件与卡片同时上移。 */
+.edu-page .edu-card:not(.edu-hw-shell *):has(.edu-input,.edu-select,.edu-textarea):hover,
+.edu-page :is(.edu-input,.edu-select,.edu-textarea):focus{transform:none}
+.edu-page :is(.edu-input,.edu-select,.edu-textarea):not(.edu-hw-shell *):focus{border-color:#73737a;box-shadow:0 0 0 4px #7575771c!important}
+${controlHoverStyle('.edu-page :is(.edu-btn,.edu-input,.edu-select,.edu-textarea,.edu-point-due):not(.edu-hw-shell *):not([type=file])')}
 /* 按侧栏之外的实际工作区放大内容，保留桌面壳与导航原有尺寸。 */
 .edu-page{container:edu-workspace / inline-size}
 @container edu-workspace (min-width:1380px){
@@ -12192,6 +12209,7 @@ function ClassroomRoot({ classId, className, classItems, onClassChange, studentI
 						":host([data-ds-dark-theme]) .drawer .tabs button.on::after{background:#f5f5f7!important}",
 						".dr-tools .btn-dark,.dr-tools .btn-dark:hover{background:#171717!important;color:#fff!important;border-color:#171717!important}",
 						".dr-tools .modal-x{width:40px!important;height:40px!important;background:#171717!important;color:#fff!important;border-radius:50%!important;display:grid!important;place-items:center!important;font-size:22px!important;line-height:1!important}",
+						controlHoverStyle(":host :is(.inp,.sel,.ta,.btn,.cb-pick-btn)"),
 						".tabs button.on::after{content:''!important;position:absolute!important;left:0!important;right:0!important;bottom:-1px!important;height:2px!important;background:#171717!important;border-radius:2px!important}",
 
 					].join("\n");
