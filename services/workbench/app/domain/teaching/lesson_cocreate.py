@@ -4240,7 +4240,7 @@ def _output_generated_at(state: dict) -> str:
 
 
 def list_lessons(db: Database, limit: int = 30) -> list[dict]:
-    rows = db.query("SELECT id, topic, subject, grade, status, revision, updated_at, payload FROM lesson_cocreate ORDER BY updated_at DESC LIMIT ?", (limit,))
+    rows = db.query("SELECT id, topic, subject, grade, status, revision, created_at, updated_at, payload FROM lesson_cocreate ORDER BY updated_at DESC LIMIT ?", (limit,))
     items = []
     for row in rows:
         item = dict(row)

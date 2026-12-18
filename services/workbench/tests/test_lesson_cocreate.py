@@ -582,6 +582,7 @@ def test_recent_lessons_report_file_types(client):
     item = next(entry for entry in listed if entry["id"] == state["id"])
     assert item["file_types"] == []
     assert item["output_generated_at"] == ""
+    assert item["created_at"]  # 草稿卡没有文件生成日期时，前端回退显示创建日期
     generated = client.post("/api/lesson-cocreate/" + state["id"] + "/generate", json={
         "override": True, "override_reason": "文件类型测试",
     })
@@ -598,6 +599,18 @@ def test_recent_lessons_report_file_types(client):
         "text": "学生独处时动脑；我讲多了；明天先删一段讲解。", "expected_revision": lesson["revision"],
     })
     assert saved.status_code == 200, saved.text
+    listed = client.get("/api/lesson-cocreate").json()["items"]
+    item = next(entry for entry in listed if entry["id"] == state["id"])
+    assert item["output_generated_at"] == generated_at
+    # 归档并修改模板元素也不应改变文件生成日期
+    archived = client.post("/api/lesson-cocreate/" + state["id"] + "/archive", json={
+        "scope": "all", "expected_revision": saved.json()["revision"],
+    })
+    assert archived.status_code == 200, archived.text
+    scoped = client.patch("/api/lesson-cocreate/" + state["id"] + "/archive-scope", json={
+        "elements": ["workflow", "format"], "expected_revision": archived.json()["revision"],
+    })
+    assert scoped.status_code == 200, scoped.text
     listed = client.get("/api/lesson-cocreate").json()["items"]
     item = next(entry for entry in listed if entry["id"] == state["id"])
     assert item["output_generated_at"] == generated_at
