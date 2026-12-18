@@ -15105,7 +15105,7 @@ h("div", { className: "edu-cocreate-chat-list", ref: chatListRef }, orderedMessa
 										h("button", { className: "edu-btn edu-btn-sm edu-btn-primary", disabled: busy || !editingText.trim(), onClick: () => saveAndPolishBlock(block.id) }, isPending("block-polish") ? "润色中…" : "保存并润色"),
 										h("button", { className: "edu-btn edu-btn-sm", onClick: () => { setEditingBlock(""); setEditingText(""); } }, "取消"))) :
 									h("div", { style: { display: "flex", alignItems: "flex-start", gap: "8px" } },
-										h("span", { style: { flex: "1 1 auto" } }, cleanGeneratedText(block.text), block.locked ? h("span", { className: "edu-tag", style: { marginLeft: "6px" } }, "已锁定") : null),
+										h("span", { style: { flex: "1 1 auto" } }, cleanGeneratedText(block.text)),
 										sectionDone ? null : h("button", { className: "edu-btn edu-btn-sm", style: { flex: "0 0 auto" }, onClick: () => { setEditingBlock(block.id); setEditingText(block.text || ""); } }, "改这句")),
 								null))) : null,
 						(isFinalSection ? (stage === "review" || stage === "done" || isSettled) : (stage === "review" || stage === "done")) ? h("div", { className: "edu-cocreate-advance-row", style: { display: "flex", width: "100%", alignItems: "center", justifyContent: "flex-end", paddingRight: "10px", boxSizing: "border-box" } },
