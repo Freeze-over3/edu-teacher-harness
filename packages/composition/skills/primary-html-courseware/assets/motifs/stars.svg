@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <g fill="#000">
+    <g transform="translate(110 120) scale(.55)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <g transform="translate(280 60) scale(.35)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <g transform="translate(1130 130) scale(.5)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <g transform="translate(1020 70) scale(.3)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <g transform="translate(1000 620) scale(.4)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <g transform="translate(170 600) scale(.35)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <circle cx="220" cy="250" r="4"/><circle cx="420" cy="100" r="3"/><circle cx="640" cy="55" r="4"/><circle cx="850" cy="120" r="3"/><circle cx="1220" cy="300" r="4"/><circle cx="80" cy="420" r="3"/><circle cx="1200" cy="520" r="4"/><circle cx="760" cy="660" r="3"/><circle cx="360" cy="640" r="4"/>
+    <circle cx="1070" cy="300" r="34"/>
+  </g>
+  <g fill="none" stroke="#000" stroke-width="3" opacity=".45">
+    <ellipse cx="1070" cy="300" rx="118" ry="46" transform="rotate(-24 1070 300)"/>
+    <ellipse cx="170" cy="150" rx="96" ry="34" transform="rotate(18 170 150)"/>
+  </g>
+</svg>

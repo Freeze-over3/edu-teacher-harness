@@ -1171,7 +1171,7 @@ def _exit_focus(text: str, limit: int = 34) -> str:
     """评价设计第一段（出口题）压成短句，并入最后一行评价关注点时用。"""
     value = str(text or "").strip()
     value = re.sub(r"\s+", " ", value)
-    value = re.sub(r"^(?:当堂)?(?:出口题|检测题|评价任务)\s*[:：]\s*", "", value)
+    value = re.sub(r"^\s*(?:\d+\s*[.、．]\s*)?(?:当堂)?(?:出口题|检测题|评价任务|当堂检测|终结性评价)\s*[:：]?\s*", "", value)
     for sep in ("。", "；", "，", ";", ","):
         pos = value.find(sep)
         if 6 <= pos <= limit:
@@ -1470,6 +1470,7 @@ def _lesson_draft_system(state: dict | None = None) -> str:
 
 
 COURSEWARE_PRESETS = ("candy", "chalk", "nature", "paper", "picturebook", "craft", "editorial", "studio", "noir", "bloom")
+COURSEWARE_MOTIFS = ("none", "autumn", "rain", "blossom", "moon", "ink", "grid", "forest", "books", "waves", "stars")
 COURSEWARE_LAYOUTS = ("c", "lr", "host", "rhost", "tb", "bt", "rows2", "cards3", "cards4", "quad")
 COURSEWARE_KIND_MIN_PAGES = {"lesson": 8, "exercise": 5, "review": 5, "micro": 3, "card": 1}
 COURSEWARE_KIND_MAX_PAGES = {"lesson": 26, "exercise": 24, "review": 22, "micro": 12, "card": 4}
@@ -1664,7 +1665,7 @@ def _json_pairs(text: str) -> dict:
 def _fill_chunk(settings: Settings, prefix: str, listing: str, system: str = "") -> dict:
     """一个批次一次模型调用；JSON 不完整时先按完整键值救回，仍为空则要求更简短重试一次。"""
     for attempt in range(2):
-        ask = listing if attempt == 0 else (listing + chr(10) + "上一版输出被截断，请更简短：每节写 1–2 句完整的话，句子必须写完。")
+        ask = listing if attempt == 0 else (listing + chr(10) + "上一版输出被截断：请保留每个模块的要求与要素，删去重复表述、用完整句子压缩重写，不得漏掉评价、作业或目标要素。")
         try:
             raw = _llm_text(settings, system or "你是备课共创助手。只输出 JSON 对象，不要代码围栏与解释。", prefix + chr(10) + ask, 3500)
         except Exception:
@@ -1712,8 +1713,9 @@ def _fill_missing_drafts(settings: Settings, state: dict, db: Database | None = 
     material = _question_material(db, topic) or ("（%s）" % NO_EXCERPT_NOTE)
     prefix = ("课题：《%s》；学段学科：%s %s；课型：%s；课时：%s 分钟。\n"
               "课前预设：\n%s\n本课课文原文或摘录：\n%s\n"
-              "下面这些小节教师没有逐条回答或已跳过，请按技能规范为每一节写 120–300 字可直接放进正式教案的正文："
-              "写清这一节该有什么、怎么做，给出可执行的课堂动作或判断标准；每节写成完整句子，不要写到一半停下；"
+              "下面这些小节教师没有逐条回答或已跳过，请按技能规范为每一节写足模块要素的直接可用正文（每节 300–600 字，教学过程按环节逐行写）："
+              "教学目标分条编号并标注素养维度；教学过程写清师生活动、分层任务或典型错误追问，并给出简洁评价关注点；评价设计写形成性对照与当堂检测/出口题及参考答案；"
+              "只能使用教师回答、课前预设与课文材料，不得为凑篇幅编造课文原文、课标条目、数据或新增教师未定的教学环节；每节写成完整句子，不要写到一半停下；"
               "不编造课标条文与课文原句，没有原文依据时用不依赖具体原句的表述（例如「结合课文相关语句」）；"
               "正文不要 Markdown、不要符号或表情，不要写「待核对」「待补」等过程提示或对教师说的话。"
               "只返回 JSON 对象，键为小节编号字符串，值为该节正文，不要解释。") % (
@@ -1769,7 +1771,8 @@ def _ai_draft(settings: Settings, state: dict, section: dict, db: Database | Non
     answers = "\n".join(q["answer"]["text"] for q in section.get("questions", []) if q.get("answer"))
     base_system = (
         "你是备课共创助手。严格按所给技能规范写作：先问后写、每段带依据、不编造课标与课文。"
-        "只输出本节可以直接放进正式教案的正文，不要标题、不要 Markdown（不要 **、#、列表符号、代码围栏）、不要解释写作过程，"
+        "只输出本节可以直接放进正式教案的正文，把技能要求的模块要素写足写实（不压成提纲或一两句结论）；只能使用教师回答、预设、课文材料与常规教学专业知识，"
+        "不得为凑篇幅编造课文原文、课标条目、数据或新增教师未定的教学环节。不要标题、不要 Markdown（不要 **、#、列表符号、代码围栏）、不要解释写作过程，"
         "不要出现「待核对」「待补」「待时间表定稿」「请以你手中的教材原文为准」这类过程提示或对教师说的话。"
     )
     coach = _lesson_draft_system(state)
@@ -1793,21 +1796,21 @@ def _ai_draft(settings: Settings, state: dict, section: dict, db: Database | Non
     ]
     lines.insert(0, "写作依据：下面「教师对本节的回答」是本节唯一依据，必须把回答里的具体动词、课文细节、环节名、分钟数、句式、比例逐条写进正文，不得改写成通用套话。")
     if sid == 3:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段只写教材位置与前后联系；第二段只写学情判断（本班学生卡在哪一步）。必须使用教师回答里的单元、课文位置和学生卡点，两段不能重复，不要编号或小标题，总字数 250–500 字。")
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写内容分析（教材版本与单元位置、前后联系、本课内容结构、教学价值与重点语段/知识点，不编造页码和原文）；第二段写学情分析（学生已有经验、具体卡点行为、可能认知障碍；没有实测数据时注明按年级一般水平推断）。必须使用教师回答里的单元、课文位置和学生卡点，两段不能重复，不要编号或小标题，总字数 400–750 字。")
     elif sid == 4:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写可观察教学目标（动词必须是圈出、说出、写出、比较等看得见的动作）；第二段写判断标准（必须带比例/数量与句式要求）。必须使用教师回答中的具体数字、动词与细节，不要改成通用说法，不要编号，总字数 200–450 字。")
+        lines.append("写作要求：分两段，两段之间空一行：第一段按 1. 2. 3. 编号逐条列出 2–3 条可观察教学目标，每条必须含行为动词（圈出、说出、写出、比较等看得见的动作）+ 学习内容 + 达成程度，并在句末括号标注对应核心素养维度（如（语言运用））；第二段写判断标准（必须带比例/数量与句式要求）。必须使用教师回答中的具体数字、动词与细节，不要改成通用说法，总字数 300–600 字。")
     elif sid == 5:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段只写教学重点，第二段只写教学难点与突破办法；两段不能重复，必须使用教师回答里的具体动词和细节，不要编号。")
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写教学重点及其确定依据（来自课标、单元要素或学情）；第二段写教学难点、确定依据与突破策略（含支架、示范或分层处理，说明如何在教学过程中落实）。两段不能重复，必须使用教师回答里的具体动词和细节，不要编号，总字数 300–550 字。")
     elif sid == 6:
-        lines.append("写作要求：请把教师回答里的教学过程整理成逐行环节稿：一行一个环节，格式固定为「环节名（N 分钟）：这一环节学生做什么、教师做什么；评价关注点：看什么表现或达标标准（不超过 24 字）」，必须用阿拉伯数字分钟数；保留教师回答里每个环节名称和分钟数，不得合并、删减或新增；所有环节分钟数相加等于 %s 分钟；不要总述句、不要 Markdown、不要编号。" % int(meta.get("duration_min") or 45))
+        lines.append("写作要求：请把教师回答里的教学过程整理成逐行环节稿：一行一个环节，格式固定为「环节名（N 分钟）：这一环节学生做什么、教师做什么（写清分层任务、学生典型错误时的追问或支架，3–5 句）；评价关注点：看什么表现或达标标准（不超过 24 字）」，必须用阿拉伯数字分钟数；保留教师回答里每个环节名称和分钟数，不得合并、删减或新增；所有环节分钟数相加等于 %s 分钟；不写「教师引导、学生讨论」这类空话，不写「时间紧/秒会/全班卡住」等预案；不要总述句、不要 Markdown、不要编号。" % int(meta.get("duration_min") or 45))
     elif sid == 7:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写出口题与判断标准，第二段写课堂评价证据的收集方式；必须保留教师回答里的具体题目、比例与做法，两段不能重复，不要编号。")
+        lines.append("写作要求：分段并段间空一行：第一段写形成性评价（按「目标编号 ↔ 评价任务/检视点」逐条对应）；第二段写终结性评价（2–3 道当堂检测或出口题，覆盖重点目标，每题附参考答案与判断标准）；第三段写评价证据的收集方式（谁收集、何时收集、怎么判达标）。必须保留教师回答里的具体题目、比例与做法，不能只写一句空话，总字数 350–650 字。")
     elif sid == 8:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写板书版面结构，第二段写教师写什么、学生补写什么；必须使用教师回答里的分区和词句，两段不能重复，不要编号。")
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写板书版面结构与分区（课题、主干、关键词/图示、副板书位置，体现知识结构并与教学流程呼应）；第二段写教师逐步写什么、学生补写什么、何时呈现。必须使用教师回答里的分区和词句，两段不能重复，不要编号，总字数 250–450 字。")
     elif sid == 9:
-        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写基础/提升/拓展三层作业，第二段写作业反馈方式；必须保留教师回答里的具体任务与时长，两段不能重复，不要编号。")
+        lines.append("写作要求：只分两段，两段之间必须空一行：第一段写基础达标（全体）/能力提升（多数）/拓展探究（选做）三层具体任务、每题内容、建议完成时长与总时长（一二年级无书面作业时用朗读、口头、观察、操作任务替代）；第二段写作业反馈与讲评方式。必须保留教师回答里的具体任务与时长，不能只写「完成练习」这类空话，总字数 300–550 字。")
     else:
-        lines.append("写作要求：分 2–5 个完整段落，段间空行；把教师回答和课前预设转化成可直接放进正式教案的正文（总字数 250–700 字），不要 Markdown 或写作过程提示。")
+        lines.append("写作要求：分 2–5 个完整段落，段间空行；写足该环节的要素，给出可执行的课堂动作、师生活动与判断标准，内容具体不写空话；总字数 350–800 字；不要 Markdown 或写作过程提示。")
     style = state.get("inherited_style") or {}
     if style:
         lines.append("参考教师已归档风格：动词=%s；判断标准=%s；追问=%s；取舍=%s；结构=%s。不要照抄内容，只沿用这种写法。" % (
@@ -1816,7 +1819,7 @@ def _ai_draft(settings: Settings, state: dict, section: dict, db: Database | Non
     last_error: Exception | None = None
     for attempt in range(2):
         try:
-            text = str(_llm_text(settings, system, prompt, 4000) or "").strip()
+            text = str(_llm_text(settings, system, prompt, 5000) or "").strip()
             if text:
                 return text
             last_error = RuntimeError("模型没有返回内容")
@@ -1833,7 +1836,7 @@ def _ai_process_blocks(settings: Settings, state: dict, section: dict, db: Datab
     duration = int(meta.get("duration_min") or 45)
     answers = "\n".join(q["answer"]["text"] for q in section.get("questions", []) if q.get("answer"))
     base_system = ("你是备课共创助手。只输出 JSON 数组，不要代码围栏、Markdown 或解释。"
-                   "每项固定字段 name（环节名）、minutes（整数分钟）、activity（这一环节学生做什么、教师做什么，完整 1–2 句）、"
+                   "每项固定字段 name（环节名）、minutes（整数分钟）、activity（这一环节学生做什么、教师做什么，含分层任务或典型错误追问/支架，3–5 句，具体不写空话）、"
                    "evaluation（这一环节的评价关注点：看学生什么表现、达标标准或收集什么证据，1 句，不超过 24 字）。")
     coach = _lesson_draft_system(state)
     system = (coach + "\n\n" + base_system) if coach else base_system
@@ -1843,14 +1846,14 @@ def _ai_process_blocks(settings: Settings, state: dict, section: dict, db: Datab
         "请把教师回答里的教学过程完整整理成按顺序的环节数组。硬约束：\n"
         "1. 保留教师回答里出现的每个环节名称和分钟数，不得合并、删减或新增教师未确定的环节；\n"
         "2. 所有环节 minutes 相加必须等于 %s 分钟；\n"
-        "3. activity 只写这一环节学生做什么、教师做什么，保留教师回答里的具体动作和预案；\n"
+        "3. activity 写清这一环节学生做什么、教师做什么，并补出分层任务或学生典型错误时的追问/支架（3–5 句），保留教师回答里的具体动作；不写空话，不写时间紧/秒会/全班卡住等预案；\n"
         "4. evaluation 写这一环节的评价关注点（看什么、达标标准或证据），每条不超过 24 字，保留教师回答里的评价做法，不能留空；\n"
         "5. 只输出 JSON 数组，如 [{\"name\":\"导入\",\"minutes\":3,\"activity\":\"...\",\"evaluation\":\"...\"}]，不要解释。"
     ) % (meta.get("topic") or "", meta.get("grade") or "", meta.get("subject") or "", meta.get("lesson_type") or "新授", duration, answers or "（尚未回答）", duration)
     last_error: Exception | None = None
     for attempt in range(2):
         try:
-            raw = str(_llm_text(settings, system, prompt, 4000) or "").strip()
+            raw = str(_llm_text(settings, system, prompt, 5000) or "").strip()
             match = re.search(r"\[.*\]", raw, re.S)
             if not match:
                 raise ValueError("没有返回 JSON 数组")
@@ -3242,7 +3245,8 @@ def _fill_one_template_table(table, state: dict, filled: set[int], mapping: dict
                 for cell in _unique_row_cells(row):
                     _clear_cell(cell)
             rows = rows[:1]
-        exit_focus = _exit_focus(evaluation_blocks[0]) if evaluation_blocks else ""
+        exit_source = next((block for block in evaluation_blocks if any(word in block for word in ("出口题", "当堂检测", "终结性"))), evaluation_blocks[0] if evaluation_blocks else "")
+        exit_focus = _exit_focus(exit_source)
         for offset, row in enumerate(rows):
             cells = _unique_row_cells(row)
             if len(cells) < 2:
@@ -3512,6 +3516,43 @@ def _default_courseware_preset(meta: dict) -> str:
     return "studio"
 
 
+def _courseware_motif(meta: dict) -> str:
+    """按课题内容与学科自动选主题背景插画；选不出返回 none，页面不自己写背景。"""
+    topic = str(meta.get("topic") or "")
+    subject = str(meta.get("subject") or "")
+    course_type = str(meta.get("course_type") or "")
+    text = topic + " " + course_type
+    if subject in ("数学", "信息科技", "信息技术") or any(word in text for word in ("几何", "分数", "方程", "统计", "图形", "周长", "面积", "计算", "规律")):
+        return "grid"
+    if subject in ("科学", "生物", "生物学", "物理", "化学", "劳动"):
+        if any(word in topic for word in ("星", "宇宙", "太空", "天文", "太阳系")):
+            return "stars"
+        if any(word in topic for word in ("海", "洋", "水", "河", "湖", "浪")):
+            return "waves"
+        return "forest"
+    if any(word in topic for word in ("秋", "菊", "落叶", "枫", "丰收", "霜")):
+        return "autumn"
+    if any(word in topic for word in ("雨", "江南", "水乡", "梅雨")):
+        return "rain"
+    if any(word in topic for word in ("月", "夜", "思乡", "静夜", "中秋", "嫦娥")):
+        return "moon"
+    if subject in ("历史", "道德与法治", "政治", "道法") or any(word in text for word in ("古诗", "文言", "诗词", "诗", "词", "文化", "传统")):
+        return "ink"
+    if any(word in topic for word in ("春", "花", "草", "蝶")):
+        return "blossom"
+    if any(word in text for word in ("星", "宇宙", "太空", "天文", "太阳系")):
+        return "stars"
+    if any(word in text for word in ("海", "洋", "河", "湖", "浪")) or subject in ("地理", "体育", "体育与健康"):
+        return "waves"
+    if subject in ("音乐", "美术"):
+        return "blossom"
+    if subject == "英语" or any(word in text for word in ("阅读", "名著", "故事", "书", "习作", "写作")):
+        return "books"
+    if subject == "语文":
+        return "books"
+    return "none"
+
+
 def _courseware_preset_choices(meta: dict) -> tuple[str, ...]:
     """按技能 design-systems 的学科/学段/内容规则给本课 2–4 个适用风格包，默认值排第一。"""
     stage = _courseware_stage(meta)
@@ -3597,7 +3638,7 @@ def _courseware_prompt(state: dict) -> str:
         "3. 页数取 " + page_hint + "；每页 data-duration 1–9 分钟，全篇相加等于课时（当前 " + str(meta.get("duration_min") or 45) + " 分钟，必须在课型时长区间内）；正文每页不超过 " + str(body_limit) + " 字（建议 " + str(suggest_body) + " 字以内，写完逐页数 .bd 可见文字）；版式只用 c/lr/host/rhost/tb/bt/rows2/cards3/cards4/quad，全篇至少 4 种且相邻两页不得相同（可按 c→lr→cards3→host→rows2→quad→bt→cards4→rhost→tb 轮换）。\n"
         "4. " + timeline_rule + "过程演示写在 .bd 上：<div class=\"bd host\" data-timeline=\"3\">…<p class=\"tl-step\">0 / 3</p></div>，配 --s1…--s3 样式；data-steps 需配 data-step-next 按钮。\n"
         "5. 课堂互动至少 " + str(suggest_interact) + " 页（每 " + str(interact_every) + " 页至少 1 页）且至少用两种：data-pick（配 data-fb 引导反馈、data-submit 与 [data-feedback]）、data-toggle=\"id\"（配 hidden 的 id 元素）、data-timer-btn（section 加 data-timer=\"秒\"）、data-roll-call、data-steps；练习/判断/出口题页必须有 data-toggle 或 data-pick，不能整课只有计时器或点名。\n"
-        "6. 每页一个结论 + 一个服务内容的视觉锚点：用 .wordcard/.card/.mini/.bar/.pie/.sq/.numline/.frac/.tl/.flow 等并配可读文字；禁止用无文字说明的渐变圆、色块或 .obj 冒充课文景物（如菊花、秋天），不要为凑道具放装饰。\n"
+        "6. 每页一个结论 + 一个服务内容的视觉锚点：用 .wordcard/.card/.mini/.bar/.pie/.sq/.numline/.frac/.tl/.flow 等并配可读文字；禁止用无文字说明的渐变圆、色块或 .obj 冒充课文景物（如菊花、秋天），不要为凑道具放装饰；主题背景插画由系统按课题自动铺（data-motif），页面里不要写背景、图片或外链。\n"
         "7. 不用 <script>、onclick、外链、<img>、<iframe>；不写「按 →」「点击下一页」等操作说明。\n"
     )
     return "\n".join(lines)
@@ -3773,6 +3814,7 @@ def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: 
     meta = state.get("meta") or {}
     kind = _courseware_kind(meta)
     stage = _courseware_stage(meta)
+    motif = _courseware_motif(meta)
     system = _courseware_system()
     base_prompt = _courseware_prompt(state)
     retry_note = ""
@@ -3809,7 +3851,7 @@ def _build_courseware(settings: Settings, state: dict, assets: Path, temp_html: 
                             pass
                     build_args = [
                         str(fragment_path), "--title", title, "--subject", subject, "--grade", grade,
-                        "--preset", preset, "--stage", stage, "--kind", kind,
+                        "--preset", preset, "--stage", stage, "--kind", kind, "--motif", motif,
                         "--out", str(temp_html), "--assets", str(assets),
                     ]
                     code, output = _run_courseware_script(scripts / "build_deck.py", build_args, timeout=90)
@@ -3907,7 +3949,7 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
         state["output"] = {"filename": pptx_path.name, "path": str(pptx_path), "kind": "pptx",
                            "html_filename": path.name, "html_path": str(path),
                            "pptx_filename": pptx_path.name, "pptx_path": str(pptx_path),
-                           "pptx_note": "", "preset": preset, "kind_detail": kind, "stage": stage,
+                           "pptx_note": "", "preset": preset, "kind_detail": kind, "stage": stage, "motif": _courseware_motif(meta),
                            "checks_failed": [], "override": False}
         _append_event(state, "pptx_generated", {"file": pptx_path.name, "html": path.name, "preset": preset})
     else:
@@ -3915,7 +3957,7 @@ def generate_courseware(db: Database, settings: Settings | None, documents_dir: 
                            "html_filename": path.name, "html_path": str(path),
                            "pptx_filename": "",
                            "pptx_note": pptx_note or "课件以网页交付，用浏览器打开即可放映",
-                           "preset": preset, "kind_detail": kind, "stage": stage,
+                           "preset": preset, "kind_detail": kind, "stage": stage, "motif": _courseware_motif(meta),
                            "checks_failed": [], "override": False}
         _append_event(state, "html_generated", {"file": path.name, "preset": preset})
     _persist(db, state)

@@ -349,3 +349,22 @@ python scripts\verify_e2e.py
 - 真实重导《秋天的怀念》教案（lsn_ccb5…）：对应核心素养 = `□ 文化自信　☑ 语言运用　☑ 思维能力　☑ 审美创造`；7 个教学环节的评价关注点均非空、前 6 行 18–28 字、最后一行（含短出口题）39 字；活动列 25–50 字，不再空白或整段撑高。
 - 临时三年级《秋天的雨》课件实跑成功：13–15 页、互动 5 页（toggle/pick）、HTML+PPTX 导出成功、无装饰 `.obj`（验证后已删除测试备课）。
 - 真实重生成《秋天的怀念》课件（lsn_eca4…）：`preset=editorial`、`stage=high`、`kind=lesson`；12 页内容页中互动 4 页（timer/roll_call/pick/toggle 四种），过程演示 2 页，无 `.obj`，HTML+PPTX 导出成功。
+
+## 2026-12-18 教案内容量写足与课件主题背景插画
+
+### 技能对内容量的要求（复查）
+
+- `lesson-plan-coach` 与 `primary-lesson-plan-coach` 都没有硬性总字数要求；要求的是各模块内容要素写足：教学目标分条编号（行为动词+学习内容+达成程度）并标注素养维度；重难点写确定依据与突破策略；教学过程写清师生活动、关键活动的观察判断与典型错误追问/支架；评价设计含形成性「目标编号 ↔ 评价任务」对照与 2–3 题附参考答案的当堂检测；板书写结构、教师写什么与学生补写什么；作业分三层、标时长、写反馈。
+- 内容偏少的原因在工作台提示自加的限制：`_ai_draft` 写了「只分两段」「总字数 250–500 / 200–450 字」，`_ai_process_blocks` 写「activity 1–2 句」，`_fill_missing_drafts` 写「120–300 字」及截断重试「每节 1–2 句」；同时漏掉目标编号/素养标注、评价 2–3 题附答案、板书与作业细节等要素。属工作台链路问题；技能侧补了「按要素写足、不压成提纲、不得为凑篇幅编造内容或新增环节」的说明。
+
+### 修复
+
+- 教案（`lesson_cocreate.py`）：`_ai_draft` 各节写作要求改为按模块要素写足（字数放开到 300–800 区间：教材学情 400–750、目标 300–600 且 1./2./3. 分条+句末括号素养维度、重难点 300–550 含确定依据与突破策略、评价设计 350–650 含形成性对照+终结性 2–3 题附参考答案+证据收集、板书 250–450、作业 300–550 三层+时长+反馈、自定义 350–800）；`_ai_process_blocks` 的 activity 要求 3–5 句并含分层任务或典型错误追问/支架，evaluation 仍保持 ≤24 字；`max_tokens` 4000→5000；`_fill_missing_drafts` 改为每节 300–600 字按要素补足，截断重试改为保留要素、压缩重复；`_exit_focus` 优先从含「出口题/当堂检测/终结性」的段落取短句。
+- 课件主题背景：`primary-html-courseware` 新增离线主题背景层：`assets/motifs/*.svg`（autumn/rain/blossom/moon/ink/grid/forest/books/waves/stars，单色矢量，按风格包主色 `--pri` 蒙版着色）；`assets/shell.html` 增加 `data-motif` 与 `{{MOTIF_CSS}}`；`assets/kit.css` 增加 `#stage::before` 底图层（默认 0.10 不透明度、`.sl { z-index: 1 }` 内容在上）；`scripts/build_deck.py` 增加 `--motif` 参数并注入 SVG base64 CSS；新增 `references/backgrounds.md`。工作台 `_courseware_motif(meta)` 按学科与课题关键词确定性选主题（秋天/怀念→autumn，雨→rain，静夜/月→moon，古诗词/文言/历史→ink，数学/信息→grid，科学→forest，英语/阅读→books 等），构建参数带 `--motif`，输出记录 `motif`；提示说明背景由系统自动铺、页面不写背景/图片。
+
+### 验证
+
+- `pytest -q`（services/workbench）：538 passed；`scripts\preflight.ps1`：PREFLIGHT OK。
+- 真实临时七年级语文《秋天的怀念》初稿（验证后已删除测试记录）：各节初稿 360–784 字（教材学情 599、目标 360 为 3 条编号目标并标素养维度、重难点 632、教学过程 699、评价设计 784 含形成性对照与当堂检测、板书 478、作业 412）；渲染 Word 后教学目标 3 条编号+素养标注，教学过程每行活动 81–97 字、评价关注点 11–14 字。
+- 课件 12 页合成片段加 `--motif autumn` 构建：build_deck 通过，qa_deck 0 ERROR，产物含 `data-motif="autumn"`、`--bg-motif` base64 与 `#stage::before`；Edge 1280×720 截图可见淡秋叶/风线底纹且文字清晰。
+- 真实重生成《秋天的怀念》课件（lsn_eca4…）：`preset=editorial`、`motif=autumn`、`stage=high`、`kind=lesson`；HTML 含 `data-motif="autumn"` 与 `--bg-motif`；互动 8 页（toggle/pick/timer 三类）、过程演示 2 页；HTML+PPTX 导出成功。

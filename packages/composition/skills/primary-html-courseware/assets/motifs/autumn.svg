@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <g fill="#000">
+    <g transform="translate(110 110) rotate(-24) scale(1.15)">
+      <path d="M0 0 C 22 -20 52 -20 74 0 C 52 20 22 20 0 0 Z"/>
+      <path d="M74 0 L 92 0 L 92 4 L 74 4 Z"/>
+    </g>
+    <g transform="translate(235 52) rotate(14) scale(.72)">
+      <path d="M0 0 C 22 -20 52 -20 74 0 C 52 20 22 20 0 0 Z"/>
+    </g>
+    <g transform="translate(1132 118) rotate(32) scale(1.02)">
+      <path d="M0 0 C 22 -20 52 -20 74 0 C 52 20 22 20 0 0 Z"/>
+      <path d="M74 0 L 92 0 L 92 4 L 74 4 Z"/>
+    </g>
+    <g transform="translate(1030 598) rotate(-28) scale(.9)">
+      <path d="M0 0 C 22 -20 52 -20 74 0 C 52 20 22 20 0 0 Z"/>
+    </g>
+    <g transform="translate(150 624) rotate(18) scale(.85)">
+      <path d="M0 0 C 22 -20 52 -20 74 0 C 52 20 22 20 0 0 Z"/>
+    </g>
+    <g transform="translate(440 668) rotate(-12) scale(.52)">
+      <path d="M0 0 C 22 -20 52 -20 74 0 C 52 20 22 20 0 0 Z"/>
+    </g>
+    <g transform="translate(760 38) rotate(160) scale(.45)">
+      <path d="M0 0 C 22 -20 52 -20 74 0 C 52 20 22 20 0 0 Z"/>
+    </g>
+    <circle cx="320" cy="170" r="5"/><circle cx="980" cy="205" r="4"/><circle cx="1200" cy="480" r="5"/><circle cx="88" cy="420" r="4"/>
+  </g>
+  <g fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" opacity=".55">
+    <path d="M-20 210 C 150 140 250 240 450 180 S 660 110 760 150"/>
+    <path d="M1180 650 C 1080 590 1020 660 880 620 S 760 590 700 620"/>
+    <path d="M60 520 C 160 480 220 540 330 510"/>
+  </g>
+</svg>

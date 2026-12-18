@@ -230,6 +230,7 @@ def test_build_courseware_retries_with_build_feedback(tmp_path, monkeypatch):
     assert "--preset" in build_call[1] and "paper" in build_call[1]
     assert "--stage" in build_call[1] and "high" in build_call[1]
     assert "--kind" in build_call[1] and "lesson" in build_call[1]
+    assert "--motif" in build_call[1] and "books" in build_call[1]
     assert any(item[0] == "qa_deck.py" for item in calls["script"])
 
 
@@ -464,3 +465,14 @@ def test_courseware_prompt_spells_out_interaction_and_meaningful_props():
     assert "至少用两种" in prompt and "不能整课只有计时器" in prompt
     assert "禁止用无文字说明的渐变圆" in prompt and "data-timeline" in prompt
     assert "PRESET: <editorial、" in prompt
+    assert "data-motif" in prompt
+
+
+def test_courseware_motif_follows_topic_and_subject():
+    assert lesson_cocreate._courseware_motif({"topic": "秋天的怀念", "subject": "语文", "course_type": "叙事类现代文"}) == "autumn"
+    assert lesson_cocreate._courseware_motif({"topic": "秋天的雨", "subject": "语文", "course_type": "阅读"}) == "autumn"
+    assert lesson_cocreate._courseware_motif({"topic": "静夜思", "subject": "语文", "course_type": "古诗词"}) == "moon"
+    assert lesson_cocreate._courseware_motif({"topic": "圆的周长", "subject": "数学", "course_type": "阅读"}) == "grid"
+    assert lesson_cocreate._courseware_motif({"topic": "植物的生长", "subject": "科学", "course_type": "阅读"}) == "forest"
+    assert lesson_cocreate._courseware_motif({"topic": "背影", "subject": "语文", "course_type": "叙事类现代文"}) == "books"
+    assert lesson_cocreate._courseware_motif({"topic": "春天来了", "subject": "音乐", "course_type": "阅读"}) == "blossom"

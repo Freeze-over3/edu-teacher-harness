@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <g fill="#000">
+    <path d="M1100 70 A 92 92 0 1 0 1192 166 A 72 72 0 1 1 1100 70 Z"/>
+    <g transform="translate(1010 90) scale(.55)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <g transform="translate(1180 210) scale(.4)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <g transform="translate(950 200) scale(.32)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <g transform="translate(140 110) scale(.4)"><path d="M0 -18 L 5 -5 L 18 0 L 5 5 L 0 18 L -5 5 L -18 0 L -5 -5 Z"/></g>
+    <circle cx="250" cy="70" r="4"/><circle cx="430" cy="120" r="3"/><circle cx="80" cy="260" r="4"/><circle cx="760" cy="60" r="4"/><circle cx="1220" cy="360" r="4"/>
+  </g>
+  <g fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" opacity=".55">
+    <path d="M70 620 C 80 560 160 540 210 580 C 240 530 330 530 360 590 C 420 570 480 600 470 650 L 70 650 Z"/>
+    <path d="M1010 560 C 1030 520 1090 515 1120 545 C 1150 505 1220 515 1235 560 C 1255 565 1265 590 1250 610 L 990 610 C 975 590 985 565 1010 560 Z"/>
+    <path d="M340 300 C 420 270 500 290 560 260"/>
+    <path d="M840 420 C 900 400 960 410 1010 390"/>
+  </g>
+</svg>
