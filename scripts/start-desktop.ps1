@@ -25,6 +25,11 @@ if (-not (Test-Path -LiteralPath $pkg)) {
   throw 'dist\teacher not found. Run: powershell -NoProfile -File teacher\packaging\build-teacher.ps1'
 }
 
+# 0) Keep dist\teacher runtime files in sync with the work tree source before launch.
+Write-Host 'Syncing dist\teacher with work tree source...'
+& node (Join-Path $root 'scripts\sync-dist.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Failed to sync dist\teacher with source.' }
+
 function Test-Port([int]$port) {
   $client = New-Object System.Net.Sockets.TcpClient
   try { $client.Connect('127.0.0.1', $port); return $true } catch { return $false } finally { $client.Close() }
